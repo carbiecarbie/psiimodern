@@ -1,10 +1,14 @@
 # ![PSIIModern · Phantasy Star II](docs/images/PSIIModern.png)
 
-**[Download for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip)** · [Português do Brasil](README.pt-BR.md) · [Player guide](docs/play.md) · [What's in 1.0](docs/release.md)
+<h3 align="center">🌐 <a href="README.pt-BR.md">Ler em português do Brasil</a></h3>
+
+**[Download for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip)** · [Player guide](docs/play.md) · [What's in 1.0](docs/release.md)
 
 Play **Phantasy Star II** on Windows, from Rolf’s dream to the end of the adventure. The original Mega Drive and Genesis rules, graphics and music are all here. If you used to draw dungeon maps on graph paper, you can now let the game trace your route as you go.
 
-You’ll need your own **US/Europe ROM** (first release or Rev A), unmodified and uncompressed. The ZIP includes the Windows player and a new Brazilian Portuguese translation from Japanese.
+The download includes a **new Brazilian Portuguese translation from Japanese**. [See how to turn it on (20-second video)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4).
+
+You’ll need your own **US/Europe ROM** (first release or Rev A), unmodified and uncompressed. The translation works with either release.
 
 | Exploring town | Battle | Finding the way back |
 | :---: | :---: | :---: |

@@ -1,10 +1,14 @@
 # ![PSIIModern · Phantasy Star II](docs/images/PSIIModern.png)
 
-**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip)** · [English](README.md) · [Guia do jogador](docs/play.pt-BR.md) · [Versão 1.0](docs/release.pt-BR.md)
+<h3 align="center">🌐 <a href="README.md">Read in English</a></h3>
 
-Jogue **Phantasy Star II** no Windows, do sonho de Rolf até o fim da aventura. As regras, os gráficos e a música são os do Mega Drive. Se você costumava desenhar os labirintos no papel, agora pode deixar o jogo traçar o caminho enquanto você anda.
+**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Versão 1.0](docs/release.pt-BR.md)
 
-Você precisa da sua própria **ROM dos EUA ou da Europa**, sem modificações (primeira edição ou Rev A). O download inclui o aplicativo e uma nova tradução brasileira feita a partir do japonês.
+Jogue **Phantasy Star II em português do Brasil** no Windows, do sonho de Rolf até o fim da aventura. O PSIIModern já vem com uma **nova tradução feita a partir do japonês**. [Veja como ativá-la em 20 segundos (vídeo)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4).
+
+Para jogar com a nova tradução, basta ter a sua **ROM dos EUA ou da Europa** (primeira edição ou Rev A), sem modificações e descompactada.
+
+As regras, os gráficos e a música são os do Mega Drive. Se você costumava desenhar os labirintos no papel, agora pode deixar o jogo traçar o caminho enquanto você anda.
 
 | Exploração | Tradução brasileira | Caminho de volta |
 | :---: | :---: | :---: |
