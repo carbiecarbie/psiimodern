@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Windows component tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  rom-free:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
+        id: python
+        with:
+          python-version: '3.13'
+      - name: Prepare pinned components outside Git
+        shell: pwsh
+        run: |
+          python -B tools/components.py "$env:RUNNER_TEMP/psii-inputs" --download
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Invoke-WebRequest -Uri https://www.retrodev.com/repos/blastem/archive/2b2a182f4522.tar.gz -OutFile "$env:RUNNER_TEMP/blastem.tar.gz"
+          python -B tools/blast_source.py "$env:RUNNER_TEMP/blastem.tar.gz" "$env:RUNNER_TEMP/psii-chips"
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-SDL2
+      - name: Build and test without a cartridge
+        shell: msys2 {0}
+        env:
+          PYTHON_NATIVE: ${{ steps.python.outputs.python-path }}
+        run: |
+          set -eu
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            "-DPSII_INPUTS=$(cygpath -m "$RUNNER_TEMP")/psii-inputs" \
+            "-DPSII_BLAST=$(cygpath -m "$RUNNER_TEMP")/psii-chips" \
+            "-DPython3_EXECUTABLE=$(cygpath -m "$PYTHON_NATIVE")" \
+            '-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g' '-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g'
+          cmake --build build -j 3
+          "$(cygpath -u "$PYTHON_NATIVE")" -B -I -S tools/test_suite.py ci build "$(cygpath -m "$RUNNER_TEMP")/psii-tests" --jobs 2

@@ -1,0 +1,135 @@
+# Playing PSIIModern
+
+[Home](../README.md) · [Português do Brasil](play.pt-BR.md) · [Controls](#controls) · [Languages](#languages) · [Saves](#saves) · [Troubleshooting](#troubleshooting)
+
+## First launch
+
+Download [PSIIModern for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip). In File Explorer, right-click the ZIP and choose **Extract All**. Keep the whole folder together. Open `psiimodern.exe`.
+
+![First launch showing Select ROM](images/setup-en.png)
+
+If the launcher opens in Portuguese, press **L** to switch to English. Press **Enter** on **Select ROM** and choose your own copy of the US/Europe cartridge. The launcher remembers the file and verifies it again each time you play. You can also drag the ROM onto the executable in File Explorer.
+
+Choose **Play**. At the title screen press **Enter** to start. The game now uses the original Mega Drive controls. On a keyboard, **D** confirms and **S** backs out of most menus. Press **D** while walking to open the field menu.
+
+## Controls
+
+In the launcher and its settings, move with the arrow keys, D-pad or left stick. Confirm with **Enter** or controller **A** and go back with **Esc** or **B**. Controller labels below follow the Xbox layout.
+
+| In the game | Keyboard | Controller |
+| --- | --- | --- |
+| Move | Arrow keys | D-pad or left stick |
+| Mega Drive A | A | X |
+| Mega Drive B | S | A |
+| Mega Drive C | D | B |
+| Start / pause in town | Enter | Start |
+| Open options | F1 | Back |
+| Cycle speed | Tab | RB / R1 |
+| Dungeon map, when enabled | M | LB / L1 |
+| Toggle fullscreen | Alt + Enter | — |
+| Reset the console | F12 | — |
+| Quit during play | Esc | — |
+
+Save before you reset or quit. Closing the game doesn't save your progress.
+
+**To change a binding**, open **Options → Controls**. Use left or right to pick a keyboard or controller. Open **Movement** for the four directions. Select an action, confirm, release the button and press the new one. If it’s already assigned, you can swap the two actions. Choose **Apply changes** to keep your choices.
+
+Press **Esc** or wait ten seconds to cancel an assignment. You can reassign digital buttons, including stick clicks. The left stick always moves the party. Stick axes and analog triggers can’t be reassigned. After reconnecting a controller, release the buttons and center the stick.
+
+## Languages
+
+The launcher follows your Windows display language for Brazilian Portuguese and otherwise starts in English. **L** or controller **Y** switches the launcher language. The game itself starts in English.
+
+After selecting the US/Europe ROM, open **Options → Text**. Use left or right to choose a text edition, then press **Enter**.
+
+| Edition | What to open |
+| --- | --- |
+| English · Original | No additional file |
+| PT-BR · From Japanese | `translations/PSIIModern-pt-BR-2.psiitext` in the extracted folder |
+| Brazilian Portuguese · TecToy | Your own unmodified Brazilian TecToy ROM |
+
+[See how to select the translation](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4) (20-second MP4 with English subtitles).
+
+![Text selection with the new Brazilian translation highlighted](images/text-en.png)
+
+The new edition was translated from Japanese and runs without a Japanese cartridge. The prologue turns pages automatically. Press the Mega Drive **C** button to reveal a page, then again to advance. From the dream onward, dialogue waits for you. Short names fit the smaller windows. Longer character profiles turn their own pages.
+
+You can change editions while walking freely. The next conversation or menu uses your choice. The same story events, title, credits and saves apply to all editions.
+
+## Changing the pace
+
+Open **Options** before playing or press **F1** when you can move freely. Left and right change a setting. **Enter** applies the page. **Esc** discards unconfirmed changes and goes back.
+
+| Shortcut | Effect |
+| --- | --- |
+| Tab | Cycle through 1×, 2× and 4× speed |
+| F2 | Cycle random encounters through normal, 50%, 200%, off and 25% |
+| F3 | Set experience per survivor to 1×, 2× or 4× |
+| F4 | Set mesetas to 1×, 2× or 4× |
+| F5 | Restore the original speed, encounters and rewards |
+
+The shortcuts take effect outside the app menus. Faster play also speeds up dialogue and battles. The music and effects keep their usual tempo. A held direction still moves through game lists at the regular pace.
+
+Story battles still happen even if you turn random encounters off. The game decides both rewards when the victory wait begins. F5 keeps what you’ve earned and leaves display and map settings alone.
+
+Under **Display**, you can switch to fullscreen and turn on **Reduce flashes**. This softens damage flashes in battle and on dangerous floors. Other flashing effects remain. The picture scales in whole steps, so you may see borders.
+
+[Compare the three speeds in one battle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (16-second MP4).
+
+![Speed, encounters and dungeon settings](images/gameplay-en.png)
+
+## Finding your way around
+
+Before entering a dungeon, turn on **Options → Gameplay → Dungeon map** so the map knows where you came in. **Transparency** makes it easier to see the party behind pipes and other foreground scenery. Both options start off.
+
+The map fills in as you walk. Light lines show solid edges. An open edge may lead into unexplored space. The dotted trail records where you’ve been. Return arrows show a route through known ground, favoring fewer dangerous steps over a shorter walk. A one-way drop may leave you without a known way back.
+
+| With the map open | Keyboard | Controller |
+| --- | --- | --- |
+| Move the cursor | Arrow keys | D-pad or left stick |
+| Change discovered floor | Q / E | LB / RB |
+| Zoom | − / + | Y |
+| Mark or unmark a visited square | Enter | A |
+| Show or hide your trail | H | X |
+| Center and toggle the route back | R | Start |
+| Close | Esc | B |
+
+The map pauses play. Point at a known passage to see its destination. Chests show whether they’ve been opened. You still walk the route yourself.
+
+## Saves
+
+Use a save desk in the game. Both supported ROMs and all three text editions share the **same four slots**. Saving over a slot replaces that adventure for all of them.
+
+To move your saves, close the game. Press **Win + R**, paste `%APPDATA%\PSIIModern\shared` and press **Enter**. Back up the entire folder before replacing anything.
+
+- `psii.sav` holds all four slots. `psii.sav.bak` is the previous complete copy.
+- `maps.dat` and `maps.bak` keep map discoveries and marks with the right slots. Loading a save discards unsaved exploration. A save without matching map data still works with an empty map.
+- `launcher.txt` stores preferences and local file paths. Select the files again if you move them.
+
+Only one running copy can write to the profile. If the game reports an incomplete write on exit, keep the last complete save and its backup.
+
+## Troubleshooting
+
+**Which ROM works?** Use the first US/Europe release or Rev A, unmodified and uncompressed, without a copier header. Both are 786,432 bytes. The file picker shows `.bin`, `.md` and `.gen`. Changing the extension won’t change what’s inside. A Brazilian or Japanese ROM can’t start the game.
+
+<details>
+<summary>Check a ROM with PowerShell</summary>
+
+Run `Get-FileHash -Algorithm SHA1 -LiteralPath "C:\Games\your-file.bin"` with your file’s actual path. Compare the result to this table. You can share the hash without sharing the file.
+
+| US/Europe edition | SHA-1 |
+| --- | --- |
+| Rev A | `0711080e968490a6b8c5fafbb9db3e62ba597231` |
+| First release | `fcd032ded2235171f51db316ad1b7688fbbdafe4` |
+
+</details>
+
+**A second window opened.** The player also opens a console for messages. Leave it open while you play. Exit from the game window after saving.
+
+**Windows says a DLL is missing.** Extract the entire Windows ZIP again. Keep the executable alongside all four DLLs. The source archive is for building the program.
+
+**The menus changed language but the story didn’t.** Choose a [text edition](#languages) separately. If you moved the translation file, point the game to its new location when prompted.
+
+**F1 doesn’t open Options.** Wait until you can move freely, outside battles, dialogue and transitions. If you changed the binding, double-click the executable and open **Options → Controls**. Select the device, choose **Restore defaults**, then **Apply changes**.
+
+[Report a problem](https://github.com/carbiecarbie/psiimodern/issues/new/choose) without attaching ROMs, save files or your profile.

@@ -1,0 +1,10 @@
+psiimodern-recording 1
+rom 0711080e968490a6b8c5fafbb9db3e62ba597231
+cart 7860decff21781b108d3dfb5d550fbec7acfad0762bcc0dcba67e0431eb41202
+timing ntsc-v1
+power 0
+pad 1300 S
+pad 1303 -
+pad 1380 C
+pad 1383 -
+end 1800

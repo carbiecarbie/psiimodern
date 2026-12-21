@@ -1,0 +1,135 @@
+# Como jogar PSIIModern
+
+[Início](../README.pt-BR.md) · [English](play.md) · [Controles](#controles) · [Idiomas](#idiomas) · [Partidas salvas](#partidas-salvas) · [Dúvidas frequentes](#dúvidas-frequentes)
+
+## Primeira vez
+
+[Baixe o PSIIModern para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip). No Explorador de Arquivos, clique com o botão direito no ZIP e escolha **Extrair Tudo**. Mantenha os arquivos juntos e abra `psiimodern.exe`.
+
+![Primeira tela do aplicativo com Selecionar ROM em destaque](images/setup-pt.png)
+
+Se a tela estiver em inglês, pressione **L**. Em **Selecionar ROM**, aperte **Enter** e escolha a sua cópia da edição dos EUA ou da Europa. O aplicativo guarda o caminho do arquivo e confere a ROM a cada partida. Nas próximas vezes, você também pode arrastar a ROM para cima do executável.
+
+Para ler a história em português, [escolha a tradução](#idiomas) antes de começar. Selecione **Jogar** e aperte **Enter** na tela de título. A partir daí, valem os controles do Mega Drive. No teclado, **D** confirma e **S** volta na maioria dos menus. Aperte **D** enquanto anda para abrir o menu do grupo.
+
+## Controles
+
+Na tela inicial e nas opções do aplicativo, use as setas, o direcional ou o analógico esquerdo. Confirme com **Enter** ou **A** no controle. Volte com **Esc** ou **B**. Os nomes dos botões abaixo seguem o padrão do Xbox.
+
+| Dentro do jogo | Teclado | Controle |
+| --- | --- | --- |
+| Andar | Setas | Direcional ou analógico esquerdo |
+| Botão A do Mega Drive | A | X |
+| Botão B do Mega Drive | S | A |
+| Botão C do Mega Drive | D | B |
+| Start / pausar na cidade | Enter | Start |
+| Abrir opções | F1 | Back |
+| Alternar a velocidade | Tab | RB / R1 |
+| Abrir o mapa, se ativado | M | LB / L1 |
+| Alternar tela cheia | Alt + Enter | — |
+| Reiniciar o console | F12 | — |
+| Sair da partida | Esc | — |
+
+Salve antes de reiniciar ou sair. Fechar o jogo não salva o progresso.
+
+**Para trocar um botão**, entre em **Opções → Controles**. Use esquerda ou direita para escolher entre teclado e controle. As quatro direções ficam em **Movimento**. Selecione uma ação, confirme, solte o botão e pressione o novo. Se ele já estiver em uso, você pode trocar as duas funções de lugar. Escolha **Aplicar alterações** para guardar a configuração.
+
+Aperte **Esc** ou espere dez segundos para cancelar a escolha. Você pode reatribuir os botões digitais, inclusive os cliques dos analógicos. O analógico esquerdo sempre movimenta o grupo. Os eixos e gatilhos analógicos têm função fixa. Ao reconectar o controle, solte os botões e deixe o analógico voltar ao centro.
+
+## Idiomas
+
+Em um Windows configurado para português do Brasil, o aplicativo já abre em português. Nos demais idiomas, abre em inglês. **L** ou **Y** no controle troca o idioma do aplicativo. O jogo começa em inglês.
+
+Depois de selecionar a ROM dos EUA ou da Europa, abra **Opções → Texto**. Use as setas para a esquerda ou para a direita e confirme com **Enter**.
+
+| Edição | Arquivo adicional |
+| --- | --- |
+| Inglês · Original | Nenhum |
+| Português · Do japonês | Abra `translations/PSIIModern-pt-BR-2.psiitext` na pasta que você extraiu |
+| Português do Brasil · TecToy | Selecione sua própria ROM brasileira original da TecToy |
+
+[Veja como ativar a tradução em 20 segundos](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4) (MP4).
+
+![Opção Português · Do japonês selecionada na tela Texto](images/text-pt.png)
+
+A nova tradução foi feita a partir do japonês. Você não precisa da ROM japonesa. No prólogo, as páginas viram sozinhas. Aperte **C** do Mega Drive (**D** no teclado) para revelar o restante da página e aperte de novo para avançar. A partir do sonho, você controla o ritmo dos diálogos. As janelas estreitas usam nomes abreviados. As fichas mais longas dos personagens mudam de página automaticamente.
+
+Você pode trocar a tradução enquanto anda livremente. A próxima conversa ou o próximo menu já usa a nova escolha. Os acontecimentos da história, a tela de título, os créditos e as partidas salvas continuam os mesmos.
+
+## Ritmo de jogo
+
+Abra **Opções** antes de começar ou pressione **F1** quando puder andar livremente. Esquerda e direita mudam o valor. **Enter** aplica as mudanças da página. **Esc** descarta o que você ainda não confirmou e volta à tela anterior.
+
+| Atalho | O que muda |
+| --- | --- |
+| Tab | Alterna a velocidade entre 1×, 2× e 4× |
+| F2 | Alterna encontros aleatórios entre normal, 50%, 200%, desligados e 25% |
+| F3 | Muda a experiência por sobrevivente para 1×, 2× ou 4× |
+| F4 | Muda a quantidade de mesetas para 1×, 2× ou 4× |
+| F5 | Restaura a velocidade, os encontros e as recompensas originais |
+
+Os atalhos funcionam fora dos menus do aplicativo. A aceleração também afeta diálogos e batalhas. A música e os efeitos sonoros mantêm o ritmo normal. Ao segurar uma direção nas listas do jogo, o cursor continua passando de um item para outro na velocidade habitual.
+
+Mesmo com os encontros aleatórios desligados, as batalhas da história continuam. O jogo calcula as duas recompensas no início da pausa da vitória. **F5** preserva o que você já ganhou e mantém suas escolhas de imagem e mapa.
+
+Em **Imagem**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A opção suaviza os efeitos de dano nas batalhas e em pisos perigosos. Outras cenas ainda podem piscar. A imagem aumenta em múltiplos inteiros para preservar os pixels, por isso podem aparecer bordas.
+
+[Compare as três velocidades na mesma batalha](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (MP4, 16 segundos, legendas em português).
+
+![Velocidade, encontros e opções de exploração](images/gameplay-pt.png)
+
+## Como usar o mapa
+
+Antes de entrar em um labirinto, ative **Opções → Jogabilidade → Mapa da dungeon**. Assim o mapa registra a entrada para ajudar na volta. A opção **Transparência** facilita enxergar o grupo atrás de canos e outros obstáculos. As duas opções começam desligadas.
+
+O mapa vai se preenchendo conforme você anda. Linhas claras indicam paredes. Uma borda aberta pode levar a uma área ainda desconhecida. O pontilhado mostra por onde você passou. As setas indicam uma rota conhecida de volta, dando preferência a caminhos com menos pisos perigosos, mesmo que sejam um pouco mais longos. Depois de uma queda, talvez ainda não haja um caminho conhecido para voltar.
+
+| Com o mapa aberto | Teclado | Controle |
+| --- | --- | --- |
+| Mover o cursor | Setas | Direcional ou analógico esquerdo |
+| Mudar de andar já descoberto | Q / E | LB / RB |
+| Mudar o zoom | − / + | Y |
+| Colocar ou tirar uma marca em um ponto visitado | Enter | A |
+| Mostrar ou ocultar o trajeto percorrido | H | X |
+| Centralizar e alternar a rota de volta | R | Start |
+| Fechar | Esc | B |
+
+O jogo fica pausado com o mapa aberto. Posicione o cursor sobre uma passagem conhecida para ver aonde ela leva. O mapa indica se um baú já foi aberto. Você continua no controle de cada passo.
+
+## Partidas salvas
+
+Salve no balcão de gravação dentro do jogo. As duas ROMs aceitas e as três edições de texto compartilham **os mesmos quatro espaços**. Gravar por cima de uma partida a substitui em todas as edições.
+
+Para levar seu progresso a outro computador, feche o jogo. Pressione **Win + R**, cole `%APPDATA%\PSIIModern\shared` e aperte **Enter**. Faça uma cópia da pasta inteira antes de substituir qualquer arquivo.
+
+- `psii.sav` guarda as quatro partidas. `psii.sav.bak` é a cópia completa anterior.
+- `maps.dat` e `maps.bak` guardam as descobertas e marcas de cada partida. Ao recarregar, você perde a exploração que ainda não salvou. Uma partida sem mapa correspondente continua funcionando, com o mapa vazio.
+- `launcher.txt` guarda suas preferências e os caminhos dos arquivos. Se mudar os arquivos de lugar, selecione-os novamente.
+
+Só uma cópia do jogo pode gravar no perfil de cada vez. Se aparecer um aviso de gravação incompleta ao sair, preserve a última cópia completa e o backup.
+
+## Dúvidas frequentes
+
+**Por que minha ROM foi recusada?** Use a primeira edição dos EUA ou da Europa ou a revisão A, sem modificações, sem compactação e sem cabeçalho de copiador. Ambas têm 786.432 bytes. O seletor mostra arquivos `.bin`, `.md` e `.gen`. Mudar a extensão não altera o conteúdo do arquivo. As ROMs brasileira e japonesa não iniciam o jogo.
+
+<details>
+<summary>Como conferir o arquivo pelo PowerShell</summary>
+
+Execute `Get-FileHash -Algorithm SHA1 -LiteralPath "C:\Jogos\seu-arquivo.bin"` com o caminho da sua ROM. Compare o resultado com a tabela. Você pode informar esse código ao pedir ajuda sem enviar a ROM.
+
+| Edição dos EUA ou da Europa | SHA-1 |
+| --- | --- |
+| Rev A | `0711080e968490a6b8c5fafbb9db3e62ba597231` |
+| Primeira edição | `fcd032ded2235171f51db316ad1b7688fbbdafe4` |
+
+</details>
+
+**Abriu uma segunda janela.** O programa também usa uma janela de console para mostrar mensagens. Deixe-a aberta enquanto joga. Depois de salvar, saia pela janela do jogo.
+
+**O Windows diz que falta uma DLL.** Extraia novamente o ZIP do Windows inteiro. Deixe as quatro DLLs ao lado do executável. O pacote de código-fonte é para quem vai compilar o programa.
+
+**Mudei o idioma, mas a história continua em inglês.** Selecione também a [tradução do jogo](#idiomas). Se mudou o arquivo de pasta, indique o novo caminho quando o jogo pedir.
+
+**O F1 não abre as opções.** Espere até poder andar livremente, fora de conversas, batalhas ou transições. Se esqueceu o atalho que escolheu, abra o executável com um clique duplo e entre em **Opções → Controles**. Selecione o dispositivo, escolha **Restaurar padrões** e depois **Aplicar alterações**.
+
+[Relate um problema](https://github.com/carbiecarbie/psiimodern/issues/new/choose) sem anexar ROMs, partidas salvas ou arquivos do perfil.

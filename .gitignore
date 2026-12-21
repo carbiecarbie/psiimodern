@@ -1,0 +1,19 @@
+/build/
+/build-*/
+/out/
+__pycache__/
+*.bin
+*.gen
+*.rom
+*.smd
+*.sav
+*.srm
+*.bak
+*.zip
+*.7z
+*.exe
+*.dll
+*.map
+*.psiitext
+!/translations/PSIIModern-pt-BR-2.psiitext
+# Cartridge images may also end in .md. Check contents before adding files.

@@ -1,0 +1,53 @@
+{
+  "b": {
+    "config": "43d0ef4a4b853a1856ab49d11f2076b82cd4de2bc46be86ed1327b6108d9f82b",
+    "exe": "2b69b6c524a81129e12a69b8de11aaf58e014eb5bf3b7134e3241b2c5e2b564c",
+    "format": 1,
+    "frames": 2,
+    "full": true,
+    "recording": "5958b0fc204de2748548c025a1e95825ad66745fb4fb522a4c1ca5f178eb8415",
+    "recording.py": "e8036d2ff9864cdbba3fad001c0cf823e9565e1c7aa83e32aa9b407803ceb53f",
+    "reference": "blastem",
+    "reference.lua": "7681e0da6c926a5d0cafc554ba171032013f37d29f78b191a54a21bf663dcb13",
+    "reference.py": "05fb05470f6011cbf20325df86f9b3fc9fada17156e090d1954fc94efced014c",
+    "rom": "0711080e968490a6b8c5fafbb9db3e62ba597231",
+    "save": "28228937e55af53c1517329fdbfd33d2d43200d0be86f765eae4dfae6f07f5b1"
+  },
+  "files": {
+    "recordings/qualify.rec": "43882e3eb49241d7b7cffcfff7a2dcb61f76879c6de36f2280e918a47b73ed1d",
+    "tools/probes/blastem.h": "f2475eb269e17cbadd1ee5fdcaf769f17db0f356436b979e80c3533f5f459811",
+    "tools/probes/blastem.py": "5e746d3fdf9e6d7e77ead7e492b5b0dac37cdc8a9c00832f486e73ea11554969",
+    "tools/probes/cores.py": "aa4687eef2bb3478b16838efc317fc00198fa94d64bcaea190adaaad066e2c09",
+    "tools/probes/gpgx.h": "230258579bce8d53887f6ee9b6c56394cb2b2ea329dd87cb2b5c8731a2435a6d",
+    "tools/probes/gpgx.py": "580f9bd62817f5e0b44071b29ae1c38c4a77927fca619c53ebba0ba68264affc",
+    "tools/probes/trace.h": "5f99a78b387b8a61b3c925dd8abec7f5ff67938ee85756b78202d89e21353396",
+    "tools/recording.py": "e8036d2ff9864cdbba3fad001c0cf823e9565e1c7aa83e32aa9b407803ceb53f",
+    "tools/reference.lua": "7681e0da6c926a5d0cafc554ba171032013f37d29f78b191a54a21bf663dcb13",
+    "tools/reference.py": "05fb05470f6011cbf20325df86f9b3fc9fada17156e090d1954fc94efced014c"
+  },
+  "format": "32 bytes Q6I little endian, host order arrays. Boot time zero. Trigger each new pad state at first inactive scanline before VINT, then read back both pad phases. Count local windows in emission order. Pair H by ordinal. Compare F counts only for demonstrated equivalent windows. Compare fields H.a/b/c/d (stack PC, SR, selector, seed) and mode. Device batches sort by source tick then emission. Hash ids 0..11 are CPU/pending state, WRAM, ZRAM, VRAM, CRAM, VSRAM, VDP regs, logical cart, picture and three native extensions in the pinned probes.",
+  "h": {
+    "config": "64407932fadb77550d57ba48dabf8b20c0d7569e764f1ce937b63efa6a260f5b",
+    "core": "f19969429b3d7ef62d6ff61f65559d85f38a46eccf2599b9d17d16145ef8b67c",
+    "exe": "f8cdb93551a544f680bf3876d9d8d72643859e7a44a23b04e1a25b92e48f80cd",
+    "format": 1,
+    "frames": 2,
+    "full": true,
+    "recording": "5958b0fc204de2748548c025a1e95825ad66745fb4fb522a4c1ca5f178eb8415",
+    "recording.py": "e8036d2ff9864cdbba3fad001c0cf823e9565e1c7aa83e32aa9b407803ceb53f",
+    "reference": "hawk",
+    "reference.lua": "7681e0da6c926a5d0cafc554ba171032013f37d29f78b191a54a21bf663dcb13",
+    "reference.py": "05fb05470f6011cbf20325df86f9b3fc9fada17156e090d1954fc94efced014c",
+    "rom": "0711080e968490a6b8c5fafbb9db3e62ba597231",
+    "save": "28228937e55af53c1517329fdbfd33d2d43200d0be86f765eae4dfae6f07f5b1",
+    "zip": "dd7cbd5e205b09c5bce6afabc4f8aa525acc0bbeb9753b198a8db3fe6a5e5717"
+  },
+  "initial": "ff x 8192",
+  "short_exclusive": 2400,
+  "shots": [
+    719,
+    1000,
+    2399
+  ],
+  "unpatched_exclusive": 600
+}

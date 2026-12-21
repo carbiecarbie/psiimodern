@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PSIIModern • Launcher artwork</title>
+  <style>
+    @font-face {
+      font-family: jersey;
+      src: url("fonts/jersey-20-latin-400-normal.woff2");
+    }
+    @font-face {
+      font-family: deco;
+      src: url("fonts/cinzel-decorative-latin-900-normal.woff2");
+    }
+    @font-face {
+      font-family: cin;
+      src: url("fonts/cinzel-latin-700-normal.woff2");
+    }
+    @font-face {
+      font-family: mono;
+      src: url("fonts/ibm-plex-mono-latin-500-normal.woff2");
+    }
+    body {
+      margin: 2rem auto;
+      padding: 0 1rem;
+      max-width: 960px;
+      background: #040924;
+      color: #f6faff;
+      font: 1.125rem/1.5 system-ui;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 1rem 0;
+      image-rendering: pixelated;
+    }
+    button {
+      font: inherit;
+      padding: 0.4em 0.9em;
+      border-radius: 5px;
+      border: 0;
+      background: #81ffeb;
+      color: #041833;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    pre {
+      font-size: 0.83rem;
+      white-space: pre-wrap;
+    }
+  </style>
+  <h1>Launcher artwork</h1>
+  <p>
+    These illustrations and typefaces are part of the application. Open this page locally to draw
+    them again.
+  </p>
+  <p id="status">Loading fonts…</p>
+  <button id="png" disabled>Save banner</button>
+  <canvas id="banner" width="1592" height="548"></canvas>
+  <button id="bmp" disabled>Save r4.bmp</button>
+  <canvas id="sheet" width="800" height="1188"></canvas>
+  <details>
+    <summary>Glyph widths for artwork.cpp</summary>
+    <pre id="widths"></pre>
+  </details>
+  <script src="draw.js"></script>
+</html>

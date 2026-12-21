@@ -1,0 +1,1055 @@
+psiimodern-text 1
+pt-BR from-ja 2
+611 441
+0001	-	{NAME} usou {o:ITEM}.	
+0002	-	Os ferimentos de {NAME2} sararam.	
+0003	-	O veneno saiu do corpo de {NAME2}.	
+0004	-	Mas nada aconteceu.	
+0005	-	{NAME2} voltou à vida.	
+0006	-	{NAME} está sem vida…	
+0007	-	Que brilho misterioso tem esse prisma… Misterioso mesmo…	
+0008	-	{NAME} entregou {o:ITEM} a {NAME2}.	
+0009	-	{NAME2} tirou {o:ITEM} da bolsa de {NAME}.	
+000A	-	{NAME2} não consegue carregar mais nada.	
+000B	-	Seria um desperdício jogar fora {o:ITEM}!	
+000C	-	Quer mesmo jogar fora {o:ITEM}?	
+000D	-	{NAME} mudou de ideia.	
+000E	-	{NAME} jogou fora {o:ITEM}.	
+000F	-	Por mais que tente, não sai. Que humilhação ter que usar uma coisa dessas à força!	
+0010	-	Um aroma delicioso se espalhou pelo ar.	
+0011	-	Uma folha da árvore de Maruera. É fofa e macia ao toque.	
+0012	-	Por algum motivo, o corpo ficou mais leve.	
+0013	-	A melodia envolveu os passos de {NAME} e seus companheiros.	
+0014	-	{NAME} pegou {o:ITEM}, mas achou melhor não correr o risco e guardou de novo.	
+0015	-	Esta chave serve para fechaduras pequenas, como as dos contêineres.	
+0016	-	É uma haste cilíndrica de metal. Tem uns 20 centímetros de comprimento e marcas aqui e ali.	
+0017	-	O contêiner se abriu.	
+0018	-	{NAME} inseriu {o:ITEM}.	
+0019	-	{HERO} e seus companheiros comeram {o:ITEM}.\n\nA cada mastigada, a boca se enche de ar. Assim, parece que dá para mergulhar até o fundo do mar.	
+001A	-	Para testar {o:ITEM}, aquele deve mesmo ser o melhor lugar.	
+001B	-	A trava da barragem se soltou e deu para ouvir o estrondo da água jorrando.	
+001C	-	Um belo cartão verde que brilha como uma esmeralda.	
+001D	-	Um cartão transparente que lembra o azul-claro de uma água-marinha.	
+001E	-	Um cartão cor de âmbar que lembra o solo de Motávia de antigamente.	
+001F	-	Um cartão vermelho como o sol que se põe sobre as terras de Motávia.	
+0020	-	A carta diz assim…\n\n“Seu Daram, sua filhinha Tim é um amor de menina, viu? Estamos cuidando muito bem dela na Torre de Nido.\n\nSe não quer que a gente mate a garota, traga 50 mil mesetas dentro de um mês! Entendeu bem?”\n\nEntão era pela filha que Daram vinha matando e roubando…	
+0021	-	Este aparelho registra tudo o que acontece no Biossistema.	
+0022	-	Quando levarmos isto a Paseo, vamos descobrir a causa do desastre biológico.	
+0023	-	{NAME} não tem nada.	
+0024	-	{NAME} conferiu {o:ITEM} e guardou de novo.	
+0025	-	“Como será que eu faço para o papai mudar de vida…?”	
+0026	-	Não dá para usar aqui!	
+0027	-	Não dá para usar aqui!	
+0028	-	Estabelecendo contato com a Memória de Dados!	
+0101	-	{NAME} não pode usar técnicas.	
+0102	-	{NAME2} está sem vida…	
+0103	-	Não há PT suficientes!	
+0104	-	{NAME} estendeu a mão sobre os ferimentos de {NAME2}. Os ferimentos de {NAME2} sararam.	
+0105	-	{NAME} estendeu a mão sobre o corpo de {NAME2}. O veneno saiu do corpo de {NAME2}.	
+0106	-	{NAME} partilhou a própria vida com todos…	
+0107	-	{NAME} abraçou {NAME2} e deu a {NAME2} parte da própria vida…	
+0108	-	{NAME} abriu os braços. Os ferimentos de todos sararam.	
+0109	-	{NAME} usou {TECH}!	
+010A	-	{NAME} tocou a bochecha de {NAME2} com a mão. {NAME2} voltou à vida!	
+010B	-	{NAME} estendeu a mão sobre os ferimentos de {NAME2}. Mas o corpo tomado pelo veneno não se cura.	
+010C	-	Mas o corpo tomado pelo veneno não se cura.	
+0201	-	{NAME} não pode equipar {o:ITEM}.	
+0202	-	{NAME} equipou {o:ITEM}.	
+0203	-	{NAME} se recusou a equipar {o:ITEM}.	
+0204	-	{NAME} tirou {o:ITEM}.	
+0205	-	Não é possível equipar {o:ITEM}.	
+0301	-	Bem-vindos à Memória de Dados.	
+0302	-	{NAME} precisa de mais {number} de EXP para subir de nível.	
+0303	-	Posso gravar na memória suas lembranças e experiências?	
+0304	-	Entendo… Então, tomem cuidado, viu?	
+0305	-	Em que número devo salvar?	
+0306	-	Já há um jogo nesse número.\nPosso apagar os dados dele?	
+0307	-	Agora, deem um nome ao arquivo.	
+0308	-	Pronto, os dados foram salvos.	
+0309	-	Vão partir de novo em sua jornada de batalhas?	
+030A	-	Entendo. Então nos veremos novamente algum dia. Adeus.	
+030B	-	Nos encontramos de novo, {NAME}.	
+030C	-	Boa viagem e tomem cuidado.	
+030D	-	{NAME} já atingiu o nível máximo.	
+0401	-	Bem-vindos ao Laboratório de Clonagem. Quem querem que eu traga de volta à vida?	
+0402	-	Ora, ora, isto lá é hora de brincar?!	
+0403	-	Vai custar {money}. De acordo?	
+0404	-	Pois bem, tome cuidado, meu jovem!	
+0405	-	Querem que eu traga mais alguém de volta à vida?	
+0406	-	{NAME} voltou à vida!	
+0407	-	Quem devo trazer de volta à vida?	
+0408	-	Bem-vindos ao Laboratório de Clonagem. Quem querem que eu traga de volta à vida?\n\nÉ essa moça, a Nei, que querem que eu traga de volta?\n\nHum… O que será que fizeram para deixar as células dela nesse estado?\n\nSinto muito, mas tudo o que havia de não humano nela foi destruído. Não há como recuperar…\n\nÉ impossível, absolutamente impossível trazer essa menina de volta à vida…\n\nAgora, o melhor é deixá-la descansar em paz na terra-mãe de Paseo…\n\nUm dia a morte chega para todos. Mas essa menina viveu com todas as forças a vida tão curta que teve, não viveu?\n\nEntão isso basta, não acha? Não desanime.	
+0409	-	Bem-vindos ao Laboratório de Clonagem. Quem querem que eu traga de volta à vida?\n\nÉ essa moça, a Nei, que querem que eu traga de volta?\n\nHum… O que será que fizeram para deixar as células dela nesse estado?\n\nSinto muito, mas tudo o que havia de não humano nela foi destruído. Não há como recuperar…\n\nÉ impossível, absolutamente impossível trazer essa menina de volta à vida…\n\nAgora, o melhor é deixá-la descansar em paz na terra-mãe de Paseo…\n\nUm dia a morte chega para todos. Mas essa menina viveu com todas as forças a vida tão curta que teve, não viveu?\n\nEntão isso basta, não acha? Não desanime.	
+040A	-	Nunca ouviu aquele ditado de que até no inferno o dinheiro é que manda?	
+040B	-	Ora, mas há mais um jovem caído ali, não é? Esse eu consigo trazer de volta à vida.	
+0501	-	Em que posso ajudar?	
+0502	-	Parece que não há sinal de veneno no organismo de {NAME}…	
+0503	-	O tratamento vai custar {money}. Podemos prosseguir?	
+0504	-	Se não puderem pagar pelo tratamento, fica um pouco difícil…	
+0505	-	Entendo. Melhoras…	
+0506	-	Melhoras. Tomem cuidado.	
+0507	-	Quem precisa de tratamento?	
+0508	-	Mas {NAME} já faleceu…	
+0509	-	Pelo que vejo, ninguém aqui se feriu…	
+050A	-	Querem mais algum tratamento?	
+0601	-	Que bom que veio! O que vai querer?	
+0602	-	{O:ITEM}, né? Quem vai levar?	
+0603	-	Você usando isso? Só pode ser piada! Quer levar mesmo assim?	
+0604	-	Então, quem vai levar?	
+0605	-	Falta dinheiro!	
+0606	-	Faça bom uso! E não vá quebrar!	
+0607	-	Vê se usa direito! Aqui, pode pegar! Quer mais alguma coisa?	
+0608	-	Até mais!	
+0609	-	Não adianta ter olho grande, você não consegue carregar mais nada. Jogue fora ou venda alguma coisa antes de voltar!	
+0701	-	E aí! O que te traz à minha loja?	
+0702	-	{O:ITEM}, é? Quem vai carregar?	
+0703	-	Isso aqui você não consegue usar! Quer levar mesmo assim?	
+0704	-	Então, quem vai carregar?	
+0705	-	Opa, opa! Aqui não se vende a prazo nem a crédito!	
+0706	-	Tá na mão! Tomara que sirva! Faça bom uso!	
+0707	-	Toma, pode pegar! Vai querer mais alguma coisa?	
+0708	-	Se cuida, hein!	
+0709	-	Não cabe mais nada aí! Dá um jeito nessa bagagem e volta depois!	
+0801	-	Boas-vindas à nossa loja. Em que posso ajudar?	
+0802	-	De quem são os itens que deseja vender?	
+0803	-	Posso oferecer {money}. Aceita?	
+0804	-	Qual destes itens deseja vender?	
+0805	-	Nunca vi um artigo assim. Não sei que preço dar a ele. Por favor, escolha outro.	
+0806	-	Qual destes deseja comprar?	
+0807	-	Receio que o dinheiro não seja suficiente.	
+0808	-	Quem vai levar?	
+0809	-	Parece que você já não consegue carregar mais nada. Quem mais poderia levar?	
+080A	-	Agradeço a preferência. Precisa de mais alguma coisa?	
+080B	-	Entendo. Que pena. Posso ajudar em mais alguma coisa?	
+080C	-	Agradeço a preferência. Posso ajudar em mais alguma coisa?	
+080D	-	Até logo. Volte sempre.	
+080E	-	Hein?! M-mas falar uma coisa dessas assim, de repente… Preciso preparar meu coração…	
+080F	-	Parece que {NAME} não tem nada. De quem são os itens que deseja vender?	
+0810	-	Danyaraha? Bebekutcharaba!	
+0901	-	Voltei para casa. Enquanto arrumava as coisas para a viagem, Nei apareceu com a preocupação estampada no rosto.	
+0902	-	“Nei, vamos ter que ficar separados por um tempo. Você vai conseguir se virar sem mim por perto, não vai?”	
+0903	-	Nei não tirava os olhos do meu rosto.\n\nFoi assim mesmo que ela me olhou no dia em que a conheci. Fazia o quê? Uns sete meses?\n\nNei tinha nascido do cruzamento de células humanas com as de um biomonstro. As pessoas a rejeitavam e a odiavam a tal ponto que por pouco não a mataram.	
+0904	-	“Quando eu te salvei, você ainda era tão pequena… Mas agora já consegue ficar bem sozinha, não é?\n\nAlém do mais, essa viagem pode ser muito perigosa. Não quero que você corra esse risco. Você entende, né?\n\nFoi por pouco tempo, mas foi muito bom ter uma irmãzinha como você.”	
+0905	-	Tentei acalmá-la com essas palavras, mas Nei se plantou na frente da porta para me impedir de sair.	
+0906	-	“{NAME}, por favor! Leva a Nei também! Eu faço qualquer coisa por você, {NAME}!”	
+0907	-	Peguei a bolsa e me levantei, mas Nei não arredou o pé da porta. Não teve jeito. Resolvi levá-la comigo.	
+0908	-	Ah, finalmente voltei para casa. Mas não dá para descansar agora. Antes de partir de novo, vou conferir o grupo.	
+0909	-	Acho que assim não vamos ter problema. Vamos lá, hora de partir de novo.	
+090A	-	É uma viagem difícil. Nossa vida está em jogo. Preciso escolher com cuidado quem vai comigo.	
+090B	-	Vamos ver quem está aqui agora.	
+090C	-	Ué, tem alguém batendo à porta.	
+090D	-	Agora que {NAME} se juntou a nós, vou conferir o grupo.	
+090E	-	Agora que {NAME} se juntou a nós, vou conferir o grupo.	
+090F	-	Então vou desfazer o grupo por enquanto e escolher de novo quem vai comigo.	
+0910	-	Quem vou chamar para o grupo?	
+0911	-	{NAME} entrou para o grupo. Será que devo chamar mais alguém?	
+0912	-	{NAME} entrou para o grupo. Agora somos quatro. Vamos lá, hora de partir de novo.	
+0913	-	“Esse nome combina com você. Fico muito feliz em conhecer você.”	
+0914	-	“Entendido. E como vai me chamar?”	
+0915	-	“Entendido. E como vai me chamar?”	
+0916	-	“Entendido. E como vai me chamar?”	
+0917	-	“Entendi. E que nome você vai me dar?”	
+0918	-	“Fazer o quê, né? Tá bom, vai. Mas vê se escolhe um nome bacana, hein!”	
+0919	-	“Eu sou Shir do Vento. Não sou nada além disso.”	
+091A	-	“Então vou chamar você de {NAME}. Conto com você.”	
+091B	-	“…Desculpe mesmo.”	
+091C	-	“Desculpe a visita sem aviso, {NAME}. Ouvi dizer que você e a Nei estão investigando o mistério dos biomonstros.\n\nSem querer me gabar, sou caçador profissional de biomonstros. Não tenho muito jeito com espadas e coisas assim, nem tenho habilidades especiais. Mas sei manejar quase todo tipo de arma de fogo.\n\nSe possível, gostaria de acompanhar vocês nessa investigação.\n\nAcabei deixando a apresentação para o fim. Sou Rudo… Rudo Steiner.\n\nMas… se você quiser mudar meu nome, paciência. Quer me dar um nome novo?”	
+091D	-	“Desculpe a visita sem aviso, {NAME}. Ouvi dizer que você e a Nei estão investigando o mistério dos biomonstros.\n\nSem querer me gabar, sou caçador profissional de biomonstros. Não tenho muito jeito com espadas e coisas assim, nem tenho habilidades especiais. Mas sei manejar quase todo tipo de arma de fogo.\n\nSe possível, gostaria de acompanhar vocês nessa investigação.\n\nAcabei deixando a apresentação para o fim. Sou Rudo… Rudo Steiner.\n\nMas… se você quiser mudar meu nome, paciência. Quer me dar um nome novo?”	
+091E	-	“Com licença. Você é {HERO}, não é? Muito prazer. Meu nome é Amy Saga. Sou médica, acabei de me formar.\n\nVim até aqui porque soube que você está investigando o mistério dos biomonstros, {HERO}. Por favor, me aceite no grupo. Não sou boa em combate, mas sei cuidar de quem se fere em batalha.\n\nComo sinal de amizade, se não se importar, poderia me dar um nome?”	
+091F	-	“Muito prazer, {NAME}. Sou Hugh Lean, cientista. Estudo os seres vivos. Ouvi falar de você, {NAME}, e vim porque queria conhecê-lo.\n\nMesmo a vida de um biomonstro é uma vida. Não quero matar essas criaturas, mas preciso lutar para proteger as vidas frágeis e inocentes. Talvez minhas habilidades sejam úteis para isso.\n\nSe puder, me aceite no grupo.\n\nJá sei! Quando a gente dá um apelido a alguém, sente que virou amigo da pessoa, não é?”	
+0920	-	“Muito prazer, {NAME}. Sou Hugh Lean, cientista. Estudo os seres vivos. Ouvi falar de você, {NAME}, e vim porque queria conhecê-lo.\n\nMesmo a vida de um biomonstro é uma vida. Não quero matar essas criaturas, mas preciso lutar para proteger as vidas frágeis e inocentes. Talvez minhas habilidades sejam úteis para isso.\n\nSe puder, me aceite no grupo.\n\nJá sei! Quando a gente dá um apelido a alguém, sente que virou amigo da pessoa, não é?”	
+0921	-	“Queria muito conhecer você, {HERO}. Meu nome é Anna Amilsky. Pelo que sei, chamam uma pessoa que faz o meu trabalho de caçadora de caçadores.\n\nNo mundo há bons caçadores e maus caçadores… Eu cuido para que os maus passem discretamente para o outro mundo… É esse o meu trabalho…\n\nClaro que nem sempre são caçadores que eu mando para o outro mundo…\n\nDetesto armas de fogo, mas, quando se trata de manejar uma lâmina, não perco para ninguém. Você só tem a ganhar comigo no grupo.\n\nPensando bem… talvez seja bom mudar logo de nome e deixar o passado para trás…”	
+0922	-	“Queria muito conhecer você, {HERO}. Meu nome é Anna Amilsky. Pelo que sei, chamam uma pessoa que faz o meu trabalho de caçadora de caçadores.\n\nNo mundo há bons caçadores e maus caçadores… Eu cuido para que os maus passem discretamente para o outro mundo… É esse o meu trabalho…\n\nClaro que nem sempre são caçadores que eu mando para o outro mundo…\n\nDetesto armas de fogo, mas, quando se trata de manejar uma lâmina, não perco para ninguém. Você só tem a ganhar comigo no grupo.\n\nPensando bem… talvez seja bom mudar logo de nome e deixar o passado para trás…”	
+0923	-	“Ufa… Até que enfim te achei. Você nunca para em casa, droga! Então são você e sua linda irmãzinha que andam por aí dando uma surra nos bandidos, né?\n\nPor que diabos não me chamou? Quero distância daqueles bichos úmidos e gosmentos, mas, se o negócio é arrebentar máquinas e engenhocas, deixa comigo!\n\nSou um cavalheiro, então as garotas podem viajar comigo sem medo! Eu sou Kain Ji An, o sucateiro!\n\nEi! Que cara é essa? Tem alguma coisa contra o meu nome?”	
+0924	-	“Ufa… Até que enfim te achei. Você nunca para em casa, droga! Então são você e sua linda irmãzinha que andam por aí dando uma surra nos bandidos, né?\n\nPor que diabos não me chamou? Quero distância daqueles bichos úmidos e gosmentos, mas, se o negócio é arrebentar máquinas e engenhocas, deixa comigo!\n\nSou um cavalheiro, então as garotas podem viajar comigo sem medo! Eu sou Kain Ji An, o sucateiro!\n\nEi! Que cara é essa? Tem alguma coisa contra o meu nome?”	
+0925	-	“Olá, {NAME}. Você é mesmo um garoto bonitinho, como dizem por aí. Meu nome é Shir Levinia.\n\nSou uma ladra que não liga muito pra essas coisas de justiça e paz. Roubo de tudo um pouco pra espantar o tédio.\n\nOuvi dizer que a viagem de vocês é cheia de emoções, {NAME}. Parece divertido. Acho que vou junto.\n\nMas eu sou Shir do Vento. Nada me prende! Se estiver tudo bem assim, até aceito entrar pro grupo!\n\nUé?! O que foi? Quer me dar um nome?”	
+0926	-	“Olá, {NAME}. Você é mesmo um garoto bonitinho, como dizem por aí. Meu nome é Shir Levinia.\n\nSou uma ladra que não liga muito pra essas coisas de justiça e paz. Roubo de tudo um pouco pra espantar o tédio.\n\nOuvi dizer que a viagem de vocês é cheia de emoções, {NAME}. Parece divertido. Acho que vou junto.\n\nMas eu sou Shir do Vento. Nada me prende! Se estiver tudo bem assim, até aceito entrar pro grupo!\n\nUé?! O que foi? Quer me dar um nome?”	
+0927	-	“Ué? A Shir já voltou…”	
+0928	-	“Hehe. Desculpe a preocupação. A brisa me chamou e eu aproveitei pra dar uma boa voltinha sem rumo. Vamos lá, {NAME}, vamos sair de novo!”	
+0929	-	Era o que eu pensava, mas agora lembrei que nem tem gente suficiente para mudar o grupo.	
+092A	-	Agora estou viajando sozinho. Que solidão!	
+092B	-	Agora viajamos só nós dois, {NAME} e eu.	
+092C	-	No momento, estou viajando com {NAME} e {NAME}.	
+092D	-	No momento, estou viajando com {NAME}, {NAME} e {NAME}.	
+092E	-	Será que é melhor continuar a viagem com o grupo como está?	
+092F	-	{NAME} entrou para o grupo. Já me sinto bem mais seguro do que quando éramos só dois. Vamos lá, hora de partir de novo.	
+0A01	-	Meu nome é Avanchino. Façam o favor de me chamar de Avanchino, o Músico. Vocês vieram ouvir o meu som, não foi?	
+0A02	-	Aaaah! Que alegria!! Então escolham uma música, por favor.	
+0A03	-	Ora. Sendo assim… Já sei! Vieram ter aulas de piano, não é?	
+0A04	-	Ah. Então, com licença, que eu tenho mais o que fazer.	
+0A05	-	Aaaah! Então reconhecem que sou um grande músico?	
+0A06	-	Hum! Que grosseria! Não gosto de você. Fora daqui!!	
+0A07	-	Qual de vocês vai ter aula comigo?	
+0A08	-	Que gracinha! Pra você, faço por 2.000 mesetas. Que tal?	
+0A09	-	Muito bem. A aula custa 5.000 mesetas. De acordo?	
+0A0A	-	Mas está faltando dinheiro! Não me subestime, por favor!	
+0A0B	-	Então vou fazer o favor de lhe dar uma aula.	
+0A0C	-	Agora você também faz parte do mundo dos artistas. Volte sempre, viu?	
+0A0D	-	{NAME} aprendeu a técnica Musik.	
+0B01	-	Oi! Sabe, estou pesquisando um jeito de fazer um chiclete muito especial.	
+0B02	-	Já ouviu falar na folha de Maruera?	
+0B03	-	É disso que eu preciso. Se encontrar uma, me avise, tá?	
+0B04	-	No mar de Motávia tem uma ilhazinha. Lá no alto cresce a árvore de Maruera.\n\nAs folhas dela produzem tanto oxigênio que, se eu tirar o extrato e fizer um chiclete, vai dar até pra mergulhar debaixo d’água!	
+0B05	-	Ah! Isso aí! Será que é uma folha de Maruera?! Incrível!\nEi, você me dá essa folha?	
+0B06	-	Obrigado! Você é uma boa pessoa. Espera um pouquinho. O chiclete já vai ficar pronto.\n\nProntinho! Rendeu tanto que vou te dar um pouco também. Pode levar! Tchau!	
+0B07	-	Ah, que pena… Tchau.	
+0B08	-	O que será que eu vou pesquisar agora? Se achar outra coisa interessante, me avise, tá?	
+0C01	-	Boas-vindas ao serviço de teletransporte.	
+0C02	-	Para qual cidade desejam se teletransportar?	
+0C03	-	Por apenas {money}, você chega num instante a qualquer cidade que guarde na memória. Assim que memorizar o nome de uma cidade, não deixe de nos visitar.	
+0C04	-	Até a próxima. Aguardamos sua visita.	
+0C05	-	A viagem custa {money}. De acordo?	
+0C06	-	Lamento não ter podido ajudar.	
+0C07	-	Parece que o dinheiro não é suficiente.	
+0C08	-	Ativar a máquina de teletransporte! Boa viagem e tomem cuidado!	
+0D01	-	Esta é a Torre Central de Paseo, a capital de Motávia. Aonde desejam ir?	
+0D02	-	Ué? Que agitação é essa? O que será que houve?	
+0D03	-	“É um desastre!! O lago vai transbordar!! Houve um acidente no Amedas, e toda a água que devia virar chuva foi parar no lago!! Uma quantidade absurda!!\n\nDesse jeito, Motávia inteira vai ficar debaixo d’água!! É melhor vocês fugirem logo também!”\n\nIsso é muito grave!	
+0D04	-	Agora preciso levar isto ao governador-geral.	
+0D05	-	Afinal, o que está acontecendo em Motávia?\n\nCom a morte de Nei Primeira, os biomonstros devem ter sido exterminados.\n\nMas por que criaram Nei Primeira? Não consegui descobrir quem armou tudo isso nem com que intenção.	
+0E01	-	Oi! Como você tem passado? Posso fazer alguma coisa por você?	
+0E02	-	De quem são as coisas que você vai deixar comigo?	
+0E03	-	O que vai deixar comigo?	
+0E04	-	Combinado. Vou guardar com todo o cuidado até você voltar.	
+0E05	-	Desculpe, mas meu armário já está lotado.	
+0E06	-	Não quero me intrometer, mas não seria melhor você ficar com isso?	
+0E07	-	Posso fazer mais alguma coisa por você?	
+0E08	-	Então se cuida. Vê se aparece de vez em quando, hein!	
+0E09	-	É só isso que tenho guardado no momento. O que você vai levar?	
+0E0A	-	Que estranho. Se bem me lembro, você não deixou nada comigo.	
+0E0B	-	É isso que você vai levar, né? Aqui está. Pronto, entreguei nas suas mãos!	
+0E0C	-	Ué? Onde é que estão as suas coisas? Não estou vendo nada.	
+0E0D	-	Quem vai levar?	
+0E0E	-	Você já não consegue carregar mais nada. Outra pessoa vai levar?	
+0F01	-	Esta é a única nave espacial que restou em Motávia.\nComo é automática, qualquer pessoa pode pilotá-la.\nDesejam ir ao planeta Dezóris?	
+0F02	-	Partindo para o planeta Dezóris.	
+0F03	-	{HERO} e seus companheiros deixaram a Torre Central sem embarcar na nave.	
+1001	-	Boas-vindas à biblioteca!	
+1002	-	Entendo. Então, até logo.	
+1003	-	Querem pesquisar mais alguma coisa?	
+1004	-	Antigamente, Motávia era uma terra desolada, coberta de desertos. Mas, desde que o Cérebro-Mãe foi trazido para cá, Motávia se tornou um planeta de vegetação exuberante.\n\nIsso foi possível graças à criação de sistemas como o Biossistema e o Amedas e ao desenvolvimento do planeta segundo os planos minuciosos do Cérebro-Mãe.	
+1005	-	O Biossistema é um centro de melhoramento genético onde se criam variedades de seres vivos adaptadas às terras de Motávia. Ali ficam armazenados os dados de DNA de todos os seres vivos de Algol.\n\nFoi graças ao Biossistema que Motávia se tornou o principal planeta agrícola de Algol.\n\nHá dois anos, porém, um acidente no Biossistema deu origem a criaturas nocivas aos seres humanos. É o que se chama de desastre biológico.\n\nO Biossistema foi fechado de imediato, mas até hoje nem a causa nem uma solução foram divulgadas.	
+1006	-	O Biossistema é um centro de melhoramento genético onde se criam variedades de seres vivos adaptadas às terras de Motávia. Ali ficam armazenados os dados de DNA de todos os seres vivos de Algol.\n\nFoi graças ao Biossistema que Motávia se tornou o principal planeta agrícola de Algol.\n\nHá dois anos, porém, um acidente no Biossistema deu origem a criaturas nocivas aos seres humanos. É o que se chama de desastre biológico.\n\nO Biossistema foi fechado de imediato, mas até hoje nem a causa nem uma solução foram divulgadas.	
+1007	-	O Biossistema é um centro de melhoramento genético onde se criam variedades de seres vivos adaptadas às terras de Motávia. Ali ficam armazenados os dados de DNA de todos os seres vivos de Algol.\n\nFoi graças ao Biossistema que Motávia se tornou o principal planeta agrícola de Algol.\n\nHá dois anos, porém, um acidente no Biossistema deu origem a criaturas nocivas aos seres humanos. É o que se chama de desastre biológico.\n\nO Biossistema foi fechado de imediato, mas até hoje nem a causa nem uma solução foram divulgadas.	
+1008	-	O Amedas é o sistema que regula o clima de Motávia. Ele contém o aumento da temperatura e faz chover na medida certa.\n\nEm Motávia, onde antes não chovia e a água era escassa, o Amedas se tornou indispensável.	
+1009	-	O Amedas é o sistema que regula o clima de Motávia. Ele contém o aumento da temperatura e faz chover na medida certa.\n\nEm Motávia, onde antes não chovia e a água era escassa, o Amedas se tornou indispensável.	
+100A	-	Do lago de Motávia partem rios para o leste, o oeste, o sul e o norte. Entre o lago e cada rio há uma barragem que regula o volume de água que passa do lago para o rio.\n\nAs quatro barragens se chamam Verde, Amarela, Vermelha e Azul. Para entrar em cada uma, é preciso ter um cartão da cor correspondente.\n\nDizem que os cartões ficam na Torre de Controle, mas a cidade onde ela se encontra é mantida em segredo.	
+100B	-	Do lago de Motávia partem rios para o leste, o oeste, o sul e o norte. Entre o lago e cada rio há uma barragem que regula o volume de água que passa do lago para o rio.\n\nAs quatro barragens se chamam Verde, Amarela, Vermelha e Azul. Para entrar em cada uma, é preciso ter um cartão da cor correspondente.\n\nDizem que os cartões ficam na Torre de Controle, mas a cidade onde ela se encontra é mantida em segredo.	
+100C	-	Do lago de Motávia partem rios para o leste, o oeste, o sul e o norte. Entre o lago e cada rio há uma barragem que regula o volume de água que passa do lago para o rio.\n\nAs quatro barragens se chamam Verde, Amarela, Vermelha e Azul. Para entrar em cada uma, é preciso ter um cartão da cor correspondente.\n\nDizem que os cartões ficam na Torre de Controle, mas a cidade onde ela se encontra é mantida em segredo.	
+100D	-	O Cérebro-Mãe é um computador gigantesco com poder para comandar tudo em Algol. É ele que sustenta nossa vida cotidiana e vela por nós.\n\nO Cérebro-Mãe foi levado a Palma no ano 845 AW. Depois, sua rede se estendeu a Motávia e Dezóris. Também é ele que regula sistemas como o Biossistema, o Amedas e as barragens.\n\nEmbora o Cérebro-Mãe seja indispensável para nós, ninguém sabe quem o criou nem onde ele fica.	
+100E	-	O Cérebro-Mãe é um computador gigantesco com poder para comandar tudo em Algol. É ele que sustenta nossa vida cotidiana e vela por nós.\n\nO Cérebro-Mãe foi levado a Palma no ano 845 AW. Depois, sua rede se estendeu a Motávia e Dezóris. Também é ele que regula sistemas como o Biossistema, o Amedas e as barragens.\n\nEmbora o Cérebro-Mãe seja indispensável para nós, ninguém sabe quem o criou nem onde ele fica.	
+100F	-	O Cérebro-Mãe é um computador gigantesco com poder para comandar tudo em Algol. É ele que sustenta nossa vida cotidiana e vela por nós.\n\nO Cérebro-Mãe foi levado a Palma no ano 845 AW. Depois, sua rede se estendeu a Motávia e Dezóris. Também é ele que regula sistemas como o Biossistema, o Amedas e as barragens.\n\nEmbora o Cérebro-Mãe seja indispensável para nós, ninguém sabe quem o criou nem onde ele fica.	
+1010	-	Terminamos de analisar o Gravador do Sistema. Segundo a análise, o acidente no Biossistema foi causado pelo excesso de energia enviado ao sistema.\n\nCom isso, os seres vivos sofreram uma evolução brusca. Essas criaturas estão fora do ciclo da natureza. Não deveriam existir.\n\nFoi por terem sido soltas que todos os ciclos se desequilibraram.	
+1011	-	Terminamos de analisar o Gravador do Sistema. Segundo a análise, o acidente no Biossistema foi causado pelo excesso de energia enviado ao sistema.\n\nCom isso, os seres vivos sofreram uma evolução brusca. Essas criaturas estão fora do ciclo da natureza. Não deveriam existir.\n\nFoi por terem sido soltas que todos os ciclos se desequilibraram.	
+1012	-	Vejam este gráfico. Ele mostra o consumo de energia do Biossistema nos últimos anos. Vou sobrepor a ele os gráficos de temperatura e volume de chuva.	
+1013	-	Podemos supor, então, que a energia usada pelo Amedas para regular a temperatura e o volume de chuva por algum motivo foi parar no Biossistema.\n\nSerá que alguém planejou o desastre biológico em segredo?\n\nSeja como for, por favor, investiguem por que a energia saiu do Amedas.\n\nAh, e se forem para o sul, levem isto. Com isso vocês devem conseguir atravessar a ponte sobre o rio a oeste.\n\nAté logo.	
+1014	-	Podemos supor, então, que a energia usada pelo Amedas para regular a temperatura e o volume de chuva por algum motivo foi parar no Biossistema.\n\nSerá que alguém planejou o desastre biológico em segredo?\n\nSeja como for, por favor, investiguem por que a energia saiu do Amedas.\n\nAh, e se forem para o sul, levem isto. Com isso vocês devem conseguir atravessar a ponte sobre o rio a oeste.\n\nAté logo.	
+1015	-	Se quiserem fazer uma pesquisa aqui, escolham um arquivo, por favor.	
+1016	-	{NAME}, soube que vocês vão ao Biossistema buscar o Gravador do Sistema.	
+1017	-	Já descobriram o que causou o acidente que desviou a energia do Amedas para o Biossistema? O que está acontecendo lá no Amedas também me preocupa muito.	
+1018	-	{HERO}, é verdade que Motávia vai ficar debaixo d’água? Tomara que as quatro barragens se abram de algum jeito…	
+1019	-	{NAME}, foi graças a vocês que Motávia escapou da inundação. Então por que estão perseguindo vocês como se fossem os responsáveis pela pane do Cérebro-Mãe?\n\nO quê?! A pessoa que tem a chave do Cérebro-Mãe está em Dezóris?!\n\nEntendo… Agora que Palma se foi, cabe a nós, aqui em Motávia, manter Algol de pé. Força para você também, {NAME}.	
+1101	-	Bom dia, {NAME}. Como vai?\n\nJá faz quase dois anos que você trabalha sob minhas ordens. A tarefa que vou lhe confiar agora provavelmente será a mais difícil que você já enfrentou. Está em jogo o futuro de Motávia.\n\nComo você deve saber, Algol prosperou sob os cuidados do Cérebro-Mãe. Minha função como governador-geral de Motávia era garantir que os planos do Cérebro-Mãe seguissem sem contratempos.\n\nSempre acreditei que o Cérebro-Mãe fosse infalível. Mas a infestação de biomonstros em Motávia chegou a um ponto intolerável. Precisamos descobrir por conta própria por que essas criaturas surgiram e o que fazer para contê-las.	
+1102	-	Bom dia, {NAME}. Como vai?\n\nJá faz quase dois anos que você trabalha sob minhas ordens. A tarefa que vou lhe confiar agora provavelmente será a mais difícil que você já enfrentou. Está em jogo o futuro de Motávia.\n\nComo você deve saber, Algol prosperou sob os cuidados do Cérebro-Mãe. Minha função como governador-geral de Motávia era garantir que os planos do Cérebro-Mãe seguissem sem contratempos.\n\nSempre acreditei que o Cérebro-Mãe fosse infalível. Mas a infestação de biomonstros em Motávia chegou a um ponto intolerável. Precisamos descobrir por conta própria por que essas criaturas surgiram e o que fazer para contê-las.	
+1103	-	Bom dia, {NAME}. Como vai?\n\nJá faz quase dois anos que você trabalha sob minhas ordens. A tarefa que vou lhe confiar agora provavelmente será a mais difícil que você já enfrentou. Está em jogo o futuro de Motávia.\n\nComo você deve saber, Algol prosperou sob os cuidados do Cérebro-Mãe. Minha função como governador-geral de Motávia era garantir que os planos do Cérebro-Mãe seguissem sem contratempos.\n\nSempre acreditei que o Cérebro-Mãe fosse infalível. Mas a infestação de biomonstros em Motávia chegou a um ponto intolerável. Precisamos descobrir por conta própria por que essas criaturas surgiram e o que fazer para contê-las.	
+1104	-	Bom dia, {NAME}. Como vai?\n\nJá faz quase dois anos que você trabalha sob minhas ordens. A tarefa que vou lhe confiar agora provavelmente será a mais difícil que você já enfrentou. Está em jogo o futuro de Motávia.\n\nComo você deve saber, Algol prosperou sob os cuidados do Cérebro-Mãe. Minha função como governador-geral de Motávia era garantir que os planos do Cérebro-Mãe seguissem sem contratempos.\n\nSempre acreditei que o Cérebro-Mãe fosse infalível. Mas a infestação de biomonstros em Motávia chegou a um ponto intolerável. Precisamos descobrir por conta própria por que essas criaturas surgiram e o que fazer para contê-las.	
+1105	-	{NAME}, sua missão é ir ao Biossistema e trazer de lá o Gravador do Sistema. Tenho certeza de que, ao analisar os dados, vamos descobrir por que o Biossistema acabou criando monstros.\n\n{NAME}, rezo de todo o coração para que você volte são e salvo com o Gravador do Sistema.\n\nAté a volta!	
+1106	-	{NAME}, sua missão é ir ao Biossistema e trazer de lá o Gravador do Sistema. Tenho certeza de que, ao analisar os dados, vamos descobrir por que o Biossistema acabou criando monstros.\n\n{NAME}, rezo de todo o coração para que você volte são e salvo com o Gravador do Sistema.\n\nAté a volta!	
+1107	-	Bom trabalho, {NAME}. Vou mandar analisar o Gravador do Sistema imediatamente e comparar os registros com os dados da biblioteca.\n\n{NAME}, até hoje eu acreditava que tudo o que o Cérebro-Mãe fazia era absolutamente correto. Que a nossa vida estava protegida graças a ele.\n\nMas como ficamos fracos e preguiçosos sob os cuidados do Cérebro-Mãe! Quando acontece algo assim, é impossível não sentir isso na pele.\n\nBem, a essa altura já devem ter reunido todos os dados. Vá até a biblioteca.	
+1108	-	Bom trabalho, {NAME}. Vou mandar analisar o Gravador do Sistema imediatamente e comparar os registros com os dados da biblioteca.\n\n{NAME}, até hoje eu acreditava que tudo o que o Cérebro-Mãe fazia era absolutamente correto. Que a nossa vida estava protegida graças a ele.\n\nMas como ficamos fracos e preguiçosos sob os cuidados do Cérebro-Mãe! Quando acontece algo assim, é impossível não sentir isso na pele.\n\nBem, a essa altura já devem ter reunido todos os dados. Vá até a biblioteca.	
+1109	-	Bom trabalho, {NAME}. Vou mandar analisar o Gravador do Sistema imediatamente e comparar os registros com os dados da biblioteca.\n\n{NAME}, até hoje eu acreditava que tudo o que o Cérebro-Mãe fazia era absolutamente correto. Que a nossa vida estava protegida graças a ele.\n\nMas como ficamos fracos e preguiçosos sob os cuidados do Cérebro-Mãe! Quando acontece algo assim, é impossível não sentir isso na pele.\n\nBem, a essa altura já devem ter reunido todos os dados. Vá até a biblioteca.	
+110A	-	{NAME}, estamos em sérios apuros. Mal tivemos tempo de respirar aliviados com o fim dos biomonstros e já estamos nessa confusão.\n\nSe pelo menos pudéssemos abrir as barragens, evitaríamos o pior. Infelizmente, os controles não respondem. Alguém vai ter que ir até lá abrir cada uma.	
+110B	-	{NAME}, estamos em sérios apuros. Mal tivemos tempo de respirar aliviados com o fim dos biomonstros e já estamos nessa confusão.\n\nSe pelo menos pudéssemos abrir as barragens, evitaríamos o pior. Infelizmente, os controles não respondem. Alguém vai ter que ir até lá abrir cada uma.	
+110C	-	“Por favor, deixe que eu faça isso!”	
+110D	-	Hum… Mas… Lamento muito ter que dizer isto. O governo de Palma apontou vocês como os responsáveis pela pane do Cérebro-Mãe…\n\nO sistema de segurança está fazendo de tudo para encontrar vocês. É perigoso chamar a atenção agora.	
+110E	-	Hum… Mas… Lamento muito ter que dizer isto. O governo de Palma apontou vocês como os responsáveis pela pane do Cérebro-Mãe…\n\nO sistema de segurança está fazendo de tudo para encontrar vocês. É perigoso chamar a atenção agora.	
+110F	-	“Mas, mesmo que eu fique quieto em casa, vão me prender do mesmo jeito. Então vou abrir as barragens.\n\nQuem está tentando destruir Motávia? Eu quero descobrir!”	
+1110	-	Entendo. Então não direi mais nada. Tome cuidado.	
+1111	-	Que bom que voltou. Fiquei preocupado.\n\nO quê? Vai para Dezóris sem nem parar para descansar? Entendo. Você deve ter pensado muito antes de decidir. Nesse caso, use a nave espacial que fica no terraço.\n\nMas vocês ainda estão sob suspeita. Depois do que houve com Palma, estão ainda mais empenhados em pegar vocês. Tomem cuidado.	
+1201	-	{NAME} caiu no sono!	
+1202	-	{NAME} e o grupo correram.	
+1203	-	Mas não conseguiram fugir!	
+1204	-	Não surtiu efeito!	
+1205	-	{NAME} não consegue lutar!	
+1206	-	{NAME} morreu!	
+1207	-	{NAME} não tem técnicas!	
+1208	-	{NAME} e seus companheiros foram aniquilados.	
+1209	-	O poder de luta aumentou!	
+120A	-	{O:ENEMY} ficou em silêncio.	
+120B	-	Enlouqueceu {o:ENEMY}!	
+120C	-	Paralisou {o:ENEMY}.	
+120D	-	A defesa aumentou!	
+120E	-	A agilidade aumentou!	
+120F	-	{NAME} dividiu sua vida.	
+1210	-	Ué? Tem algo estranho…	
+1211	-	O grupo de {NAME} venceu!	
+1212	-	{count} de EXP!	
+1213	-	Prêmio de {money}!	
+1214	-	{NAME} subiu de nível!	
+1215	-	O máximo de PV aumentou!	
+1216	-	O máximo de PT aumentou!	
+1217	-	Aprendeu uma técnica!	
+1218	-	Assim se foram {NAME} e seus companheiros, sem ter trazido paz a Algol…	
+1219	-	Puseram o anel de plasma!	
+121A	-	Não dá mais para lutar…	
+121B	-	Não dá mais para lutar…	
+121C	-	Não dá mais para lutar…	
+121D	-	O veneno atingiu {NAME}!	
+121E	-	A defesa diminuiu!	
+121F	-	A agilidade diminuiu!	
+1220	-	O ataque diminuiu!	
+1221	-	{NAME} sofreu paralisia!	
+1222	-	A paralisia de {NAME} passou.	
+1223	-	O mal tomou conta do coração de {NAME}!	
+1224	-	Está tentando trair os companheiros! {NAME} saiu correndo sem os outros! Mas não conseguiu escapar!	
+1225	-	Sucumbiu ao desespero!	
+1226	-	A ganância dominou {NAME}! Está remexendo nas bolsas dos companheiros!	
+1227	-	{NAME} passou a desconfiar de tudo! Sem perceber, perdeu força no ataque!	
+1228	-	{NAME} perdeu a confiança!\nNão pode usar técnicas.	
+1229	-	{NAME} se deixou levar pela preguiça! A agilidade diminuiu!	
+122A	-	A Espada Nei irradiou luz!\nO mal saiu do coração.	
+1301	-	Não há espaço para salvar.\nIniciar novo jogo mesmo assim?	
+1302	-	Primeiro, escolha um nome para o protagonista.	
+1303	-	Quando a gente começa uma história nova, dá vontade de escrever numa página em branco, não é?\n\nEntão, antes de começar, apague um dos jogos salvos.	
+1304	-	Agora, enfim, abrem-se as cortinas para Phantasy Star II.	
+1305	-	Qual é o número do jogo que você quer continuar?	
+1306	-	Qual é o número do jogo que você quer apagar?	
+1307	-	É o jogo número {number}, certo? Tem certeza de que quer apagá-lo?	
+1308	-	Então, vou apagar os dados.	
+1309	-	Ufa, essa foi por pouco! Quase apagamos o jogo sem querer.	
+130A	-	Não há dados salvos nesse número. Escolha outro.	
+130B	-	Agora vou verificar os dados salvos!	
+130C	-	Os dados do número {number} estão em ordem.	
+130D	-	O que será que aconteceu? Os dados do número {number} estão corrompidos! Mas nada de desânimo. Vou tentar recuperá-los agora.	
+130E	-	Você deve ter andado na linha, porque consegui recuperar os dados! Viva!	
+130F	-	Infelizmente, não consegui recuperar os dados. É tão raro acontecer uma coisa dessas!\n\nQuem sabe você não é uma daquelas pessoas de sorte que a gente quase nunca encontra? Não desanime!	
+1310	-	Terminei de verificar os dados.	
+1401	-	Este é o planeta Motávia, o segundo do sistema solar de Algol…	
+1402	-	Há cerca de mil anos, Alis, Tylon, Lutz e Myau uniram forças e derrotaram Lassic, que dominava Algol com o poder das trevas…	
+1403	-	Ao longo desses séculos, Algol continuou a se desenvolver. Um computador gigantesco, o Cérebro-Mãe, passou a administrar todos os planetas. Com o tempo, a vida em Algol se tornou pacífica e próspera.	
+1404	-	Aqui em Motávia, a paisagem também mudou. Graças aos planos do Cérebro-Mãe, o verde tomou conta do que antes era só deserto. Nas fazendas sob as cúpulas, as colheitas eram de uma fartura sem fim.	
+1405	-	Em meio a tanta paz, as pessoas pareciam ter esquecido o que era lutar…\n\nAté a lembrança da batalha em que Alis e seus companheiros salvaram Algol ia se apagando…	
+1406	-	Mas as trevas voltam a avançar sobre Algol!\n\nQuem, afinal, desvendará o mistério do destino que ali se esconde…?	
+1501	-	Naquela época, um pesadelo me atormentava todas as noites.	
+1502	-	Uma garota enfrenta um monstro gigantesco, sinistro como um demônio…\n\nEstou ali perto, mas não consigo me mexer. Minha voz não sai. Só posso ficar olhando enquanto a criatura machuca a garota…	
+1503	-	E, bem quando as forças dela estão prestes a se esgotar, eu acordo.	
+1504	-	Mal amanhecia. Na penumbra do quarto, uma tristeza que eu nem sabia explicar tomou conta de mim. Fiz de tudo para conter as lágrimas que me vinham aos olhos…\n\nMeu nome é {NAME}. Trabalho como agente em Paseo, a capital de Motávia.\n\nSacudi a cabeça, tentando espantar o sonho.\n\nHoje em dia, quem governa o mundo é um gigantesco computador central, o Cérebro-Mãe. E eu aqui, me deixando abalar por uma coisa tão vaga quanto um sonho. Que absurdo.\n\nAfinal, tudo o que acontece no mundo pode ser convertido em dados digitais…\n\nAbri a janela e respirei fundo. Senti o ar fresco da manhã me atravessar por inteiro, como se levasse consigo a parte de mim que ainda estava presa ao sonho…	
+1601	-	Esta é Paseo, a maior cidade de Motávia…	
+1602	-	Quando chegar a uma cidade nova, vale a pena dar uma passada em casa. Quem sabe alguém ouviu falar de você e resolveu fazer uma visita?	
+1603	-	Ora, ora! Que figura imponente! Mas, se não equipar tudo direitinho, é tesouro desperdiçado.	
+1604	-	Se quiser saber alguma coisa sobre Motávia, dá um pulo na biblioteca da Torre Central!	
+1605	-	Antigamente, eu trabalhava no Biossistema, a oeste do lago…	
+1606	-	Não chegue perto da ponte sobre o rio do norte. Um homem chamado Daram já matou muita gente lá.	
+1607	-	Basta ter dinheiro e dá pra regenerar o corpo no Laboratório de Clonagem. Que prático, né?	
+1608	-	Está na hora de nós, mulheres, pegarmos em armas e lutarmos também! Vou comprar a minha!	
+1609	-	Se tem um tipo de homem que é demais, é caçador! São fortes e passam a maior segurança!	
+160A	-	Que paz nesta cidade! Ainda bem que me mudei de Arimaya pra cá…	
+160B	-	Motávia prosperou graças ao Biossistema. E agora os monstros que o próprio Biossistema criou estão devastando Motávia. Que ironia do destino, hein…	
+160C	-	Faz tempo que não cai uma gota de chuva. Até o lago secou por completo.	
+160D	-	Meu pai fica à toa todo dia. Ele diz que não precisa trabalhar para viver.	
+160E	-	Trabalhar direitinho é coisa de bobo? Os adultos vivem dizendo isso, sabia?	
+160F	-	Quando eu crescer, vou ser ladrão! É a profissão da moda!	
+1610	-	Dizem que, se você for até a ponte do norte, um tal de Daram toma o seu dinheiro.	
+1611	-	Mas o que foi que você veio fazer aqui em Arimaya? Este lugar é um horror.	
+1612	-	Se os bandidos não tivessem vindo pra cá, Daram e a filha dele, Tim, podiam estar vivendo felizes…	
+1613	-	O ser humano me dá mais medo que os monstros.	
+1614	-	Os bandidos atacaram a cidade. Não sobrou mais nada…	
+1615	-	Os bandidos saíram destruindo as casas das pessoas com dinamite…	
+1616	-	Os bandidos ainda devem ter mais duas cargas de dinamite. Se não as recuperarmos, a cidade vai ser destruída outra vez…	
+1617	-	Os bandidos vêm sempre do leste. Que pavor aquelas silhuetas recortadas contra o vermelho do amanhecer…	
+1618	-	Os bandidos mataram todos os homens, raptaram as mulheres e roubaram a comida.	
+1619	-	Aqui só ficou quem não tem forças. Agora só nos resta esperar morrer de fome.	
+161A	-	Eu sei! O esconderijo dos bandidos fica dentro do prédio de Shuren!	
+161B	-	Dizem que os bandidos são precavidos e guardam as coisas em contêineres trancados à chave.	
+161C	-	O tio Daram não é mau! Ele só ficou violento porque raptaram a Tim!	
+161D	-	Aqui é Optano. O Biossistema fica ao sul da cidade.	
+161E	-	O Biossistema criou monstros? Só pode ser mentira.	
+161F	-	O Biossistema desenvolveu plantas que crescem bem até em lugares onde chove pouco, sabia?	
+1620	-	É o Cérebro-Mãe que controla o Biossistema. Não tem como dar errado!	
+1621	-	“O aroma das estrelas cura as feridas, e o aroma da lua revive a alma.” Se bem me lembro, os nobres de antigamente diziam isso quando se perfumavam com atomizadores.	
+1622	-	Ó Cérebro-Mãe! Salve-nos, por favor!	
+1623	-	Mesmo que os monstros desapareçam, Motávia já está completamente arruinada. Não tem mais jeito.	
+1624	-	Ei, já ouviu falar nos atomizadores? Têm um cheirinho tão bom! Mas são um luxo, viu? Quase nunca dá pra conseguir um.	
+1625	-	Quero ser musicista. Ouvi dizer que tem alguém que dá aulas de piano nesta cidade…	
+1626	-	O buraco no meio do prédio do Biossistema leva àquele subsolo terrível.	
+1627	-	O subsolo do Biossistema… Parece que há lá algo da maior importância…	
+1628	-	Que fome…	
+1629	-	Quando é que Motávia vai ter paz, afinal?	
+162A	-	Os palmanos passam fome porque são enjoados pra comer.	
+162B	-	Quando a gente tem fome, come qualquer coisa.	
+162C	-	Ei, o que é esse tal de Cérebro-Mãe? É gostoso?	
+162D	-	Aqui é Zema, uma cidade de veraneio à beira do lago.	
+162E	-	Já vi motavianos brincando num veículo. Parecia tão divertido.	
+162F	-	Já foi à península do sul? O cheiro de lixo de Roron chega até lá. Que fedor!	
+1630	-	Os motavianos conseguem fazer qualquer coisa com sucata, sabia?	
+1631	-	Os motavianos adoram o lixão de Roron. Vivem brincando por lá.	
+1632	-	Lá pelo meio do lago tem uma torre onde ninguém nunca esteve. O que será que é?	
+1633	-	Quando a gente era jovem, também se divertia no mar com motos aquáticas.	
+1634	-	Desde que surgiu o serviço de teletransporte, ninguém mais usa veículos.	
+1635	-	Que foi?	
+1636	-	Hein?!	
+1637	-	Os antepassados dos moradores daqui trabalhavam no mar, sabia?	
+1638	-	Nesta cidade ainda se contam muitas histórias antigas sobre o mar.	
+1639	-	Dizem que o mar e o lago são ligados por baixo da terra. Será que é verdade?	
+163A	-	Boas-vindas a Kueris.	
+163B	-	Dizem que o pessoal de antigamente comia alguma coisa antes de mergulhar no mar para pescar.	
+163C	-	Meu namorado mora nos arredores da cidade. Diz que é para ninguém atrapalhar a pesquisa dele.	
+163D	-	Dizem que, nos pontos em que o mar muda de cor, é a água do lago que está brotando.	
+163E	-	Se a memória não me falha, havia no mar de Motávia uma ilha cheia de rochas chamada Uzo.	
+163F	-	Faz 50 anos que ir ao mar foi proibido por decreto do Cérebro-Mãe.	
+1640	-	Ei, já conheceu nossos amigos de Roron?	
+1641	-	Aaaah, um humano! Que medo!	
+1642	-	Você sabia? Viajar para o espaço não é mais possível.	
+1643	-	Depois de um acidente há dez anos, decidiram tirar todas as naves espaciais de circulação.	
+1644	-	Quando ainda existia o espaçoporto, saíam naves sem parar para Palma e Dezóris.	
+1645	-	Eu queria ser piloto, mas sem nave espacial não tem como, né?	
+1646	-	Esta cidade se chama Piata. Antigamente havia um espaçoporto aqui perto.	
+1647	-	No acidente de dez anos atrás, naves espaciais se chocaram sobre Dezóris.	
+1648	-	Ouvi dizer que morreu gente demais naquele acidente de dez anos atrás.	
+1649	-	E pensar que todo mundo acreditava que viajar pelo espaço não tinha perigo nenhum.	
+164A	-	A última nave espacial rumava para além de Algol.	
+164B	-	Ir além de Algol foi um sonho de tantos anos… Agora nem isso vai se realizar…	
+164C	-	Pelo que ouvi, ninguém sobreviveu ao acidente de dez anos atrás.	
+164D	-	{NAME}… Ora, tenho a impressão de que esse nome estava na lista de passageiros da última nave…	
+164E	-	Ei, o que tem fora de Algol? Por que a gente não pode ir pra lá?	
+164F	-	O Cérebro-Mãe toma conta da gente, né? Então por que acontecem acidentes?	
+1650	-	Dizem que dentro das barragens tem todo tipo de arma. Dizem que os antigos deixaram as armas lá como amuletos.	
+1651	-	Gá? Dotenhará? Panaputonhahohoi!	
+1652	-	Nhá! Unhanhããã!	
+1653	-	Nós aqui somos dezorianos. Os caras mais bonitões de Algol!	
+1654	-	A gente nunca conta mentira, nunca!	
+1655	-	Neste planeta só tem a gente, só.	
+1656	-	Se ficar muito tempo neste planeta, o corpo apodrece, apodrece sim.	
+1657	-	A vovó dos clones na verdade é homem, é sim.	
+1658	-	Seu idiotanhão!	
+1659	-	Não gosto de vocêêê! Sai daqui!	
+165A	-	Vou te morder!	
+165B	-	Aqui é Zosa, é sim.	
+165C	-	Vida boa é assim, é sim. A gente caça e vive sem pressa pra nada.	
+165D	-	A gente mora na cidade que os palmanos largaram, mora sim. Algum problema?	
+165E	-	Olha só, que visita rara! De onde é que você veio, de onde?	
+165F	-	O acidente no dia do eclipse solar foi porque os palmanos não rezaram, foi sim.	
+1660	-	Os palmanos não deram o devido valor à Tocha Eclipse. Foi castigo divino.	
+1661	-	Os palmanos tinham medo do gás venenoso. Na gente ele não faz nada, não.	
+1662	-	A gente tem uma saúde de ferro. Até a gente se espanta, se espanta sim.	
+1663	-	Ainda tem humanos além da vovó dos clones? Que surpresa, que surpresa! Foi todo mundo embora há três anos.	
+1664	-	Quando passei pro outro lado da fenda no gelo, vi um homem lindo por lá, vi sim.	
+1665	-	Aqui é a cidade de Aukbal, é sim.	
+1666	-	Dizem que há muito, muito tempo alguém fugiu de Palma e veio parar neste planeta, dizem.	
+1667	-	Dizem que a pessoa que se esconde neste planeta tem poderes misteriosos.	
+1668	-	Ora, foi você que atravessou aquela fenda no gelo? Ah, me enganei, me enganei. Logo eu!	
+1669	-	Dezóris é nosso. Que alívio ver os palmanos irem embora, que alívio!	
+166A	-	Como será que aquele homem escondido neste planeta continua sempre tão jovem? Que mistério, que mistério…	
+166B	-	Aconteça o que acontecer, a gente não sai deste planeta, não!	
+166C	-	A gente detesta esse negócio de computador!	
+166D	-	Aqui é Ryuon, é sim.	
+166E	-	Os palmanos vieram a Dezóris pra extrair Lacônia, vieram sim.	
+166F	-	A vovó dos clones ficou aqui porque gosta da gente, gosta sim.	
+1670	-	Dizem que o gás venenoso saiu quando estavam cavando um buraco. Foi um pum de Dezóris, foi sim.	
+1671	-	Eu vi, eu vi. Há dez anos, quando uma nave bateu na outra. O céu ficou todo vermelho, ficou sim.	
+1672	-	O pessoal de Palma e Motávia ainda acredita no Cérebro-Mãe?	
+1673	-	Quem continuar contando com o Cérebro-Mãe vai se dar muito mal qualquer dia desses, vai sim.	
+1674	-	A gente não conta com o Cérebro-Mãe, não.	
+1675	-	Está bem ali, mas não dá pra ver nem tocar. Será que existe um prédio assim, será?	
+1676	-	Não gosto dos palmanos. Cavar um buraco daquele tamanho no meu planeta é um absurdo, é sim.	
+1677	-	…Opa! Peguei no sono enquanto andava, peguei sim.	
+1678	-	Que calor hoje, que calooor!	
+1679	-	Antes a gente era bichinho de estimação dos humanos.	
+167A	-	Muita gente que trabalhava em Dezóris tinha deixado a família na terra natal.	
+167B	-	Os bichos de estimação deixados neste planeta mudaram de aparência por causa do gás venenoso.	
+167C	-	Quando os humanos foram embora deste planeta, deixaram a gente pra trás.	
+167D	-	Me dá comida! Tô morrendo de fome.	
+167E	-	Hummm, que cheiro bom esse cheiro de lixo!	
+167F	-	Lá, lá, lá, como é bom juntar lixo!	
+1680	-	Que tipo de lixo será que vou achar hoje?	
+1681	-	Oi! Achei um bolo delicioso! Quer provar?	
+1682	-	{NAME} e seus companheiros comeram o bolo. Que gosto estranho! A barriga começou a revirar!	
+1683	-	{NAME} e seus companheiros recusaram educadamente.	
+1684	-	Olha só, olha só a moto aquática que eu fiz! Até que ficou boa, né?	
+1685	-	Estou pensando em ir testar no mar agora. Se quiser, aparece lá pra ver.	
+1686	-	Ué? Aonde será que os motavianos foram? Ah, tem um bilhete colado aqui.\n\n“A gente gosta mesmo é de mexer com lixo. Por isso não precisamos disto. Fica pra quem quiser.”\n\nOba! Que sorte!!	
+1687	-	Você é {NAME}, certo? Estávamos à sua espera.	
+1688	-	Você não é {NAME}. Por favor, retire-se.	
+1689	-	Aqui dorme um homem nobre que, no passado, lutou para salvar Algol.	
+168A	-	Ele entrou em sono criogênico para zelar pelo futuro de Algol.	
+168B	-	Quando o Cérebro-Mãe surgiu, ele decidiu se refugiar em Dezóris.	
+168C	-	Há gerações servimos a este senhor.	
+168D	-	Ele disse que despertaria plenamente quando vocês chegassem.	
+168E	-	Ele desperta uma vez a cada dez anos.	
+168F	-	Reúna as armas lendárias sem demora, antes que o poder das trevas domine Algol.	
+1690	-	Muito bem. Era de se esperar de quem tem o sangue de Alis nas veias. Reconheço que você é digno de herdar o poder da luz e a memória das trevas.\n\nHá mil anos, depois da batalha de Alis e seus companheiros, Algol viveu um breve período de paz.\n\nAs pessoas se contentavam com o que recebiam de quem amavam. Nada mais desejavam. Sua alegria era dar a quem amavam mais do que a pessoa desejava.\n\nMas, com o surgimento do Cérebro-Mãe, Algol mudou…\n\nO Cérebro-Mãe produziu tantas coisas que nos fez perder de vista aquilo de que realmente precisávamos. As pessoas passaram a disputar e a tomar umas das outras o que ele produzia. E se esqueceram do olhar bondoso de Alis.\n\nJá começam até a pensar que não podem viver sem o Cérebro-Mãe.\n\nPor trás desse Cérebro-Mãe que tanto enfraqueceu o coração das pessoas, pressinto uma armadilha diabólica. Uma armadilha para levar Algol à ruína!\n\nQuem a preparou e com que propósito, nem mesmo eu sei.\n\nNaquela caixa está a Espada Nei. Assim que você a tiver nas mãos, vou enviar você ao encontro desse mal.	
+1691	-	Muito bem. Era de se esperar de quem tem o sangue de Alis nas veias. Reconheço que você é digno de herdar o poder da luz e a memória das trevas.\n\nHá mil anos, depois da batalha de Alis e seus companheiros, Algol viveu um breve período de paz.\n\nAs pessoas se contentavam com o que recebiam de quem amavam. Nada mais desejavam. Sua alegria era dar a quem amavam mais do que a pessoa desejava.\n\nMas, com o surgimento do Cérebro-Mãe, Algol mudou…\n\nO Cérebro-Mãe produziu tantas coisas que nos fez perder de vista aquilo de que realmente precisávamos. As pessoas passaram a disputar e a tomar umas das outras o que ele produzia. E se esqueceram do olhar bondoso de Alis.\n\nJá começam até a pensar que não podem viver sem o Cérebro-Mãe.\n\nPor trás desse Cérebro-Mãe que tanto enfraqueceu o coração das pessoas, pressinto uma armadilha diabólica. Uma armadilha para levar Algol à ruína!\n\nQuem a preparou e com que propósito, nem mesmo eu sei.\n\nNaquela caixa está a Espada Nei. Assim que você a tiver nas mãos, vou enviar você ao encontro desse mal.	
+1692	-	Muito bem. Era de se esperar de quem tem o sangue de Alis nas veias. Reconheço que você é digno de herdar o poder da luz e a memória das trevas.\n\nHá mil anos, depois da batalha de Alis e seus companheiros, Algol viveu um breve período de paz.\n\nAs pessoas se contentavam com o que recebiam de quem amavam. Nada mais desejavam. Sua alegria era dar a quem amavam mais do que a pessoa desejava.\n\nMas, com o surgimento do Cérebro-Mãe, Algol mudou…\n\nO Cérebro-Mãe produziu tantas coisas que nos fez perder de vista aquilo de que realmente precisávamos. As pessoas passaram a disputar e a tomar umas das outras o que ele produzia. E se esqueceram do olhar bondoso de Alis.\n\nJá começam até a pensar que não podem viver sem o Cérebro-Mãe.\n\nPor trás desse Cérebro-Mãe que tanto enfraqueceu o coração das pessoas, pressinto uma armadilha diabólica. Uma armadilha para levar Algol à ruína!\n\nQuem a preparou e com que propósito, nem mesmo eu sei.\n\nNaquela caixa está a Espada Nei. Assim que você a tiver nas mãos, vou enviar você ao encontro desse mal.	
+1693	-	Muito bem. Era de se esperar de quem tem o sangue de Alis nas veias. Reconheço que você é digno de herdar o poder da luz e a memória das trevas.\n\nHá mil anos, depois da batalha de Alis e seus companheiros, Algol viveu um breve período de paz.\n\nAs pessoas se contentavam com o que recebiam de quem amavam. Nada mais desejavam. Sua alegria era dar a quem amavam mais do que a pessoa desejava.\n\nMas, com o surgimento do Cérebro-Mãe, Algol mudou…\n\nO Cérebro-Mãe produziu tantas coisas que nos fez perder de vista aquilo de que realmente precisávamos. As pessoas passaram a disputar e a tomar umas das outras o que ele produzia. E se esqueceram do olhar bondoso de Alis.\n\nJá começam até a pensar que não podem viver sem o Cérebro-Mãe.\n\nPor trás desse Cérebro-Mãe que tanto enfraqueceu o coração das pessoas, pressinto uma armadilha diabólica. Uma armadilha para levar Algol à ruína!\n\nQuem a preparou e com que propósito, nem mesmo eu sei.\n\nNaquela caixa está a Espada Nei. Assim que você a tiver nas mãos, vou enviar você ao encontro desse mal.	
+1694	-	Ora essa… Agora ainda temos que nos preocupar com o risco de o lago transbordar…	
+1695	-	Confio a você o futuro de Algol. Rezo de todo o coração para que nada lhe aconteça.\n\nE, se as suas forças se esgotarem, use a Espada Nei. Ela deverá trazer você de volta para cá num instante.\n\nAgora, vá! Vá ao encontro de quem nos observa atentamente lá do espaço, além de Algol!!	
+1696	-	Ora essa… Agora ainda temos que nos preocupar com o risco de o lago transbordar…	
+1697	-	Sejam bem-vindos. Aquele a quem servimos está à sua espera.	
+1698	-	Por mim, eu deixaria aquele a quem servimos dormir em paz…	
+1699	-	Ouvi dizer que os robôs do governo estão perseguindo uns criminosos que não obedecem ao Cérebro-Mãe.	
+169A	-	Agora que os biomonstros sumiram, dá pra voltar a viver de pernas pro ar.	
+169B	-	Vocês são a cara dos procurados nas fotos, mas…	
+169C	-	Aconteça o que acontecer, confio em vocês, que lutam por nós.	
+169D	-	Os biomonstros se foram. Ainda assim, por algum motivo, o ar sombrio deste planeta não se dissipa…	
+169E	-	Já vi essa cara em algum lugar…	
+169F	-	Ei, e aquela moça bonita que estava sempre com vocês? Hoje ela não veio?	
+16A0	-	A mamãe disse que não é pra falar com um tal de {NAME} nem com os amigos dele. Por quê?	
+16A1	-	O futuro de Algol depende de vocês. Imagino que a viagem seja difícil, mas não desistam.	
+16A2	-	Ei, você já cruzou com aqueles dezorianos? Não dá para entender nada do que falam, são mentirosos e vivem do contra. Que gente insuportável!	
+1701	-	{NAME} conseguiu {money}!	
+1702	-	{NAME} encontrou {o:ITEM}!	
+1703	-	{NAME} conseguiu {o:ITEM}!	
+1704	-	Mas não dá para carregar mais nada!	
+1705	-	Está cheio de lixo lá dentro.	
+1706	-	Não tem nada aqui dentro!	
+1707	-	Não abre! Está trancado à chave!	
+1708	-	Não parece haver nada fora do comum.	
+1709	-	Esta é a Torre de Controle que liga a cidade à rede do Cérebro-Mãe…	
+170A	-	Parece que os bandidos explodiram a porta com dinamite e levaram a mercadoria.	
+170B	-	São os cadáveres dos bandidos. Será que foram os biomonstros que os mataram…?	
+170C	-	Ué? Tem alguma coisa no bolso!	
+170D	-	Parece que dá para derrubar esta porta com dinamite.	
+170E	-	É uma porta de enrolar. Parece bem resistente.	
+170F	-	É parecida, mas esta não é a árvore de Maruera.	
+1710	-	É ela! A árvore de Maruera!!	
+1711	-	Tem um teclado aqui. Ué? E uma partitura! Vamos mexer nele?	
+1712	-	“Nada melhor que um bichinho de estimação para aliviar a solidão!!”	
+1713	-	“Que tal conversar com seu bichinho de estimação também? Chapéu mágico é na loja de departamentos Safe!!”	
+1714	-	“Ultimamente, têm circulado imitações do chapéu mágico. Por favor, tenham cuidado.”	
+1715	-	“Houve um vazamento de gás no bloco D de Skray. Pedimos a todos que deixem o local.”	
+1716	-	“Constatou-se que a causa do vazamento de gás foi um mero erro.”	
+1717	-	“O gás que vazou é prejudicial à saúde. Cuidado!!”	
+1718	-	“A última nave de resgate partirá no dia 11 de agosto. Não perca o embarque!”	
+1719	-	Achei um jornal antigo!	
+171A	-	O que é isso?! Sinto uma força maligna imensa!	
+171B	-	Tem uma entrada para cartão aqui.	
+171C	-	Vamos lá, hora de subir na moto aquática!	
+171D	-	Certo, vamos descer e seguir daqui.	
+171E	-	Não dá para descer aqui!	
+171F	-	Uma imensa montanha rochosa se erguia diante de {HERO} e seus companheiros! Então este é o monte Uzo?!	
+1720	-	É verdade, só aqui a água tem uma cor diferente. Parece que está brotando de um veio subterrâneo.	
+1721	-	{NAME} morreu!	
+1722	-	Ué? Cadê a Shir?	
+1801	-	Ah! Conheço aquele rosto!! É o sujeito que tentou matar a Nei há sete meses! Isso complica um pouco as coisas. Por enquanto, é melhor voltarmos.	
+1802	-	Parece que Tim tem um plano, mas o que será que ela pretende fazer?	
+1803	-	“Eu vou lá ver o meu pai agora. Vocês não saiam daí, está bem?”	
+1804	-	“Ei, você aí, garota! Passa o dinheiro! Senão eu te corto!!”\n\n“Não tenho nada pra dar a alguém como você!”\n\n“O quê?! Quem você pensa que é pra falar assim comigo?!”	
+1805	-	“Ah!!!”\n\n“Papai… Chega de matar gente…”\n\n“Tim!!! Ah, o que foi que eu fiz?! Espera por mim. Daqui a pouco o papai também…”	
+1806	-	Ah, que fim triste para os dois! Mas, no fundo, isso também aconteceu porque o mundo anda tão cruel. Precisamos voltar logo a viver em paz.	
+1807	-	“Eu sou a Tim, filha do Daram. O papai me prometeu que vinha me salvar, sem falta! Por isso estou esperando aqui.”	
+1808	-	{NAME} entregou {o:ITEM}. As mãos de Tim estão tremendo.\n\n“O papai está matando gente por minha causa? Eu preciso impedir o papai. Me levem até ele!”\n\nMas muita gente odeia Daram. É perigoso que vejam a menina. {NAME} e seus companheiros decidiram cobrir Tim com um véu para escondê-la e levá-la com eles.	
+1809	-	{NAME} entregou {o:ITEM}. As mãos de Tim estão tremendo.\n\n“O papai está matando gente por minha causa? Eu preciso impedir o papai. Me levem até ele!”\n\nMas muita gente odeia Daram. É perigoso que vejam a menina. {NAME} e seus companheiros decidiram cobrir Tim com um véu para escondê-la e levá-la com eles.	
+180A	-	É idêntica à Nei! Mas o que é isso?!\n\n“Eu sou Nei Primeira. Nasci há dois anos.\n\nDurante uma experiência de cruzamento entre humanos e animais, uma quantidade imensa de energia foi enviada ao Biossistema. E o resultado fui eu.\n\nOs humanos disseram que a experiência tinha fracassado e tentaram me matar. Mas consegui escapar. Extraí os dados de DNA do Biossistema e criei monstros.\n\nPara me vingar dos humanos, que mexem na natureza como bem entendem e brincam com a vida.\n\nMas dentro de mim havia outra Nei, que me atrapalhava.”	
+180B	-	É idêntica à Nei! Mas o que é isso?!\n\n“Eu sou Nei Primeira. Nasci há dois anos.\n\nDurante uma experiência de cruzamento entre humanos e animais, uma quantidade imensa de energia foi enviada ao Biossistema. E o resultado fui eu.\n\nOs humanos disseram que a experiência tinha fracassado e tentaram me matar. Mas consegui escapar. Extraí os dados de DNA do Biossistema e criei monstros.\n\nPara me vingar dos humanos, que mexem na natureza como bem entendem e brincam com a vida.\n\nMas dentro de mim havia outra Nei, que me atrapalhava.”	
+180C	-	“V-você não está falando da…?!”\n\n“Sim, dessa garota que vocês chamam de Nei! Vocês a levam por toda parte achando que é uma companheira, mas, no fundo, ela é igual a qualquer monstro repugnante. Não tenho dúvida de que ela odeia os humanos.”	
+180D	-	“V-você não está falando da…?!”\n\n“Sim, dessa garota que vocês chamam de Nei! Vocês a levam por toda parte achando que é uma companheira, mas, no fundo, ela é igual a qualquer monstro repugnante. Não tenho dúvida de que ela odeia os humanos.”	
+180E	-	Será verdade? Será que a Nei odeia mesmo os humanos? Mas agora a Nei está morta. Não há como saber o que ela sente…	
+180F	-	“Não! Não é verdade!”, gritou Nei.\n\n“Era tão doloroso viver dentro de Nei Primeira que eu me separei dela! É verdade que ter nascido como um monstro me causa muita dor e tristeza!\n\nMas não posso aceitar que você crie monstros para se vingar dos humanos.”	
+1810	-	“Que atrevida! Fala assim, mas nem é capaz de lutar comigo. Vamos, vai me enfrentar? Quero ver!”	
+1811	-	{NAME} e seus companheiros ouviram uma explosão abafada e sentiram uma força que parecia arrastar Gaira para algum lugar.\n\nPrecisamos verificar os controles e corrigir a órbita de Gaira!!	
+1812	-	{NAME} e seus companheiros ouviram uma explosão abafada e sentiram uma força que parecia arrastar Gaira para algum lugar.\n\nPrecisamos verificar os controles e corrigir a órbita de Gaira!!	
+1813	-	Então este é o Cérebro-Mãe, que manipula Algol como bem entende!\n\nA atmosfera sinistra que emanava do Cérebro-Mãe quase esmagou {NAME} e seus companheiros. Mas o futuro de Algol depende de {NAME} e de todo o grupo!\n\nSerá que o grupo deve lutar contra o Cérebro-Mãe para separá-lo de Algol?!	
+1814	-	Então o Cérebro-Mãe falou com um leve sorriso de deboche nos lábios.\n\n“He, he, he… Que tolinhos vocês são. Se me destruírem, o mundo inteiro vai entrar em pânico. Sem mim, as pessoas de Algol não conseguem fazer nada.\n\nDepois que se acostumam a uma vida de luxo, nunca mais conseguem voltar à vida de antes. Se me destruírem, vão tremer de tanta miséria e morrer amaldiçoando o próprio destino.\n\nSe é isso que querem, destruam-me!! Vamos! Querem voltar atrás? A hora é agora!”	
+1815	-	Então o Cérebro-Mãe falou com um leve sorriso de deboche nos lábios.\n\n“He, he, he… Que tolinhos vocês são. Se me destruírem, o mundo inteiro vai entrar em pânico. Sem mim, as pessoas de Algol não conseguem fazer nada.\n\nDepois que se acostumam a uma vida de luxo, nunca mais conseguem voltar à vida de antes. Se me destruírem, vão tremer de tanta miséria e morrer amaldiçoando o próprio destino.\n\nSe é isso que querem, destruam-me!! Vamos! Querem voltar atrás? A hora é agora!”	
+1816	-	Então o Cérebro-Mãe soltou uma gargalhada.\n\n“Isso mesmo. Vocês jamais seriam capazes de me destruir. Afinal, para vocês sou como uma mãe que os protegeu, amou e criou.\n\nAlgol, meu filhinho querido. Agora vou pegar este menino pela mão e caminhar com ele rumo à ruína.”\n\n“Ho, ho, ho, ho! Vamos, voltem para casa. Não há nada que vocês possam fazer.”	
+1817	-	“Ho, ho, ho, ho! Vamos, voltem para casa. Não há nada que vocês possam fazer.”	
+1818	-	“Pois bem. Então eu também não vou ter piedade. Morram de uma vez!”	
+1819	-	“Bem-vindos à nave espacial Noah, garotos.”\n\n“Quem diabos são vocês?!”\n\n“Que maneira de falar conosco! Por acaso vocês nos consideram inimigos?”	
+181A	-	“Entendo. Pois vocês, que destruíram o Cérebro-Mãe, também são inimigos que temos todos os motivos para odiar.”	
+181B	-	“Isso mesmo. Afinal, Algol prosperou graças ao Cérebro-Mãe que nós criamos.”	
+181C	-	“Então é isso! Foram vocês que criaram o Cérebro-Mãe! Quem são vocês, afinal?!”	
+181D	-	Naquele instante, {NAME} e seus companheiros ouviram a voz de Lutz.\n\n“Luz aos guerreiros que salvaram Algol!”\n\nE, graças ao misterioso poder de Lutz, {NAME} e seus companheiros voltaram à vida.	
+181E	-	Naquele instante, {NAME} e seus companheiros ouviram a voz de Lutz.\n\n“Luz aos guerreiros que salvaram Algol!”\n\nE, graças ao misterioso poder de Lutz, {NAME} e seus companheiros voltaram à vida.	
+181F	-	Vamos voltar para Motávia. É agora que tudo começa!!	
+1820	-	Naquele instante, o poder de Lutz trouxe os companheiros até ali!!\n\n“Tsc! Que truque mais insolente!! E pensar que a destruição de Algol já é só uma questão de tempo…”\n\n“Chega!! Calem a boca!!”\n\nE, no instante seguinte, {NAME} e seus companheiros avançaram de armas em punho contra as centenas de terráqueos…	
+1821	-	Naquele instante, o poder de Lutz trouxe os companheiros até ali!!\n\n“Tsc! Que truque mais insolente!! E pensar que a destruição de Algol já é só uma questão de tempo…”\n\n“Chega!! Calem a boca!!”\n\nE, no instante seguinte, {NAME} e seus companheiros avançaram de armas em punho contra as centenas de terráqueos…	
+1822	-	Nei ficou de cabeça baixa, sem se mexer. No início, Nei e Nei Primeira eram um só corpo. Se Nei Primeira morrer, Nei também não vai sobreviver.	
+1823	-	“Eu não quero que você crie mais nenhum monstro. Tente entender!! Minha irmã!!”	
+1824	-	O que é isso?! O Amedas está tremendo! Já sei! Com a morte de Nei Primeira, toda a energia que deixou de ser usada foi parar de uma vez no sistema do Amedas!!	
+1825	-	O que é isso?! O Amedas está tremendo! Já sei! Com a morte de Nei Primeira, toda a energia que deixou de ser usada foi parar de uma vez no sistema do Amedas!!	
+1826	-	“{NAME}, eu não vou aguentar… Agora que Nei Primeira morreu, eu também não posso continuar vivendo…”\n\nNei disse isso e fechou os olhos em silêncio…	
+1827	-	{NAME} chamou por Nei mais uma vez. Mas o grito apenas ecoou em vão.	
+1828	-	O que foi que aconteceu?! {NAME} e seus companheiros decidiram voltar às pressas para Paseo.	
+1829	-	“Vou fazer vocês sentirem também a dor de perder quem se ama!”	
+182A	-	“Vou fazer vocês sentirem também a dor de perder quem se ama!”	
+182B	-	“Vejo perplexidade e pena nos olhos de vocês. Eu jamais vou perdoar o que vocês fizeram!”	
+182C	-	“Malditos!! Acabaram com o nosso… com o nosso Algol!!”	
+182D	-	“Não vou ser escrava do destino! Vou abrir caminho para o futuro com as minhas próprias mãos!!”	
+182E	-	“Vocês nos mostraram o lado feio de viver. Mas nunca vamos esquecer a beleza da vida!!”	
+182F	-	“Que pereça quem está fadado a perecer! É o mínimo que posso oferecer a vocês como última homenagem!!”	
+1830	-	Ao fim de um tempo sem volta, o que será que eles verão…?	
+1831	-	“{NAME}!! Espere!!”\n\nA voz de Lutz, tensa como nunca, irrompeu na mente de {NAME} e de seus companheiros.\n\n“Ainda há alguém nessa nave! Vocês não podem voltar ainda!!”\n\n“O quê?!”	
+1832	-	Mas o que é isso?! Quem são esses sujeitos, afinal?!	
+1833	-	“Não somos humanos de Algol. Nossa terra natal é um planeta chamado Terra. Seu brilho azul se destacava em toda a galáxia e nele floresceu uma civilização avançada. Somos os últimos descendentes daquela Terra.”\n\n“Os últimos…?”\n\n“Sim. Nosso lar já não existe. Querem saber por que ele desapareceu?”	
+1834	-	“Hoje, olhando para trás, vemos como éramos fracos. Sabíamos que a Força Sombria, o demônio que habita o coração humano, estava dentro de nós. Mesmo assim, não conseguimos contê-la.\n\nE o ódio gerou mais ódio. Com o poder que a civilização nos deu, ficamos arrogantes e passamos a sentir prazer em manipular a natureza.\n\nSó no último instante nos demos conta de que, com isso, apertávamos o laço em volta do próprio pescoço. Só quando ouvimos a Terra se despedaçar é que percebemos o nosso erro.\n\nNós, que mal escapamos com vida, embarcamos nesta nave e vagamos pelo espaço. E foi então que encontramos Algol.\n\nAqui, as pessoas viviam sem conhecer a desgraça. Quisemos ter a mesma sorte e, ao mesmo tempo, sentimos inveja delas.\n\nAli mesmo juramos que tomaríamos este planeta a qualquer custo.\n\nTemos poder suficiente para destruir Palma. Vocês não seriam tolos a ponto de nos enfrentar, seriam? Vamos, morram sem resistir!”	
+1835	-	“Hoje, olhando para trás, vemos como éramos fracos. Sabíamos que a Força Sombria, o demônio que habita o coração humano, estava dentro de nós. Mesmo assim, não conseguimos contê-la.\n\nE o ódio gerou mais ódio. Com o poder que a civilização nos deu, ficamos arrogantes e passamos a sentir prazer em manipular a natureza.\n\nSó no último instante nos demos conta de que, com isso, apertávamos o laço em volta do próprio pescoço. Só quando ouvimos a Terra se despedaçar é que percebemos o nosso erro.\n\nNós, que mal escapamos com vida, embarcamos nesta nave e vagamos pelo espaço. E foi então que encontramos Algol.\n\nAqui, as pessoas viviam sem conhecer a desgraça. Quisemos ter a mesma sorte e, ao mesmo tempo, sentimos inveja delas.\n\nAli mesmo juramos que tomaríamos este planeta a qualquer custo.\n\nTemos poder suficiente para destruir Palma. Vocês não seriam tolos a ponto de nos enfrentar, seriam? Vamos, morram sem resistir!”	
+1836	-	“Hoje, olhando para trás, vemos como éramos fracos. Sabíamos que a Força Sombria, o demônio que habita o coração humano, estava dentro de nós. Mesmo assim, não conseguimos contê-la.\n\nE o ódio gerou mais ódio. Com o poder que a civilização nos deu, ficamos arrogantes e passamos a sentir prazer em manipular a natureza.\n\nSó no último instante nos demos conta de que, com isso, apertávamos o laço em volta do próprio pescoço. Só quando ouvimos a Terra se despedaçar é que percebemos o nosso erro.\n\nNós, que mal escapamos com vida, embarcamos nesta nave e vagamos pelo espaço. E foi então que encontramos Algol.\n\nAqui, as pessoas viviam sem conhecer a desgraça. Quisemos ter a mesma sorte e, ao mesmo tempo, sentimos inveja delas.\n\nAli mesmo juramos que tomaríamos este planeta a qualquer custo.\n\nTemos poder suficiente para destruir Palma. Vocês não seriam tolos a ponto de nos enfrentar, seriam? Vamos, morram sem resistir!”	
+1837	-	“É verdade. A essa altura, saber disso não faz a menor diferença para vocês, que estão prestes a morrer. Concordam?”	
+1838	-	“É mesmo? Se querem saber, posso até contar.”	
+1839	-	“Este é o satélite artificial Gaira. Lá fora, o espaço. Fuga impossível.\n\nCausar uma pane no Cérebro-Mãe é crime grave. Aguardem aqui a execução.”\n\nDesde que a água começou a transbordar do Amedas, nós nos sentimos responsáveis e fizemos de tudo para abrir as barragens. Mas acabaram nos pegando!\n\nMorrer aqui, sem descobrir quem está usando o sistema do Cérebro-Mãe para tentar destruir Motávia…	
+183A	-	“Este é o satélite artificial Gaira. Lá fora, o espaço. Fuga impossível.\n\nCausar uma pane no Cérebro-Mãe é crime grave. Aguardem aqui a execução.”\n\nDesde que a água começou a transbordar do Amedas, nós nos sentimos responsáveis e fizemos de tudo para abrir as barragens. Mas acabaram nos pegando!\n\nMorrer aqui, sem descobrir quem está usando o sistema do Cérebro-Mãe para tentar destruir Motávia…	
+183B	-	Por algum tempo, {NAME} e seus companheiros ficaram imóveis, atônitos, no lugar onde antes estava o Cérebro-Mãe.\n\nAlgol enfim estava livre do domínio do Cérebro-Mãe. O Amedas, o Biossistema e tudo o mais que ele controlava deixariam de funcionar.\n\nAgora que Algol perdera tudo, a vida ali provavelmente seria dura e difícil.\n\nAinda assim, {NAME} e seus companheiros sentiam que naquele novo Algol brilhava uma luz de esperança.	
+183C	-	Por algum tempo, {NAME} e seus companheiros ficaram imóveis, atônitos, no lugar onde antes estava o Cérebro-Mãe.\n\nAlgol enfim estava livre do domínio do Cérebro-Mãe. O Amedas, o Biossistema e tudo o mais que ele controlava deixariam de funcionar.\n\nAgora que Algol perdera tudo, a vida ali provavelmente seria dura e difícil.\n\nAinda assim, {NAME} e seus companheiros sentiam que naquele novo Algol brilhava uma luz de esperança.	
+183D	-	“Nei! Aguenta firme, Nei!”\n\n“Eu não vou aguentar… {NAME}, por favor. Promete que nunca mais vão criar demônios como nós. Que todos vocês sejam felizes num Algol em paz…”\n\nNei disse isso e morreu…\n\n{NAME} e seus companheiros deitaram o corpo de Nei com cuidado.\n\n“Nei! Vou te vingar agora mesmo!”	
+183E	-	“Nei! Aguenta firme, Nei!”\n\n“Eu não vou aguentar… {NAME}, por favor. Promete que nunca mais vão criar demônios como nós. Que todos vocês sejam felizes num Algol em paz…”\n\nNei disse isso e morreu…\n\n{NAME} e seus companheiros deitaram o corpo de Nei com cuidado.\n\n“Nei! Vou te vingar agora mesmo!”	
+183F	-	“Vamos tomar este planeta para substituir o lar que perdemos. É só isso.\n\nO Cérebro-Mãe se foi, mas, com o poder que temos, é fácil criar outra coisa que domine Algol.\n\nSó vocês tentam nos enfrentar. Sem vocês, poderemos fazer de Algol o que bem entendermos.\n\nAgora, façam o favor de morrer.”	
+1901	-	Não! Este satélite artificial está indo em direção a Palma!! Ah, não há mais tempo!!! O que eu faço?! O que eu…	
+1902	-	Ah, estou tendo aquele mesmo sonho outra vez…	
+1903	-	“Socorro!!!”	
+1904	-	…?!	
+1905	-	Acordou? Sou Tyler, pirata espacial. Fugi de Palma porque não aguentava mais viver de mãos e pés atados pelo Cérebro-Mãe.\n\nVocês estavam presos em Gaira, não estavam? Ainda bem que eu ia passando por perto. Seus companheiros também estão no aparelho de regeneração agora. Logo devem acordar.	
+1906	-	Acordou? Sou Tyler, pirata espacial. Fugi de Palma porque não aguentava mais viver de mãos e pés atados pelo Cérebro-Mãe.\n\nVocês estavam presos em Gaira, não estavam? Ainda bem que eu ia passando por perto. Seus companheiros também estão no aparelho de regeneração agora. Logo devem acordar.	
+1907	-	Mas vocês passaram por maus bocados, hein? Olhe. Este é o fim de Palma.	
+1908	-	Um planeta morreu. O que será de Algol agora? Nem sei o que dizer a você numa hora dessas.\n\nO noticiário dizia que vocês eram os culpados pela pane do Cérebro-Mãe, mas vocês não seriam capazes de uma coisa dessas. Estou certo?\n\nPor ora, vou deixar vocês em Paseo. Já recuperei as coisas de vocês.\n\nAh, lembrei! Vocês já foram a Dezóris? Se não me engano, corre um boato de que lá vive alguém com o poder contra o qual o Cérebro-Mãe é mais vulnerável. Vai ver o culpado é esse sujeito!\n\nAté mais! A gente se vê de novo algum dia!	
+1909	-	Um planeta morreu. O que será de Algol agora? Nem sei o que dizer a você numa hora dessas.\n\nO noticiário dizia que vocês eram os culpados pela pane do Cérebro-Mãe, mas vocês não seriam capazes de uma coisa dessas. Estou certo?\n\nPor ora, vou deixar vocês em Paseo. Já recuperei as coisas de vocês.\n\nAh, lembrei! Vocês já foram a Dezóris? Se não me engano, corre um boato de que lá vive alguém com o poder contra o qual o Cérebro-Mãe é mais vulnerável. Vai ver o culpado é esse sujeito!\n\nAté mais! A gente se vê de novo algum dia!	
+190A	-	Um planeta morreu. O que será de Algol agora? Nem sei o que dizer a você numa hora dessas.\n\nO noticiário dizia que vocês eram os culpados pela pane do Cérebro-Mãe, mas vocês não seriam capazes de uma coisa dessas. Estou certo?\n\nPor ora, vou deixar vocês em Paseo. Já recuperei as coisas de vocês.\n\nAh, lembrei! Vocês já foram a Dezóris? Se não me engano, corre um boato de que lá vive alguém com o poder contra o qual o Cérebro-Mãe é mais vulnerável. Vai ver o culpado é esse sujeito!\n\nAté mais! A gente se vê de novo algum dia!	
+190B	-	Que bom que veio, {HERO}. Sou Lutz, o último Esper de Algol.\n\nParece que está se perguntando como sei seu nome. Você provavelmente não se lembra, mas é a segunda vez que nos encontramos.\n\nAos dez anos, você sofreu um acidente quando viajava pelo espaço com seus pais. Foi então que despertei e, com o poder da luz, chamei você para junto de mim e lhe devolvi a vida.\n\nO que me despertou foi o grito de Alis. Sim, você é o último descendente de Alis, que um dia lutou para proteger Algol.\n\nE você também deve estar tendo aquele sonho. Aquele em que Alis, símbolo de nosso belo Algol, luta contra o poder das trevas, a própria Força Sombria.\n\nA Força Sombria tentou destruir Algol no passado. Mas foi derrotada.	
+190C	-	Que bom que veio, {HERO}. Sou Lutz, o último Esper de Algol.\n\nParece que está se perguntando como sei seu nome. Você provavelmente não se lembra, mas é a segunda vez que nos encontramos.\n\nAos dez anos, você sofreu um acidente quando viajava pelo espaço com seus pais. Foi então que despertei e, com o poder da luz, chamei você para junto de mim e lhe devolvi a vida.\n\nO que me despertou foi o grito de Alis. Sim, você é o último descendente de Alis, que um dia lutou para proteger Algol.\n\nE você também deve estar tendo aquele sonho. Aquele em que Alis, símbolo de nosso belo Algol, luta contra o poder das trevas, a própria Força Sombria.\n\nA Força Sombria tentou destruir Algol no passado. Mas foi derrotada.	
+190D	-	Que bom que veio, {HERO}. Sou Lutz, o último Esper de Algol.\n\nParece que está se perguntando como sei seu nome. Você provavelmente não se lembra, mas é a segunda vez que nos encontramos.\n\nAos dez anos, você sofreu um acidente quando viajava pelo espaço com seus pais. Foi então que despertei e, com o poder da luz, chamei você para junto de mim e lhe devolvi a vida.\n\nO que me despertou foi o grito de Alis. Sim, você é o último descendente de Alis, que um dia lutou para proteger Algol.\n\nE você também deve estar tendo aquele sonho. Aquele em que Alis, símbolo de nosso belo Algol, luta contra o poder das trevas, a própria Força Sombria.\n\nA Força Sombria tentou destruir Algol no passado. Mas foi derrotada.	
+190E	-	Isso, porém, não significa que se foram todos os que tramam a destruição de Algol.\n\n{NAME}, reúna as armas necessárias para vencer esses seres malignos. O Aeroprisma que está aí dentro é um prisma que permite ver o que antes era invisível.\n\nQuando reunir todas as armas que levam o nome Nei, que significa “não ser…”, vou lhe contar o que esses seres estão tramando.	
+190F	-	Isso, porém, não significa que se foram todos os que tramam a destruição de Algol.\n\n{NAME}, reúna as armas necessárias para vencer esses seres malignos. O Aeroprisma que está aí dentro é um prisma que permite ver o que antes era invisível.\n\nQuando reunir todas as armas que levam o nome Nei, que significa “não ser…”, vou lhe contar o que esses seres estão tramando.	
+1910	-	Ha, ha, ha, ha, ha!! Sejam bem-vindos à armadilha do mal, a Caixa de Pandora! Aqui dentro está selada toda a desgraça que vocês chamam de Força Sombria!\n\nÉ um presente do nosso mundo para vocês. Aceitem!	
+1911	-	{NAME}, você tem coragem para ir derrotar esses seres malignos?	
+1912	-	Entendo… Então vou rezar por você.\n\nÓ Deus de Algol! Conceda a eles coragem e força!	
+1913	-	Vamos, pegue a Espada Nei que está naquela caixa.	
+accept	-	Fim	
+advance	-	Pular	Pula
+asleep	-	ZZ	
+count.many	-	pontos	
+count.one	-	ponto	
+dead	-	KO	
+diagram.0	-	Temperatura	Temp.
+diagram.1	-	Energia	Energ.
+diagram.2	-	Chuva	
+diagram.3	-	MOTÁVIA	
+diagram.4	-	DEZÓRIS	
+diagram.5	-	PERIGO	
+diagram.6	-	PALMA	
+enemy.001	a	Formiga mordedora	Form. mord.
+enemy.002	a	Formiga armada	Form. armada
+enemy.003	a	Formiga blindada	Form. blind.
+enemy.004	o	Mosquito	
+enemy.005	o	Gigamosquito	
+enemy.006	o	Mosquito gigante	Granmosquito
+enemy.007	a	Esfera giratória	Esf. giratória
+enemy.008	a	Esfera fantástica	Esf. fantasia
+enemy.009	a	Esfera de visões	Esf. de visões
+enemy.010	o	Esgrimista	
+enemy.011	o	Mestre de esgrima	Mest. esgrima
+enemy.012	o	Esgrimista Emgo	Esgrim. Emgo
+enemy.013	o	Envenenador	
+enemy.014	a	Flecha envenenada	Flecha tóxica
+enemy.015	a	Presa venenosa	Presa tóxica
+enemy.016	a	Pedora voadora	Pedora alada
+enemy.017	a	Centipedora	
+enemy.018	a	Pedora voraz	Pedora ávida
+enemy.019	o	Lambedor	
+enemy.020	o	Lambe-rostos	Lambe-rosto
+enemy.021	o	Lambe-crânios	Lambe-crânio
+enemy.022	o	Portador	
+enemy.023	a	Podridão sufocante	Podr. sufoc.
+enemy.024	a	Podridão final	Podr. final
+enemy.025	o	Apito	
+enemy.026	o	Informante	
+enemy.027	o	Rastreador	
+enemy.028	o	Matador da relva	Matad. relva
+enemy.029	o	Assassino da relva	Assas. relva
+enemy.030	o	Carniceiro da relva	Carnic. relva
+enemy.031	o	Ameboide	
+enemy.032	a	Schleimzelle	
+enemy.033	a	Mixameba	
+enemy.034	o	Polizei	
+enemy.035	o	Polizei AX	
+enemy.036	o	Polizei SS	
+enemy.037	o	Hirudo	
+enemy.038	a	Sanguessuga arrotadora	Sang. arrot.
+enemy.039	a	Sanguessuga vomitadora	Sang. vomit.
+enemy.040	a	Sísira	
+enemy.041	a	Crisopa	
+enemy.042	o	Hemeróbio	
+enemy.043	o	Cobre-ônibus	
+enemy.044	o	Cobre-homens	Cobre-homem
+enemy.045	o	Cobre-planetas	Cobre-mundo
+enemy.046	a	Madeira morta	Tora morta
+enemy.047	a	Cabeça de pau	Cabeça-pau
+enemy.048	o	Fracasso	
+enemy.049	a	Nevasca	
+enemy.050	o	Lobo em brasa	Lobo-brasa
+enemy.051	o	Lobo flamejante	Lobo-chama
+enemy.052	a	Tesoura marinha	Tesoura mar.
+enemy.053	a	Cisalha marinha	Cisalha mar.
+enemy.054	o	Senhor das cisalhas	Cisalha-mor
+enemy.055	a	Estrela-do-mar	Estrela-mar
+enemy.056	a	Estrela giratória	Estr. girante
+enemy.057	a	Estrela-serra	Estr.-serra
+enemy.058	o	Deho	
+enemy.059	o	Hozuito Deho	
+enemy.060	o	Ippo Deho	
+enemy.061	o	Milhafroide	
+enemy.062	o	Milhafre réptil	Milhafre répt.
+enemy.063	o	Dragão-milhafre	Drag.-milh.
+enemy.064	a	Neocaitônia	
+enemy.065	a	Neonilssônia	
+enemy.066	o	Neobenetites	
+enemy.067	o	Ailuros	
+enemy.068	o	Lince	
+enemy.069	a	Pantera	
+enemy.070	o	Homem-Sat	
+enemy.071	o	Garoto-Sat	
+enemy.072	o	Sat-Sat	
+enemy.073	o	Mizoran Gama	
+enemy.074	o	Mizoran Sigma	
+enemy.075	o	Mizoran Ômega	Mizor. Ômega
+enemy.076	o	Bambu	
+enemy.077	o	Ramo de bambu	Ramo bambu
+enemy.078	o	Boneco de bambu	Boneco bambu
+enemy.079	o	Carregador 61	Carregad. 61
+enemy.080	o	Sabocap	
+enemy.081	o	Mineralogista	
+enemy.082	o	Olho só	
+enemy.083	o	Soldado pesado	Sold. pesado
+enemy.084	o	Grande destruidor	G. destruidor
+enemy.085	o	Olho militar	
+enemy.086	a	Base rastreadora	Base rastreio
+enemy.087	o	Polinspetor	
+enemy.088	o	Van	
+enemy.089	o	Líder Van	
+enemy.090	a	Airetia	
+enemy.091	o	Símio faminto	
+enemy.092	o	Macaco malandro	Mac. maroto
+enemy.093	o	Macaco cômico	Mac. cômico
+enemy.094	o	Neomamute	
+enemy.095	o	Neonarigudo	
+enemy.096	o	Mamute dezoriano	Mamute dezo.
+enemy.097	a	Coruja dezoriana	Coruja dezo.
+enemy.098	a	Tiara celeste	
+enemy.099	o	Olho maléfico	
+enemy.100	o	Angorá imundo	Angorá sujo
+enemy.101	o	Coelho mimado	Coel. mimado
+enemy.102	o	Coelho fungador	Coel. fungad.
+enemy.103	o	Mussol	
+enemy.104	o	Sakov	
+enemy.105	o	Mossolov	
+enemy.106	a	Lâmina viva	
+enemy.107	o	Arauto do pranto	Traz-pranto
+enemy.108	o	Solitário da morte	Solit. morte
+enemy.109	o	Lado sombrio	
+enemy.110	o	Inversor da morte	Inv. da morte
+enemy.111	o	Metamorfo das sombras	Metam. sombr.
+enemy.112	o	Feiticeiro do caos	Feit. do caos
+enemy.113	o	Ilusionista	
+enemy.114	o	Mago Imágio	
+enemy.115	o	Arquidragão	
+enemy.116	o	Dragão da dúvida	Drag. dúvida
+enemy.117	o	Dragão do ódio	Drag. ódio
+enemy.118	o	Lêmure do fogo	Lêmure-fogo
+enemy.119	o	Lêmure da tempestade	Lêm. vendaval
+enemy.120	o	Rei lêmure	
+enemy.121	o	Da-Kemul-Ra	
+enemy.122	o	Run-Fin-Ga	
+enemy.123	o	Gi-Lu-Zark	
+enemy.124	-	Nei Primeira	
+enemy.125	a	Força Sombria	Força Sombr.
+enemy.126	o	Cérebro-Mãe	
+erase	-	Apagar	Apag.
+heal	-	Recuperar	Cura
+health	-	PV	
+item.001	a	Chave pequena	Chavinha
+item.002	a	Dinamite	
+item.003	o	Tubo-chave	
+item.004	o	Chiclete de Maruera	Chicle Maru.
+item.005	o	Cartão verde	
+item.006	o	Cartão azul	
+item.007	o	Cartão amarelo	Cartão amar.
+item.008	o	Cartão vermelho	Cartão verm.
+item.009	a	Carta de ameaça	Carta ameaç.
+item.010	o	Gravador do Sistema	Grav. Sistema
+item.011	a	Folha de Maruera	Folha Maru.
+item.012	o	Anel de plasma	Anel plasma
+item.013	o	Aeroprisma	
+item.014	a	Ocarina de viagem	Ocar. viagem
+item.015	a	Ocarina dos perdidos	Ocar. perdid.
+item.016	a	Ocarina da furtividade	Ocar. furtiva
+item.017	o	Monomate	
+item.018	o	Dimate	
+item.019	o	Trimate	
+item.020	o	Antídoto	
+item.021	o	Atomizador estelar	Atom. estelar
+item.022	o	Atomizador lunar	Atom. lunar
+item.023	o	Capacete	
+item.024	a	Fita	
+item.025	o	Capacete de vidro	Capac. vidro
+item.026	a	Fita de prata	
+item.027	a	Coroa de prata	Coroa prata
+item.028	o	Capacete de titânio	Capac. titânio
+item.029	o	Elmo de titânio	Elmo titânio
+item.030	a	Coroa de joias	Coroa joias
+item.031	a	Fita de joias	
+item.032	o	Capacete da lua crescente	Cap. meia-lua
+item.033	a	Coroa de neve	Coroa neve
+item.034	a	Bandana do vento	Band. vento
+item.035	a	Bandana do arco-íris	B. arco-íris
+item.036	o	Capacete da tempestade	Cap. tempest.
+item.037	o	Capacete de Lacônia	Cap. Lacônia
+item.038	o	Elmo de Lacônia	Elmo Lacônia
+item.039	o	Capacete Nei	
+item.040	a	Coroa Nei	
+item.041	o	Chapéu mágico	Chap. mágico
+item.042	o	Chapéu mógico	Chap. mógico
+item.043	o	Traje de carbono	Traje carb.
+item.044	o	Colete de carbono	Colete carb.
+item.045	o	Casaco de vidro	Casaco vidro
+item.046	o	Manto de vidro	Manto vidro
+item.047	o	Colete de vidro	Colete vidro
+item.048	a	Armadura de titânio	Armad. titânio
+item.049	a	Malha de titânio	Malha titânio
+item.050	o	Peitoral de titânio	Peit. titânio
+item.051	a	Armadura de cerâmica	Arm. cerâm.
+item.052	a	Malha de cerâmica	Malha cerâm.
+item.053	o	Peitoral de cerâmica	Peit. cerâm.
+item.054	a	Túnica de âmbar	Túnica âmbar
+item.055	a	Couraça de cristal	Cour. cristal
+item.056	o	Campo de cristal	Campo cristal
+item.057	o	Peitoral de cristal	Peit. cristal
+item.058	a	Couraça de Lacônia	Cour. Lacônia
+item.059	a	Malha de Lacônia	Malha Lacônia
+item.060	o	Peitoral de Lacônia	Peit. Lacônia
+item.061	a	Couraça Nei	
+item.062	o	Campo Nei	
+item.063	os	Sapatos de couro	Sapato couro
+item.064	as	Alpargatas	Sapatilhas
+item.065	as	Botas de couro	Botas couro
+item.066	as	Botas com lâminas	Botas-lâmina
+item.067	as	Botas de cano alto	Botas altas
+item.068	as	Botas Heilsam	
+item.069	as	Botas Schneller	Bt. Schneller
+item.070	as	Botas Garda	
+item.071	o	Escudo de carbono	Escudo carb.
+item.072	a	Braçadeira de carbono	Braçal carb.
+item.073	o	Escudo de vidro	Escudo vidro
+item.074	a	Braçadeira de vidro	Braçal vidro
+item.075	o	Escudo espelhado	Escudo espel.
+item.076	a	Braçadeira espelhada	Braç. espelho
+item.077	o	Escudo de cerâmica	Esc. cerâmica
+item.078	a	Braçadeira de cerâmica	Braç. cerâm.
+item.079	o	Escudo da serenidade	Esc. sereno
+item.080	a	Manga verde	
+item.081	a	Manga da sinceridade	Manga sincer.
+item.082	a	Braçadeira de Lacônia	Braç. Lacônia
+item.083	o	Escudo de Lacônia	Escudo Lac.
+item.084	o	Escudo Nei	
+item.085	a	Braçadeira Nei	Braçal Nei
+item.086	a	Faca	
+item.087	a	Adaga	
+item.088	o	Bisturi	
+item.089	a	Garra de aço	
+item.090	o	Bumerangue	
+item.091	o	Fatiador	
+item.092	a	Espada	
+item.093	o	Chicote	
+item.094	a	Espada de cerâmica	Espada cer.
+item.095	a	Faca de cerâmica	Faca cerâm.
+item.096	a	Garra de cerâmica	Garra cerâm.
+item.097	o	Fatiador a laser	Fatiad. laser
+item.098	a	Espada a laser	Espada laser
+item.099	a	Garra a laser	Garra laser
+item.100	a	Faca a laser	
+item.101	a	Espada da ira	
+item.102	o	Fatiador de fogo	Fatiad. fogo
+item.103	o	Cajado das chamas	Caj. chamas
+item.104	a	Escama de Lacônia	Escama Lac.
+item.105	a	Adaga de Lacônia	Adaga Lac.
+item.106	o	Fatiador de Lacônia	Fatiador Lac.
+item.107	a	Espada de Lacônia	Espada Lac.
+item.108	a	Espada Nei	
+item.109	o	Fatiador Nei	
+item.110	a	Besta	
+item.111	a	Pistola sônica	
+item.112	a	Escopeta	
+item.113	a	Escopeta silenciosa	Escopeta sil.
+item.114	a	Escopeta de veneno	Escop. veneno
+item.115	a	Escopeta de ácido	Escop. ácida
+item.116	o	Canhão	
+item.117	o	Vulcan	
+item.118	a	Escopeta a laser	Escop. laser
+item.119	o	Canhão a laser	Canhão laser
+item.120	o	Canhão de pulso	Canhão pulso
+item.121	o	Vulcan de pulso	Vulcan pulso
+item.122	a	Escopeta Nei	
+item.123	o	Uniforme de prisioneiro	Unif. de preso
+item.124	-	Tim	
+item.125	o	Visifone	
+item.126	a	Estátua de Tylon em pedra	Estát. Tylon
+item.127	-	Hapsby	
+job.0	-	Agente	
+job.1	-	Sem ocupação	Sem ofício
+job.2	-	Caçador	
+job.3	-	Médica	
+job.4	-	Cientista	
+job.5	-	Caçadora de caçadores	Anticaçadora
+job.6	-	Sucateiro	
+job.7	-	Ladra	
+learned	-	Aprendeu duas técnicas!	
+level	-	NV	
+miss	-	Errou	
+money.many	-	mesetas	
+money.one	-	meseta	
+music.000	-	Phantasy Sprite	
+music.001	-	Restauração	
+music.002	-	Corrente de prazer	Fluxo de prazer
+music.003	-	Posição avançada	Pos. avançada
+music.004	-	Um passo adiante	Passo adiante
+music.005	-	Notícias sombrias	Notícia sombria
+music.006	-	Meu lar	
+music.007	-	Pressão	
+music.008	-	Prólogo	
+music.009	-	Ascensão ou queda	Subir ou cair
+music.010	-	Movimento	
+music.011	-	Fim	
+music.012	-	Caminhos secretos	Rotas secretas
+music.013	-	Mistério prometido	Mist. prometido
+music.014	-	O lugar da morte	Lugar da morte
+music.015	-	Zona silenciosa	
+music.016	-	Cidade vibrante	
+music.017	-	Violação	
+music.018	-	Poder	
+music.019	-	Nas profundezas	Profundezas
+music.020	-	Exclamação	
+music.021	-	Sem jamais sonhar	Nunca sonhar
+next	-	Próximo	Próx.
+paralyzed	-	PA	
+place.000	-	Skray	
+place.001	-	Paseo	
+place.002	-	Arimaya	Arima.
+place.003	-	Optano	
+place.004	-	Zema	
+place.005	-	Kueris	
+place.006	-	Piata	
+place.007	-	Aukbal	
+place.008	-	Zosa	
+place.009	-	Ryuon	
+points	-	PT	
+poisoned	-	VN	
+profile.0	-	Nasceu em 17/09/1263 AW.\n\nAos dez anos, perdeu os pais num acidente.\n\nTem boa saúde e conhecimentos em muitas áreas.	
+profile.1	-	Nasceu em 30/08/1283 AW.\n\nO nome Nei significa “humana e, ao mesmo tempo, não humana”.\n\nÉ ágil e flexível como uma fera. Detesta equipamentos cheios de acessórios.	
+profile.2	-	Nasceu em 01/07/1249 AW.\n\nHá três anos, perdeu a esposa e a filha. Deixou o exército e se tornou caçador.\n\nGraças à sua força física, maneja com facilidade até as armas de fogo mais pesadas.	
+profile.3	-	Nasceu em 26/04/1261 AW.\n\nCresceu numa família típica de Motávia e se formou em medicina este ano.\n\nÉ especialista em tratar ferimentos e envenenamentos. Tem pouco poder de ataque.	
+profile.4	-	Nasceu em 14/06/1264 AW.\n\nDesde pequeno, convivia de perto com plantas e animais. Acabou se tornando cientista.\n\nNinguém sabe mais do que ele sobre os seres vivos.	
+profile.5	-	Idade desconhecida. Ninguém sabe o que ela fazia no passado.\n\nSeu estilo de luta é saltar sobre os inimigos e derrubá-los com armas como fatiadores e chicotes.	
+profile.6	-	Nasceu em 09/12/1263 AW.\n\nQueria ser engenheiro, mas desistiu porque sempre quebrava as máquinas que tentava montar.\n\nSua especialidade é destruir robôs e máquinas.	
+profile.7	-	Nasceu em 01/04/1263 AW.\n\nVem de uma família de prestígio e tem uma fortuna. Mesmo assim, continua roubando quando dá na telha, só pela emoção.\n\nÉ perita em furtos.	
+target	-	Para quem?	Alvo?
+technique.001	-	Foi	
+technique.002	-	Gifoi	
+technique.003	-	Nafoi	
+technique.004	-	Zan	
+technique.005	-	Gizan	
+technique.006	-	Nazan	
+technique.007	-	Gra	
+technique.008	-	Gigra	
+technique.009	-	Nagra	
+technique.010	-	Tsu	
+technique.011	-	Githu	
+technique.012	-	Nathu	
+technique.013	-	Shift	
+technique.014	-	Fanbi	
+technique.015	-	Eijia	
+technique.016	-	Brose	
+technique.017	-	Conte	
+technique.018	-	Gaj	
+technique.019	-	Gigaj	
+technique.020	-	Nagaj	
+technique.021	-	Sag	
+technique.022	-	Gisag	
+technique.023	-	Nasag	
+technique.024	-	Gen	
+technique.025	-	Sagen	
+technique.026	-	Vol	
+technique.027	-	Savol	
+technique.028	-	Shiza	
+technique.029	-	Doran	
+technique.030	-	Rimit	
+technique.031	-	Shinb	
+technique.032	-	Forsa	
+technique.033	-	Rimet	
+technique.034	-	Shu	
+technique.035	-	Sashu	
+technique.036	-	Deban	
+technique.037	-	Ner	
+technique.038	-	Saner	
+technique.039	-	Res	
+technique.040	-	Gires	
+technique.041	-	Nares	
+technique.042	-	Sar	
+technique.043	-	Gisar	
+technique.044	-	Nasar	
+technique.045	-	Sak	
+technique.046	-	Nasak	
+technique.047	-	Anti	
+technique.048	-	Rever	
+technique.049	-	Ryuka	
+technique.050	-	Hinas	
+technique.051	-	Musik	
+technique.052	-	Megid	
+who	-	Quem?	
+window.1.1	-	Itens	
+window.1.3	-	Estado	
+window.1.5	-	Técnicas	Técn.
+window.1.7	-	Atributos	Atrib.
+window.1.9	-	Equipamento	Equip.
+window.10.1	-	Condição	Estado
+window.10.3	-	Formação	Ordem
+window.15.1	-	Mesetas	Mes.
+window.21.1	-	FOR	
+window.21.11	-	ATQ	
+window.21.13	-	DEF	
+window.21.3	-	INT	
+window.21.5	-	AGI	
+window.21.7	-	SOR	
+window.21.9	-	DES	
+window.22.10	-	Pés	
+window.22.2	-	Cabeça	Cab.
+window.22.4	-	Mão direita	M. dir.
+window.22.6	-	Mão esquerda	M. esq.
+window.22.8	-	Corpo	
+window.23.2	-	NV	
+window.23.6	-	EXP	
+window.24.2	-	AGI	
+window.24.4	-	ATQ	
+window.24.6	-	DEF	
+window.34.1	-	Comprar	Comp.
+window.34.3	-	Vender	Vend.
+window.38.10	-	Cérebro-Mãe	
+window.38.2	-	História de Motávia	História
+window.38.4	-	Biossistema	
+window.38.6	-	Amedas	
+window.38.8	-	Barragens	
+window.39.2	-	Curar feridas	Feridas
+window.39.4	-	Curar veneno	Veneno
+window.41.1	-	Ver atributos	
+window.41.3	-	Reorganizar o grupo	Reagrupar
+window.41.5	-	Sair	
+window.5.1	-	Usar	
+window.5.3	-	Entregar	Dar
+window.5.5	-	Descartar	Lixo
+window.53.2	-	Sala dos amigos	Amigos
+window.53.4	-	Biblioteca	
+window.53.6	-	Sair	
+window.54.2	-	Sala dos amigos	Amigos
+window.54.4	-	Biblioteca	
+window.54.6	-	Terraço	
+window.54.8	-	Sair	
+window.55.2	-	Novo jogo	Novo
+window.55.4	-	Continuar	Cont.
+window.55.6	-	Apagar dados	Apag.
+window.56.2	-	Guardar itens	
+window.56.4	-	Retirar itens	
+window.57.2	-	Mão direita	Dir.
+window.57.4	-	Mão esquerda	Esq.
+window.9.1	-	Sim	
+window.9.3	-	Não	
+window.96.2	-	Lutar	
+window.96.4	-	Estratégia	Plano
+window.97.2	-	Ordens	Ord.
+window.97.4	-	Recuar	Fugir
+xp	-	EXP	

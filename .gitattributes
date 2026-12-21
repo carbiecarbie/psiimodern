@@ -1,0 +1,7 @@
+* text=auto eol=lf
+/src/app/art/*.bmp binary
+
+# The exact pack hash and empty trailing TSV fields are part of its format.
+*.psiitext -text whitespace=-blank-at-eol
+*.woff2 binary
+*.png binary

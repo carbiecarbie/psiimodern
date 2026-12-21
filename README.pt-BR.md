@@ -1,0 +1,41 @@
+# ![PSIIModern · Phantasy Star II](docs/images/PSIIModern.png)
+
+**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip)** · [English](README.md) · [Guia do jogador](docs/play.pt-BR.md) · [Versão 1.0](docs/release.pt-BR.md)
+
+Jogue **Phantasy Star II** no Windows, do sonho de Rolf até o fim da aventura. As regras, os gráficos e a música são os do Mega Drive. Se você costumava desenhar os labirintos no papel, agora pode deixar o jogo traçar o caminho enquanto você anda.
+
+Você precisa da sua própria **ROM dos EUA ou da Europa**, sem modificações (primeira edição ou Rev A). O download inclui o aplicativo e uma nova tradução brasileira feita a partir do japonês.
+
+| Exploração | Tradução brasileira | Caminho de volta |
+| :---: | :---: | :---: |
+| ![Rolf e Nei na cidade](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Town.png) | ![Conversa em português entre Rolf e Nei](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Dialogue-PT-BR.png) | ![Mapa com setas indicando a rota de volta à entrada](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Map-PT-BR.png) |
+
+## Como começar
+
+1. Extraia o ZIP inteiro para uma pasta e abra `psiimodern.exe`.
+2. Se o aplicativo abrir em inglês, pressione **L**. Em **Selecionar ROM**, aperte **Enter** e escolha o arquivo descompactado.
+3. Para jogar em português, vá a **Opções → Texto**, escolha **Português · Do japonês** com as setas e aperte **Enter**. Abra o arquivo `.psiitext` da pasta `translations`.
+4. Se estiver nas opções, volte com **Esc**. Escolha **Jogar** e aperte **Enter** na tela de título. No jogo, use as **setas** para andar e **D** para confirmar.
+
+Vai jogar com controle? Use **A** para confirmar no aplicativo. Dentro do jogo, **B** faz o papel do botão C do Mega Drive. Você pode [trocar os botões](docs/play.pt-BR.md#controles) em **Opções → Controles**.
+
+## O que dá para ajustar
+
+O jogo começa com as regras originais. Abra **Opções** antes de jogar ou aperte **F1** quando puder andar livremente.
+
+- **Mapa dos labirintos.** Ative o mapa antes de entrar. Abra com **M** para marcar uma bifurcação ou procurar o caminho de volta à entrada.
+- **Velocidade.** Use **Tab** para alternar entre 1×, 2× e 4×. A música continua no ritmo de sempre.
+- **Batalhas.** Escolha a frequência dos encontros aleatórios e quanto quer ganhar de experiência e mesetas. As batalhas da história continuam acontecendo.
+- **Tradução da TecToy.** Se você tem a ROM brasileira, também pode [usar o texto dessa edição](docs/play.pt-BR.md#idiomas).
+
+[Consultar controles, partidas salvas e demais opções](docs/play.pt-BR.md) · [Baixar o trailer (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Trailer-PT-BR.mp4)
+
+## Por dentro do jogo
+
+O PSIIModern é um projeto de fãs com código aberto. O jogo foi reescrito em C++ e usa a sua ROM para carregar os gráficos, os mapas, as músicas e os textos originais. Você não precisa instalar um emulador.
+
+Quer saber quando uma batalha começa ou como o jogo calcula as recompensas? Os [guias sobre o funcionamento do jogo](docs/how-it-works/README.md) e as [instruções de compilação](docs/build.md) estão em inglês.
+
+[Como contribuir](CONTRIBUTING.md) · [Relatar um problema](https://github.com/carbiecarbie/psiimodern/issues/new/choose) · [PSModern, o primeiro jogo da série](https://github.com/carbiecarbie/psmodern)
+
+Código sob a [licença GPL-3.0 ou posterior](LICENSE). [Créditos e licenças](docs/credits.md). Phantasy Star é uma marca da SEGA. Este projeto não tem vínculo com a SEGA.
