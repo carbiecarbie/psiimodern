@@ -23,6 +23,8 @@ As regras, os gráficos e a música são os do Mega Drive. Se você costumava de
 
 Vai jogar com controle? Use **A** para confirmar no aplicativo. Dentro do jogo, **B** faz o papel do botão C do Mega Drive. Você pode [trocar os botões](docs/play.pt-BR.md#controles) em **Opções → Controles**.
 
+**Vai compilar o jogo?** A [versão em desenvolvimento](docs/play.pt-BR.md#interface-do-jogo-na-versão-em-desenvolvimento) já tem a nova interface opcional. Pressione **V** no teclado ou **Y** no controle para alternar durante a partida. O download da versão 1.0.0 mantém a interface original.
+
 ## O que dá para ajustar
 
 O jogo começa com as regras originais. Abra **Opções** antes de jogar ou aperte **F1** quando puder andar livremente.

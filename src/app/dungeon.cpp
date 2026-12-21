@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/dungeon.h"
 #include "app/r4.h"
+#include "app/scenery.h"
 #include <algorithm>
 #include <queue>
 #include <tuple>
@@ -28,29 +29,9 @@ template<class F> void sprites(const Video& v,F visit) {
 }
 bool party(Sprite s) {return s.pattern>=0x300 && s.pattern<0x320;}
 
-// Read only a stable, wide field. Scroll entries and pattern names belong
-// to a private copy at presentation time. Reject unsupported arrangements.
-Video::Pixel layer(const Video& v,unsigned k,unsigned x,unsigned y) {
-    const unsigned sizes[]{32,64,0,128};
-    auto w=sizes[v.reg[16]&3],h=sizes[(v.reg[16]>>4)&3];
-    if(!w || !h || w*h>4096) return {};
-    unsigned base=k?(v.reg[4]&7)*8192u:(v.reg[2]&56)*1024u;
-    x-=v.hscroll[k];y+=v.scroll[k];
-    auto offset=base+2*(((y/8)&(h-1))*w+((x/8)&(w-1)));
-    unsigned name=256*v.ram[offset]+v.ram[offset+1];
-    if(name&2048) x^=7;
-    if(name&4096) y^=7;
-    unsigned ink=(v.ram[(name&2047)*32+(y&7)*4+(x&7)/2]>>((x&1)?0:4))&15;
-    return {std::uint8_t(ink?ink|((name>>9)&48):0),bool(name&32768)};
-}
-struct Preview final:VideoHost {
-    std::uint16_t video_read(unsigned) override {return 0;}
-    void video_event(VideoEvent) override {}
-};
-bool window(const Video& v,unsigned x,unsigned y) {
-    return ((x>=(v.reg[17]&31u)*16)==bool(v.reg[17]&128)) ||
-           ((y>=(v.reg[18]&31u)*8)==bool(v.reg[18]&128));
-}
+using scenery::layer;
+using scenery::window;
+using scenery::Preview;
 bool visible(const Video& original,int x,int y) {
     if(x<0 || y<0 || x>=320 || y>=224 || !original.wide() || (original.reg[11]&4)) return false;
     bool seen=false;

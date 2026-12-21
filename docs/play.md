@@ -36,6 +36,20 @@ Save before you reset or quit. Closing the game doesn't save your progress.
 
 Press **Esc** or wait ten seconds to cancel an assignment. You can reassign digital buttons, including stick clicks. The left stick always moves the party. Stick axes and analog triggers can’t be reassigned. After reconnecting a controller, release the buttons and center the stick.
 
+## In-game windows in the development build
+
+The following controls are available in the development build after 1.0.0.
+The game starts with **Original** windows on a fresh profile.
+
+| During play | Keyboard | Controller |
+| --- | --- | --- |
+| Switch between Original and Enhanced | V | Y |
+| Inspect bags in Enhanced | I | R3 (click the right stick) |
+
+Switch even while reading a message or choosing a target. The bright row is the current choice. Blue rows show earlier choices. To set your preference before playing, open **Options → Display → Game windows**.
+
+Open the bags while walking or choosing from a field menu. The game waits while you look. Use the directions to change pages if needed. Press **I** or **R3** again to resume, or **V** or **Y** to return in Original. Remap either shortcut under **Options → Controls**. In the launcher, **Y** still changes the app language.
+
 ## Languages
 
 The launcher follows your Windows display language for Brazilian Portuguese and otherwise starts in English. **L** or controller **Y** switches the launcher language. The game itself starts in English.

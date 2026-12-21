@@ -64,6 +64,55 @@ three commands on the name screen blinked on the same frames as the
 originals. The [slot checks](../../tests/game_text.cpp) also transfer
 names in both directions between the three editions.
 
+## Two ways to see the same choice
+
+**PSIIModern option.** Original remains the starting view. During play,
+press **V** or controller **Y** to switch in either direction. The
+[window renderer](../../src/app/windows.cpp) reads the picture and the
+choices the game is already keeping. It can show the translated name
+in full when the original list used a short form.
+
+Imagine two identical items next to each other. You select the second
+one, choose Give and point at a friend. The game keeps the selected
+row for each open list. The bright row shows who will receive the item.
+The darker rows show the earlier choices, down to the exact copy you
+picked. Switching the view changes none of them. During dialogue the
+new view uses only the letters already revealed on the current page.
+
+**PSIIModern option.** The [field menu](../../src/app/field_windows.cpp)
+uses the pieces of the map that the game saved under each window.
+Imagine closing the windows from the top down on a copy of the scene.
+The gaps between the new panels now show the same streets, buildings
+and people that were behind the old ones. The game keeps its own picture.
+
+The [dialogue layout](../../src/app/dialogue.cpp) measures each letter.
+A short word with wide letters can take more room than a longer one.
+For the new Brazilian translation, the reader has the entire page ready
+before the first letter appears. Enhanced balances the words on that
+page and respects deliberate line breaks. It centers each line using
+its full width so earlier letters stay in place as the rest appear.
+In English and Tec Toy, the game scrolls one row at a time. Enhanced
+keeps those rows and uses the prepared text to measure an unfinished line.
+
+When a party member takes damage, the [battle panel](../../src/app/battle_windows.cpp)
+shows the new HP immediately. The turquoise bar shrinks over the next
+15 displayed frames, about a quarter of a second even at 4×. Another
+hit continues from the length you see. Healing takes effect immediately.
+The game continues throughout the animation.
+
+**PSIIModern option.** Press **I** or click the right stick in Enhanced
+while exploring or using a field menu. Each traveller keeps a separate
+bag. With three or four people, the directions let you inspect the
+second half of longer lists. The game waits while you look. Close the
+view to pick up where you left off, or switch to Original to return to
+the same choice. Both shortcuts can be reassigned in Controls.
+
+**ROM run, both US releases.** The [window tests](../../tests/windows.cpp)
+followed the second of three identical items to the recipient and back.
+With zero, one or two switches at the choices, the console, the sound
+and the selected item matched. A shop test also checked the displayed
+price while the buyer list covered the end of the original price column.
+
 ## One message at a time
 
 **ROM static.** Imagine a battle ends and the game has two rewards to announce. It can

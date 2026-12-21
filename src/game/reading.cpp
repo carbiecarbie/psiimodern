@@ -251,13 +251,15 @@ void Reader::before(unsigned pc,ConsoleState& s) {
     }
 }
 
+bool Reader::visible(const ConsoleState& s) const {
+    if(!key || reading.pages.empty() || mode!=s.byte(0xf600)) return false;
+    return !level || (s.word(0xde04)>=level && s.byte(0xdf0f+16*(level-1))==panel);
+}
+
 void Reader::paint(const ConsoleState& s,Pixels pixels,std::uint32_t ink,std::uint32_t paper) {
     if(!s.video.display()) return;
     if(!book.labels.empty()) captions.paint(s,pixels,ink,paper,font,book);
-    if(!key || reading.pages.empty() || mode!=s.byte(0xf600)) return;
-    if(level) {
-        if(s.word(0xde04)<level || (s.word(0xdf00+16*(level-1)+14)&255)!=panel) return;
-    }
+    if(!visible(s)) return;
     int x=((origin&126)*4+s.video.hscroll[0])&511;
     int y=(((origin>>7)&31)*8-s.video.scroll[0])&255;
     unsigned left=reading.visible;

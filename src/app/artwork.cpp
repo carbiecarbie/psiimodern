@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/r4.h"
 #include "app/dungeon.h"
+#include "app/windows.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -246,7 +247,8 @@ void Canvas::start() {
 void Canvas::controls() {
     const Text actions[]{t("Cima","Up"),t("Baixo","Down"),t("Esquerda","Left"),t("Direita","Right"),
         t("Botão A","Button A"),t("Botão B","Button B"),t("Botão C","Button C"),"Start",
-        t("Abrir opções","Open options"),t("Velocidade","Speed"),t("Abrir mapa","Open map"),t("Restaurar padrões","Restore defaults"),t("Aplicar alterações","Apply changes"),t("Movimento","Movement")};
+        t("Abrir opções","Open options"),t("Velocidade","Speed"),t("Abrir mapa","Open map"),
+        t("Trocar interface","Switch interface"),t("Ver bolsas","View bags"),t("Restaurar padrões","Restore defaults"),t("Aplicar alterações","Apply changes"),t("Movimento","Movement")};
     const Text pads[]{"A","B","X","Y","Back","Guide","Start","L3","R3","LB","RB",
         t("Direcional cima","D-pad up"),t("Direcional baixo","D-pad down"),
         t("Direcional esq.","D-pad left"),t("Direcional dir.","D-pad right")};
@@ -325,12 +327,12 @@ void Canvas::controls() {
             bool active=j==position;
             if(active) {select(left,y,right-left,small?22:25);lamp(left+5,y,true);}
             text(actions[i],left+24,y,small?17:18,active?cyan:white,
-                 i<11 || i==13?(small?112:166):260);
-            if(i==13) {
+                 i<BindingCount || i==Menu::Movement?(small?112:166):260);
+            if(i==Menu::Movement) {
                 text(m.expanded?t("- Recolher","- Collapse"):t("+ Direções","+ Directions"),
                      small?right-8:469,y,17,ice,116,small?2:1);
                 if(!small) text(t("Direcional + analógico esq.","D-pad + left stick"),636,y,17,ice,208,1);
-            } else if(i<11) {
+            } else if(i<BindingCount) {
                 for(bool p:{false,true}) {
                     if(small && p!=pad) continue;
                     const auto code=m.edited.device(p)[i];
@@ -345,13 +347,15 @@ void Canvas::controls() {
                 }
             }
         }
-        if(row==13) command=m.expanded?t("Recolher","Collapse"):t("Abrir","Open");
-        if(row==12) command=t("Aplicar","Apply");
-        if(row==11) command=t("Restaurar","Restore");
-        help=row==9?t("Um toque alterna entre 1×, 2× e 4×.","Press once to cycle through 1×, 2× and 4×."):
-             row==13?t("O analógico esquerdo também move o grupo.","The left stick also moves the party."):
-             row==12?t("Salvar teclado e controle.","Save keyboard and gamepad."):
-             row==11?t("Restaurar apenas este dispositivo.","Restore just this device."):
+        if(row==Menu::Movement) command=m.expanded?t("Recolher","Collapse"):t("Abrir","Open");
+        if(row==Menu::ApplyDevice) command=t("Aplicar","Apply");
+        if(row==Menu::RestoreDevice) command=t("Restaurar","Restore");
+        help=row==WindowsKey?t("Alterna a interface durante o jogo.","Switch game windows during play."):
+             row==BagsKey?t("Na interface nova, consulte as bolsas.","Inspect bags in Enhanced."):
+             row==9?t("Um toque alterna entre 1×, 2× e 4×.","Press once to cycle through 1×, 2× and 4×."):
+             row==Menu::Movement?t("O analógico esquerdo também move o grupo.","The left stick also moves the party."):
+             row==Menu::ApplyDevice?t("Salvar teclado e controle.","Save keyboard and gamepad."):
+             row==Menu::RestoreDevice?t("Restaurar apenas este dispositivo.","Restore just this device."):
              pad && !m.connected?t("Conecte um controle para alterar.","Connect a gamepad to edit."):
              t("Use < > para trocar de dispositivo.","Use < > to switch devices.");
     }
@@ -386,7 +390,7 @@ void Canvas::options() {
     const Text modes[]{t("Janela","Windowed"),t("Tela cheia","Fullscreen")};
     const Text change=t("Mudar","Change"),apply=t("Aplicar","Apply"),back=t("Voltar","Back");
     const Text enter=m.pad?"A":"Enter",esc=m.pad?"B":"Esc";
-    const unsigned pending=edition?unsigned(m.draft_edition!=m.edition):video?unsigned(m.preview!=m.fullscreen)+unsigned(m.preview_flashes!=m.reduce_flashes):m.differences(m.applied);
+    const unsigned pending=edition?unsigned(m.draft_edition!=m.edition):video?unsigned(m.preview!=m.fullscreen)+unsigned(m.preview_flashes!=m.reduce_flashes)+unsigned(m.preview_enhanced!=m.enhanced):m.differences(m.applied);
     auto shortcut=[&](unsigned index) {
         const auto key=SDL_GetScancodeName(SDL_Scancode(m.bindings.keyboard[index]));
         auto code=m.bindings.controller[index];
@@ -404,7 +408,7 @@ void Canvas::options() {
     else if(pending) badge=std::to_string(pending)+std::string(pending==1?t(" alteração pendente"," pending change"):
                                                                     t(" alterações pendentes"," pending changes"));
     else if(edition) badge=m.edition==Edition::NewPortuguese?"PT-BR · JP":m.edition==Edition::TecToy?"TecToy":"US / Europe";
-    else if(video) badge="Alt + Enter";
+    else if(video) badge=m.row.selected()==2?shortcut(WindowsKey):"Alt + Enter";
     else badge=shortcut(m.row.selected()==4?10:9);
     if(small) {
         panel(5,15,310,159);
@@ -433,7 +437,7 @@ void Canvas::options() {
     std::string context;
     unsigned row=m.row.selected();
     if(categories) {
-        help=edition?t("Escolha o idioma do jogo.","Choose the game language."):video?t("Ajuste a tela e os flashes de dano.","Adjust display mode and damage flashes."):
+        help=edition?t("Escolha o idioma do jogo.","Choose the game language."):video?t("Tela, flashes e interface do jogo.","Display, flashes and game windows."):
                    t("Velocidade, encontros, ganhos e exploração.","Speed, encounters, rewards and exploration.");
         detail=m.paused?t("Voltar retoma a partida.","Back resumes play."):t("Voltar retorna ao início.","Back returns to the launcher.");
     }
@@ -462,29 +466,34 @@ void Canvas::options() {
                        t("Usa apenas a ROM dos EUA / Europa.","Only the US / Europe ROM is needed.");
         }
     } else if(video && (!small || !categories)) {
-        const Text titles[]{t("Modo de exibição","Display mode"),t("Reduzir flashes","Reduce flashes")};
+        const Text titles[]{t("Modo de exibição","Display mode"),t("Reduzir flashes","Reduce flashes"),
+                            t("Interface do jogo","Game windows")};
+        const Text windows[]{t("Original","Original"),t("Nova","Enhanced")};
         const Text flashes[]{t("Desligado","Off"),t("Ligado","On")};
-        const bool choices[]{m.preview,m.preview_flashes};
-        const bool saved[]{m.fullscreen,m.reduce_flashes};
+        const bool choices[]{m.preview,m.preview_flashes,m.preview_enhanced};
+        const bool saved[]{m.fullscreen,m.reduce_flashes,m.enhanced};
         if(!categories) {
-            help=row?t("Suaviza o aviso visual de dano.","Soften damage flashes."):
+            help=row==2?t("Troque sem sair da janela atual.","Switch in place while playing."):
+                 row?t("Suaviza o aviso visual de dano.","Soften damage flashes."):
                      t("Alt + Enter alterna durante o jogo.","Alt + Enter toggles fullscreen during play.");
-            detail=row?t("O dano, o som e o ritmo continuam iguais.","Damage, sound and timing stay the same."):
+            detail=row==2?t("Veja os atalhos em Controles.","See shortcuts under Controls."):
+                   row?t("O dano, o som e o ritmo continuam iguais.","Damage, sound and timing stay the same."):
                        t("A imagem do jogo permanece em 320 × 224 pixels.","The game picture stays at 320 × 224 pixels.");
-            select(small?12:210,(small?63:82)+(small?55:66)*m.row.position(),small?296:544,small?36:56);
+            select(small?12:210,(small?51:66)+(small?40:54)*m.row.position(),small?296:544,small?34:49);
         }
-        for(unsigned j=0;j<2;++j) {
+        for(unsigned j=0;j<3;++j) {
             bool active=!categories && j==row;
-            double y=small?63+55*j:82+66*j;
+            double y=small?51+40*j:66+54*j;
             lamp(small?19:219,y,active);
             auto end=text(titles[j],small?42:244,small?y:y-10,small?18:21,active?cyan:white,small?148:240);
             if(choices[j]!=saved[j]) jewel(end+10,small?y:y-10);
-            const auto list=j?flashes:modes;
+            const auto list=j==2?windows:j?flashes:modes;
             if(small) {
                 if(active) {text("<",201,y,18,white,12);text(">",293,y,18,white,12);}
                 text(list[choices[j]],252,y,18,active?cyan:white,77,1);
             } else {
-                text(j?t("Golpes e pisos perigosos.","Hits and hazardous floors."):
+                text(j==2?t("Texto e menus da partida.","In-game text and menus."):
+                     j?t("Golpes e pisos perigosos.","Hits and hazardous floors."):
                        t("Escolha onde exibir o jogo.","Choose where to play."),244,y+12,17,ice,240);
                 for(unsigned k=0;k<2;++k) {
                     int x=498+k*122;
@@ -494,9 +503,9 @@ void Canvas::options() {
             }
         }
         if(!small) {
-            shape(236,196,176,104,6,0x16263d,0x16263d,0x6395c0);
-            box(241,201,166,94,0x030619);
-            auto preview=rect(m.preview?259:269,m.preview?203:210,m.preview?130:110,m.preview?91:77);
+            shape(236,207,176,104,6,0x16263d,0x16263d,0x6395c0);
+            box(241,212,166,94,0x030619);
+            auto preview=rect(m.preview?259:269,m.preview?214:221,m.preview?130:110,m.preview?91:77);
             if(game) SDL_RenderCopy(r,game,nullptr,&preview);
             else {
                 SDL_Rect sky{110,0,640,448};
@@ -782,6 +791,47 @@ Artwork::Artwork(SDL_Renderer* renderer) {
 }
 void Artwork::map(SDL_Renderer* r,const Menu& menu,const Atlas& view,const ConsoleState& s) const {
     Canvas{r,sheet,menu,nullptr}.map(view,s);
+}
+double window_width(std::string_view s,double size) {return measure(s,size);}
+
+void Artwork::windows(SDL_Renderer* r,SDL_Texture* game,SDL_Rect dest,std::span<const WindowDraw> draws) const {
+    if(draws.empty()) return;
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+    const Menu menu{};
+    Canvas c{r,sheet,menu,game};
+    c.scale=dest.w/320.;
+    c.ox=dest.x;
+    c.oy=dest.y;
+    for(auto& d:draws) {
+        using enum WindowDraw::Kind;
+        const double x=d.x,y=d.y,w=d.w,h=d.h;
+        switch(d.kind) {
+        case Dim: c.fill(c.rect(x,y,w,h),0,Uint8(d.color));break;
+        case Shade: c.fill(c.rect(x,y,w,h),0x00091c,136);break;
+        case Backing: case Gauge: c.box(x,y,w,h,d.color);break;
+        case Panel:
+            c.box(x,y,w,h,0x03132b);
+            c.shape(x,y,w,h,3,0x10315b,0x061633,0x669aca);
+            break;
+        case Highlight: c.shape(x,y,w,h,2.5,0x99fff0,0x54cfdc,0x8effee,true);break;
+        case Previous: c.shape(x,y,w,h,2.5,0x175071,0x134665,0x175071,true);break;
+        case Line: c.line(x,y,x+w,y+h,d.color);break;
+        case Jewel:
+            for(int n:{3,2,1}) {
+                auto color=n==2?ink:cyan;
+                c.line(x-n,y,x,y-n,color);c.line(x,y-n,x+n,y,color);
+                c.line(x+n,y,x,y+n,color);c.line(x,y+n,x-n,y,color);
+            }
+            break;
+        case Text: c.text(d.value,x,y,h,d.color,w,d.align);break;
+        case Picture:
+            if(game) {
+                SDL_Rect src{int(x),int(y),int(w),int(h)},dst=c.rect(x,y,w,h);
+                SDL_RenderCopy(r,game,&src,&dst);
+            }
+            break;
+        }
+    }
 }
 Artwork::~Artwork() {SDL_DestroyTexture(sheet);}
 void Artwork::draw(SDL_Renderer* renderer,const Menu& menu,SDL_Texture* game) const {

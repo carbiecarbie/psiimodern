@@ -93,12 +93,13 @@ Language system_language() {
 }
 Bindings::Bindings():
     keyboard{SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,
-             SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_RETURN,SDL_SCANCODE_F1,SDL_SCANCODE_TAB,SDL_SCANCODE_M},
+             SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_RETURN,SDL_SCANCODE_F1,SDL_SCANCODE_TAB,SDL_SCANCODE_M,
+             SDL_SCANCODE_V,SDL_SCANCODE_I},
     controller{SDL_CONTROLLER_BUTTON_DPAD_UP,SDL_CONTROLLER_BUTTON_DPAD_DOWN,
                SDL_CONTROLLER_BUTTON_DPAD_LEFT,SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
                SDL_CONTROLLER_BUTTON_X,SDL_CONTROLLER_BUTTON_A,SDL_CONTROLLER_BUTTON_B,
                SDL_CONTROLLER_BUTTON_START,SDL_CONTROLLER_BUTTON_BACK,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,
-               SDL_CONTROLLER_BUTTON_LEFTSHOULDER} {}
+               SDL_CONTROLLER_BUTTON_LEFTSHOULDER,SDL_CONTROLLER_BUTTON_Y,SDL_CONTROLLER_BUTTON_RIGHTSTICK} {}
 
 bool Bindings::allowed(bool pad,int code) {
     if(pad) return code>=SDL_CONTROLLER_BUTTON_A && code<=SDL_CONTROLLER_BUTTON_DPAD_RIGHT
@@ -146,7 +147,7 @@ static void read_bindings(std::string_view text,Bindings& result,unsigned count,
             if(!found || !line.empty()) {found=false;break;}
         }
         // Fill only missing actions. Preserve an older binding even if
-        // it already uses the suggested Map or Speed button.
+        // it already uses a suggested shortcut.
         if(found) for(unsigned i=count;i<candidate.size();++i) {
             auto free=[&](int c) {
                 return Bindings::allowed(pad,c) &&
@@ -226,6 +227,7 @@ Settings read_settings(const fs::path& directory) {
     value.reduce_flashes=take("reduce-flashes\n");
     value.transparent=take("transparent\n");
     value.mapping=take("mapping\n");
+    value.enhanced=take("enhanced\n");
     if(modern) {
         if(!take("gameplay ")) return {};
         if(take("4 ")) value.speed=4;
@@ -244,6 +246,7 @@ Settings read_settings(const fs::path& directory) {
     else if(take("controls 2\n")) read_bindings(text,value.bindings,10);
     else if(take("controls 3\n")) read_bindings(text,value.bindings,11);
     else if(take("controls 4\n")) read_bindings(text,value.bindings,11,false);
+    else if(take("controls 5\n")) read_bindings(text,value.bindings,BindingCount,false);
     else if(!text.empty() && !text.starts_with("controls ")) return {};
     return value;
 }
@@ -293,6 +296,7 @@ bool write_settings(const fs::path& directory,const Settings& value) {
     if(value.reduce_flashes) text+="reduce-flashes\n";
     if(value.transparent) text+="transparent\n";
     if(value.mapping) text+="mapping\n";
+    if(value.enhanced) text+="enhanced\n";
     if(value.gameplay) {
         auto o=*value.gameplay;
         if(!o.valid() || o!=Options{o.encounters,o.experience,o.meseta} ||
@@ -301,7 +305,7 @@ bool write_settings(const fs::path& directory,const Settings& value) {
               " "+std::to_string(o.experience)+" "+std::to_string(o.meseta)+"\n";
     }
     if(value.bindings!=Bindings{}) {
-        text+="controls 4\n";
+        text+="controls 5\n";
         for(bool pad:{false,true}) {
             const auto& map=value.bindings.device(pad);
             if(!valid_map(map,pad)) return false;

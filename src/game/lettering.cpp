@@ -141,7 +141,7 @@ void Lettering::print(Pixels pixels,int x,int y,View line,std::uint32_t ink,unsi
 std::vector<Page> Lettering::wrap(View text,unsigned limit,unsigned rows) const {
     if(!rows || limit<8) throw std::invalid_argument("Empty text rectangle");
     std::vector<Text> lines;
-    std::vector<size_t> paragraphs;
+    std::vector<size_t> paragraphs,breaks;
     Text line;
     unsigned used=0;
     auto finish=[&] {
@@ -154,6 +154,7 @@ std::vector<Page> Lettering::wrap(View text,unsigned limit,unsigned rows) const 
         if(text[i]==U'\n') {
             finish();
             if(i && text[i-1]==U'\n') paragraphs.push_back(lines.size());
+            else breaks.push_back(lines.size());
             ++i;
             continue;
         }
@@ -184,6 +185,8 @@ std::vector<Page> Lettering::wrap(View text,unsigned limit,unsigned rows) const 
         }
         auto& page=pages.emplace_back();
         for(;i<last;++i) {
+            if(!page.lines.empty() && std::binary_search(breaks.begin(),breaks.end(),i))
+                page.breaks.push_back(unsigned(page.lines.size()));
             page.characters+=unsigned(lines[i].size());
             page.lines.push_back(std::move(lines[i]));
         }

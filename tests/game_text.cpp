@@ -390,6 +390,8 @@ void reading_cartridge(const psii::Cartridge& us) {
     CHECK(font.width(U"A\u00a0B")==font.width(U"A B"));
     const auto balanced=font.wrap(U"A\nB\n\nC\nD\nE",192,4);
     CHECK(balanced.size()==2 && balanced[0].lines.size()==2 && balanced[1].lines.size()==3);
+    CHECK(spaced[0].breaks.empty() && balanced[0].breaks==std::vector<unsigned>{1});
+    CHECK(balanced[1].breaks.size()==2 && balanced[1].breaks[0]==1 && balanced[1].breaks[1]==2);
     const auto three=font.wrap(U"AAA AAA AAA AAA AAA",font.width(U"AAA"),4);
     CHECK(three.size()==2 && three[0].lines.size()==3 && three[1].lines.size()==2);
     for(auto pair:{U"cç",U"CÇ"}) {

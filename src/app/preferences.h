@@ -10,8 +10,10 @@
 namespace psii {
 namespace app {
 enum class Language { Portuguese, English };
-// First eight entries follow the virtual pad bits. Options, Speed and Map are host-only.
-using Mapping=std::array<int,11>;
+// Only the first eight entries are virtual pad bits. Append host actions
+// so existing profiles keep their meaning.
+enum HostAction : unsigned { OptionsKey=8, SpeedKey, MapKey, WindowsKey, BagsKey, BindingCount };
+using Mapping=std::array<int,BindingCount>;
 struct Bindings {
     Mapping keyboard,controller;
     Bindings();
@@ -36,7 +38,7 @@ struct Settings {
     std::filesystem::path text_path{},pack_path{};
     Edition edition=Edition::Original;
     Bindings bindings{};
-    bool reduce_flashes{},transparent{},mapping{};
+    bool reduce_flashes{},transparent{},mapping{},enhanced{};
     unsigned speed=1;
     std::optional<Options> gameplay;
     bool operator==(const Settings&) const = default;

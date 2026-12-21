@@ -12,6 +12,8 @@ Pattern unpack_pattern(const Cartridge&,unsigned& at);
 struct Page {
     std::vector<Text> lines;
     unsigned characters{};
+    // Rows starting a deliberate break, independent of soft wrapping.
+    std::vector<unsigned> breaks{};
 };
 
 // All Latin shapes are decoded from the player's cartridge. A glyph

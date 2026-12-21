@@ -36,6 +36,20 @@ Salve antes de reiniciar ou sair. Fechar o jogo não salva o progresso.
 
 Aperte **Esc** ou espere dez segundos para cancelar a escolha. Você pode reatribuir os botões digitais, inclusive os cliques dos analógicos. O analógico esquerdo sempre movimenta o grupo. Os eixos e gatilhos analógicos têm função fixa. Ao reconectar o controle, solte os botões e deixe o analógico voltar ao centro.
 
+## Interface do jogo na versão em desenvolvimento
+
+Estes atalhos estão disponíveis na versão em desenvolvimento após a 1.0.0.
+Em um perfil novo, o jogo começa com a interface **Original**.
+
+| Durante a partida | Teclado | Controle |
+| --- | --- | --- |
+| Alternar entre Original e Nova | V | Y |
+| Consultar as bolsas na interface nova | I | R3 (clique no analógico direito) |
+
+Você pode alternar até no meio de uma fala ou da escolha de um alvo. A faixa clara indica a opção atual. As faixas azuis mostram as escolhas anteriores. Para escolher a interface antes de jogar, abra **Opções → Imagem → Interface do jogo**.
+
+Abra as bolsas enquanto anda ou escolhe uma opção no menu de campo. O jogo espera enquanto você olha. Use as direções para mudar de página quando houver mais itens. Aperte **I** ou **R3** de novo para retomar a partida. Para voltar com a interface original, use **V** ou **Y**. Os dois atalhos podem ser alterados em **Opções → Controles**. Na tela inicial do aplicativo, **Y** continua trocando o idioma do aplicativo.
+
 ## Idiomas
 
 Em um Windows configurado para português do Brasil, o aplicativo já abre em português. Nos demais idiomas, abre em inglês. **L** ou **Y** no controle troca o idioma do aplicativo. O jogo começa em inglês.

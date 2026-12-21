@@ -149,6 +149,7 @@ struct Captions::Frame {
         elapsed%=cycle;
         for(auto& page:pages) {
             if(elapsed>=duration(page)) {elapsed-=duration(page);continue;}
+            owner.shown_pages[i]=unsigned(&page-pages.data());
             clear(panel.x+8,panel.y+8,176,80);
             int y=int(panel.y)+8;
             for(auto& line:page.lines) {

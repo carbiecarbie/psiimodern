@@ -92,6 +92,7 @@ void Menu::open(Page next,int direction) {
         expanded=false;
         preview=fullscreen;
         preview_flashes=reduce_flashes;
+        preview_enhanced=enhanced;
         draft_transparent=transparent;
         draft_mapping=mapping;
         draft_edition=edition;
@@ -128,7 +129,7 @@ void Menu::applied_page() {
         applied=draft;speed=draft_speed;
         transparent=draft_transparent;mapping=draft_mapping;
     }
-    if(page==Page::Video) {fullscreen=preview;reduce_flashes=preview_flashes;}
+    if(page==Page::Video) {fullscreen=preview;reduce_flashes=preview_flashes;enhanced=preview_enhanced;}
     if(page==Page::Text) edition=draft_edition;
     open(Page::Categories,-1);
 }
@@ -191,9 +192,9 @@ Intent Menu::press(Key key) {
             if(horizontal) editing_pad=!editing_pad;
             if(confirm) {
                 const auto index=action(row.selected());
-                if(index==12) return Intent::ApplyControls;
-                if(index==13) expanded=!expanded;
-                else if(index==11) map=Bindings{}.device(editing_pad);
+                if(index==ApplyDevice) return Intent::ApplyControls;
+                if(index==Movement) expanded=!expanded;
+                else if(index==RestoreDevice) map=Bindings{}.device(editing_pad);
                 else if(!editing_pad || connected) {
                     capture_time=10;
                     reserved=false;
@@ -212,9 +213,10 @@ Intent Menu::press(Key key) {
         if(horizontal) draft_edition=Edition((int(draft_edition)+3+horizontal)%3);
         if(confirm) return Intent::ApplyText;
     } else if(page==Page::Video) {
-        row.move(vertical,2);
+        row.move(vertical,3);
         if(horizontal) {
-            if(row.selected()) preview_flashes=!preview_flashes;
+            if(row.selected()==2) preview_enhanced=!preview_enhanced;
+            else if(row.selected()) preview_flashes=!preview_flashes;
             else preview=!preview;
         }
         if(confirm) return Intent::ApplyVideo;

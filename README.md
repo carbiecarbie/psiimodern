@@ -22,6 +22,8 @@ You’ll need your own **US/Europe ROM** (first release or Rev A), unmodified an
 
 Using a controller? Press **A** in the launcher. Once the game starts, **B** is the Mega Drive’s C button. [Options → Controls](docs/play.md#controls) lets you reassign buttons.
 
+**Building from source?** The [development version](docs/play.md#in-game-windows-in-the-development-build) includes an optional interface for dialogue, menus and combat. Press **V** on the keyboard or **Y** on a controller to switch while playing. The 1.0.0 download keeps the original windows.
+
 ## Optional settings
 
 The game starts with the original settings. Open **Options** before playing or press **F1** while walking around.

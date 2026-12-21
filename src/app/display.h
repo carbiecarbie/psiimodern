@@ -2,6 +2,7 @@
 #pragma once
 #include "console/machine.h"
 #include "app/r4.h"
+#include "app/windows.h"
 #include "app/dungeon.h"
 #include "game/game_text.h"
 #include <array>
@@ -33,6 +34,10 @@ class Display {
     void block_held(bool include_keyboard=true);
     std::unique_ptr<app::Artwork> artwork;
     app::Settings settings;
+    app::GameWindows windows;
+    bool windows_changed{};
+    Clock::time_point window_notice{};
+    void open_bags(const Machine&);
     GameText* text{};
     MapStore* maps{};
     app::Trail trail;
@@ -129,11 +134,12 @@ public:
     void pause_for_storage() {hold();}
     void map_warning(bool failed);
     void title(Options);
+    bool enhanced() const {return settings.enhanced;}
     bool reduce_flashes() const {return settings.reduce_flashes;}
     void configure(const app::Settings&);
     std::optional<Cartridge> launch(const std::filesystem::path& profile);
     std::uint8_t poll(Options&,const Machine* machine=nullptr);
-    bool needs_flush() const {return held || display_changed || settings.speed!=speed;}
+    bool needs_flush() const {return held || display_changed || settings.speed!=speed || (quit && windows_changed);}
     void flush(const std::filesystem::path& profile,Options,bool rules_changed);
     void profile_error();
     void finish(unsigned frames,std::uint64_t samples,double seconds,bool accelerated=false);

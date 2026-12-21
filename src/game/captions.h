@@ -23,6 +23,7 @@ class Captions {
     Index items,places,techniques,jobs;
     std::array<Cycle,8> cycles{};
     std::array<std::vector<Page>,8> profiles;
+    std::array<unsigned,8> shown_pages{};
     std::vector<std::uint32_t> original;
     using Inset=std::array<unsigned char,80*80>;
     std::array<Inset,2> legends{};
@@ -30,7 +31,11 @@ class Captions {
     void diagram(Pixels,unsigned index,unsigned x,unsigned y) const;
 public:
     Captions(const Cartridge&,const Book&,const Lettering&);
-    void reset() {cycles={};}
+    void reset() {cycles={};shown_pages={};}
+    const Page* profile(unsigned index) const {
+        if(index>=profiles.size() || shown_pages[index]>=profiles[index].size()) return nullptr;
+        return &profiles[index][shown_pages[index]];
+    }
     void paint(const ConsoleState&,Pixels,std::uint32_t ink,std::uint32_t paper,
                const Lettering&,const Book&);
 };

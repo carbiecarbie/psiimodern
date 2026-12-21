@@ -95,6 +95,8 @@ bool Display::fullscreen(bool on) {
 }
 void Display::configure(const Settings& value) {
     settings=value;
+    windows_changed=false;
+    window_notice={};
     speed=settings.speed;
     language=settings.language.value_or(system_language());
     if(!fullscreen(settings.fullscreen)) settings.fullscreen=false;
@@ -324,6 +326,50 @@ void Display::map_warning(bool failed) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"PSIIModern",msg,window);
     }
 }
+// This inspection panel has no counterpart in the game. Like the map,
+// hold the host between steps. No synthetic actions or writes to the party.
+void Display::open_bags(const Machine& machine) {
+    hold();
+    navigate(true);
+    int page=0;
+    const auto& state=machine.state();
+    auto flip=[&](Key key) {
+        if(key==Key::Up || key==Key::Left) page=0;
+        if(key==Key::Down || key==Key::Right) page=1;
+    };
+    while(!quit && !reset) {
+        flip(navigate());
+        int w{},h{};
+        SDL_GetRendererOutputSize(renderer,&w,&h);
+        int scale=std::max(1,std::min(w/320,h/224));
+        SDL_Rect dest{(w-320*scale)/2,(h-224*scale)/2,320*scale,224*scale};
+        SDL_SetRenderDrawColor(renderer,0,0,0,255);
+        SDL_RenderClear(renderer);
+        SDL_RenderCopy(renderer,texture,nullptr,&dest);
+        artwork->windows(renderer,texture,dest,windows.compose(state,*text,page));
+        SDL_RenderPresent(renderer);
+        SDL_Event e;
+        if(!SDL_WaitEventTimeout(&e,12) || !event(e)) continue;
+        if(!pad && e.key.keysym.sym==SDLK_F12) {reset=true;break;}
+        auto key=key_for(e);
+        if(key==Key::Fullscreen) {
+            if(fullscreen(!settings.fullscreen)) {settings.fullscreen=!settings.fullscreen;display_changed=true;}
+            continue;
+        }
+        const auto& map=settings.bindings.device(pad);
+        int code=pad?int(e.cbutton.button):int(e.key.keysym.scancode);
+        if(code==map[WindowsKey] && (pad || !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))) {
+            settings.enhanced=false;
+            display_changed=true;
+            break;
+        }
+        if(code==map[BagsKey] || key==Key::Back || key==Key::Confirm) break;
+        flip(key);
+    }
+    skip_upload=0;
+    block_held();
+}
+
 void Display::open_map(const Machine& machine) {
     hold();
     navigate(true);
@@ -392,6 +438,7 @@ void Display::pause(Options& selection) {
     menu.edition=settings.edition;
     menu.fullscreen=settings.fullscreen;
     menu.reduce_flashes=settings.reduce_flashes;
+    menu.enhanced=settings.enhanced;
     menu.transparent=settings.transparent;
     menu.mapping=settings.mapping;
     menu.open(Page::Categories);
@@ -427,6 +474,8 @@ void Display::pause(Options& selection) {
                     if(fullscreen(menu.preview)) {
                         display_changed|=settings.fullscreen!=menu.preview;
                         display_changed|=settings.reduce_flashes!=menu.preview_flashes;
+                        display_changed|=settings.enhanced!=menu.preview_enhanced;
+                        settings.enhanced=menu.preview_enhanced;
                         settings.reduce_flashes=menu.preview_flashes;
                         settings.fullscreen=menu.preview;
                         menu.applied_page();
@@ -473,10 +522,26 @@ std::uint8_t Display::poll(Options& options,const Machine* machine) {
             }
         }
         const auto& map=settings.bindings;
-        const bool cycle_speed=pad?e.cbutton.button==map.controller[9]:e.key.keysym.scancode==map.keyboard[9];
+        auto pressed=[&](HostAction key) {
+            return pad?e.cbutton.button==map.controller[key]:e.key.keysym.scancode==map.keyboard[key];
+        };
+        if(pressed(WindowsKey) && !reset && machine) {
+            settings.enhanced=!settings.enhanced;
+            windows_changed=true;
+            if(app::free_exploration(*machine))
+                window_notice=Clock::now()+std::chrono::milliseconds(1500);
+            skip_upload=0;
+            continue;
+        }
+        if(pressed(BagsKey) && settings.enhanced && !reset && machine && text && artwork &&
+           !switch_pending && (app::GameWindows::can_inspect(machine->state()) || app::free_exploration(*machine))) {
+            open_bags(*machine);
+            continue;
+        }
+        const bool cycle_speed=pressed(SpeedKey);
         if(cycle_speed && !reset) {change_speed(speed==4?1:speed*2);continue;}
-        const bool request=pad?e.cbutton.button==map.controller[8]:e.key.keysym.scancode==map.keyboard[8];
-        const bool atlas=pad?e.cbutton.button==map.controller[10]:e.key.keysym.scancode==map.keyboard[10];
+        const bool request=pressed(OptionsKey);
+        const bool atlas=pressed(MapKey);
         if(atlas && maps && maps->active() && machine && !switch_pending && !reset &&
            free_exploration(*machine) && dungeon(machine->state().word(0xc640))) open_map(*machine);
         if(request && !switch_pending && !reset && machine && free_exploration(*machine)) pause(options);
@@ -499,6 +564,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
         menu.draft_edition=menu.edition=settings.edition;
         menu.fullscreen=settings.fullscreen;
         menu.reduce_flashes=settings.reduce_flashes;
+        menu.enhanced=settings.enhanced;
         menu.transparent=settings.transparent;
         menu.mapping=settings.mapping;
         if(!settings.path.empty())
@@ -602,7 +668,10 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
             }
             case Intent::ApplyVideo: case Intent::Toggle: {
                 Settings next=settings;
-                if(action==Intent::ApplyVideo) next.reduce_flashes=menu.preview_flashes;
+                if(action==Intent::ApplyVideo) {
+                    next.reduce_flashes=menu.preview_flashes;
+                    next.enhanced=menu.preview_enhanced;
+                }
                 next.fullscreen=action==Intent::Toggle?!settings.fullscreen:menu.preview;
                 if(!fullscreen(next.fullscreen)) break;
                 if(next==settings || save(baseline,next)) {

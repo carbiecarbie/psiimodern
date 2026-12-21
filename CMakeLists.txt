@@ -61,7 +61,8 @@ endif()
 find_package(SDL2 2.32.10 EXACT CONFIG REQUIRED)
 add_library(player_ui OBJECT src/app/dungeon.cpp src/game/game_text.cpp src/game/lettering.cpp
     src/game/reading.cpp src/game/text_pack.cpp src/game/captions.cpp src/game/diagrams.cpp
-    src/app/display.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp)
+    src/app/display.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp
+    src/app/windows.cpp src/app/dialogue.cpp src/app/field_windows.cpp src/app/town_windows.cpp src/app/battle_windows.cpp)
 target_link_libraries(player_ui PRIVATE player_storage SDL2::SDL2)
 add_executable(psiimodern src/app/main.cpp)
 target_link_libraries(psiimodern PRIVATE player_ui player_storage SDL2::SDL2)
@@ -102,7 +103,7 @@ if(BUILD_TESTING)
     add_executable(bounded_control tests/bounded.cpp)
     target_link_libraries(bounded_control PRIVATE console)
     target_compile_definitions(bounded_control PRIVATE REFERENCE_CORE)
-    add_executable(control_tests tests/controls.cpp tests/r4.cpp tests/game_text.cpp tests/playback.cpp)
+    add_executable(control_tests tests/controls.cpp tests/r4.cpp tests/windows.cpp tests/game_text.cpp tests/playback.cpp)
     target_link_libraries(control_tests PRIVATE player_ui player_storage SDL2::SDL2)
     add_test(NAME control_tests COMMAND Python3::Interpreter -I -S -B
         "${PROJECT_SOURCE_DIR}/tests/controls.py" $<TARGET_FILE:control_tests>)

@@ -59,14 +59,17 @@ struct Menu {
     Options applied{},draft{};
     unsigned speed=1,draft_speed=1;
     bool expanded{};
-    unsigned control_count() const {return expanded?14:10;}
+    enum : unsigned { RestoreDevice=BindingCount, ApplyDevice, Movement, Rows };
+    unsigned control_count() const {return expanded?Rows:Rows-4;}
     unsigned action(unsigned i) const {
-        constexpr unsigned order[]{13,0,1,2,3,4,5,6,7,8,10,9,11,12};
+        constexpr unsigned order[]{Movement,0,1,2,3,4,5,6,7,OptionsKey,MapKey,SpeedKey,
+                                   WindowsKey,BagsKey,RestoreDevice,ApplyDevice};
+        static_assert(std::size(order)==Rows);
         return order[!expanded && i?i+4:i];
     }
     Edition edition=Edition::Original,draft_edition=Edition::Original;
     bool reduce_flashes{},preview_flashes{};
-    bool fullscreen{},preview{},paused{},pad{};
+    bool fullscreen{},preview{},paused{},pad{},enhanced{},preview_enhanced{};
     bool transparent{},mapping{},draft_transparent{},draft_mapping{};
     Bindings bindings,edited;
     bool editing_pad{},connected{},reserved{};
@@ -87,6 +90,7 @@ struct Menu {
 bool free_exploration(const Machine&);
 
 struct Atlas;
+struct WindowDraw;
 class Artwork {
     SDL_Texture* sheet{};
 public:
@@ -94,6 +98,7 @@ public:
     ~Artwork();
     Artwork(const Artwork&)=delete;
     Artwork& operator=(const Artwork&)=delete;
+    void windows(SDL_Renderer*,SDL_Texture*,SDL_Rect,std::span<const WindowDraw>) const;
     void map(SDL_Renderer*,const Menu&,const Atlas&,const psii::ConsoleState&) const;
     void draw(SDL_Renderer*,const Menu&,SDL_Texture* game=nullptr) const;
 };

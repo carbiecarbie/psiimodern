@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/display.h"
+#include "app/scenery.h"
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -9,6 +10,7 @@
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 #include <string>
 
 namespace psii {
@@ -24,12 +26,7 @@ std::uint64_t producer_cpu() {
 void check(bool good) {
     if(!good) throw std::runtime_error(std::string("SDL failure: ")+SDL_GetError());
 }
-std::uint32_t color(unsigned raw) {
-    // Nominal display levels for the discrete model. Preserve the native
-    // palette words in the console and map them only for presentation.
-    constexpr unsigned level[]{0,49,87,119,146,174,206,255};
-    return 0xff000000u|(level[(raw>>1)&7]<<16)|(level[(raw>>5)&7]<<8)|level[(raw>>9)&7];
-}
+using app::scenery::color;
 }
 
 void Display::open_controller() {
@@ -209,8 +206,13 @@ void Display::upload(const Video& v,bool settled) {
         if(settings.transparent && app::free_exploration(*running))
             app::reveal(running->state(),pixels);
     }
-    if(text && running && text->translation())
+    // The defeat caption has no backing window. Draw its new rendition
+    // once, directly from the reader, so it can clear with the scenery.
+    const bool enhanced=settled && running && text && artwork && settings.enhanced &&
+                        v.display() && v.wide();
+    if(text && running && text->translation() && !(enhanced && !running->state().byte(0xf600)))
         text->paint(*running,pixels,color(v.palette[1]),color(v.palette[11]));
+    const auto* panes=enhanced?&windows.compose(running->state(),*text,-1,pixels):nullptr;
     check(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)==0);
     int width{},height{};
     check(SDL_GetRendererOutputSize(renderer,&width,&height)==0);
@@ -219,19 +221,40 @@ void Display::upload(const Video& v,bool settled) {
     SDL_SetRenderDrawColor(renderer,0,0,0,255);
     check(SDL_RenderClear(renderer)==0);
     check(SDL_RenderCopy(renderer,texture,nullptr,&dest)==0);
+    if(panes) artwork->windows(renderer,texture,dest,*panes);
     if(running && !held && !test && v.display()) {
         const auto now=Clock::now();
+        if(settled && now<window_notice && artwork && app::free_exploration(*running)) {
+            const bool pt=language==app::Language::Portuguese;
+            app::WindowDraw note[]{
+                {app::WindowDraw::Panel,4,4,101,18},
+                {app::WindowDraw::Text,54,13,91,11,0x8effee,
+                 settings.enhanced?(pt?"Interface nova":"Enhanced"):(pt?"Interface original":"Original"),1}};
+            artwork->windows(renderer,texture,dest,note);
+        }
         if(show_speed) {
             visible_until=now+std::chrono::seconds(2);
             show_speed=false;
         }
         if(now<visible_until) {
-            // Draw on the host only. Keep the eight rows above the battle
-            // border and leave the raw video and pause texture untouched.
+            // Draw on the host only. A bag count or a comparison can
+            // occupy the original speed badge position in Enhanced.
             static constexpr unsigned glyphs[][7]{
                 {4,12,20,4,4,4,31},{14,17,1,6,8,16,31},
                 {2,6,10,18,31,2,2},{17,17,10,4,10,17,17}};
-            SDL_Rect box{dest.x+298*n,dest.y,20*n,8*n};
+            int badge_x=298,badge_y=0;
+            if(panes) {
+                for(auto [x,y]:{std::pair{298,0},{298,43},{298,106},{298,164},{298,216},{2,106},{2,216}}) {
+                    auto intersects=[&](const app::WindowDraw& pane) {
+                        return pane.kind==app::WindowDraw::Panel && pane.y<y+8 &&
+                               pane.y+pane.h>y && pane.x<x+20 && pane.x+pane.w>x;
+                    };
+                    if(std::none_of(panes->begin(),panes->end(),intersects)) {
+                        badge_x=x;badge_y=y;break;
+                    }
+                }
+            }
+            SDL_Rect box{dest.x+badge_x*n,dest.y+badge_y*n,20*n,8*n};
             SDL_SetRenderDrawColor(renderer,0,0,0,255);
             check(SDL_RenderFillRect(renderer,&box)==0);
             SDL_SetRenderDrawColor(renderer,255,255,255,255);
@@ -283,6 +306,12 @@ void Display::resume() {
 // Called by the instruction loop only, never during Machine::publish_frame.
 // The player already owns the exclusive lock through SaveStore.
 void Display::flush(const std::filesystem::path& profile,Options options,bool rules_changed) {
+    // A presentation switch must never wait for storage in the middle
+    // of a turn. Persist it at a host pause or a normal session exit.
+    if(windows_changed && (held || quit)) {
+        display_changed=true;
+        windows_changed=false;
+    }
     if(rules_changed || speed!=settings.speed) {
         title(options);
         settings.gameplay=options;

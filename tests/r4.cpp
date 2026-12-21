@@ -9,6 +9,10 @@
 #include <limits>
 
 namespace fs=std::filesystem;
+namespace psii::app {
+void window_profiles(const std::filesystem::path&);
+void window_path(Machine&,GameText&,Display&,const Settings&,const std::filesystem::path&,bool);
+}
 namespace psii { void playback_cases(const Cartridge&,Machine&,const Replay&); }
 using namespace psii;
 using namespace psii::app;
@@ -279,8 +283,8 @@ void remap(const fs::path& root) {
     fs::create_directory(dir);
     Settings original,next;
     next.language=Language::Portuguese;
-    next.bindings.keyboard={4,5,6,7,8,9,10,11,12,SDL_SCANCODE_TAB,SDL_SCANCODE_M};
-    next.bindings.controller={9,10,7,8,0,1,2,3,6,4,14};
+    next.bindings.keyboard={4,5,6,7,8,9,10,11,12,SDL_SCANCODE_TAB,SDL_SCANCODE_M,SDL_SCANCODE_V,SDL_SCANCODE_Z};
+    next.bindings.controller={9,10,7,8,0,1,2,3,6,4,14,13,12};
     CHECK(publish(dir,original,next)==Result::Saved && read_settings(dir)==next);
     auto bad=next;
     bad.bindings.keyboard[0]=SDL_SCANCODE_F12;
@@ -611,11 +615,15 @@ struct Probe final : Output {
                 display.speed=2;
             } else if(action==Action::Remap) {
                 key(SDLK_F1);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);
-                key(SDLK_UP);key(SDLK_UP);key(SDLK_UP);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
+                for(int i=0;i<7;++i) key(SDLK_UP);
+                key(SDLK_RETURN);
                 key(SDLK_F2);key(SDLK_o);
                 key(SDLK_RIGHT);key(SDLK_RETURN);
                 button(SDL_CONTROLLER_BUTTON_Y);
-                key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);key(SDLK_ESCAPE);
+                // Y belongs to the interface shortcut. Accept the swap.
+                key(SDLK_RIGHT);key(SDLK_RETURN);
+                for(int i=0;i<6;++i) key(SDLK_DOWN);
+                key(SDLK_RETURN);key(SDLK_ESCAPE);
             } else if(action==Action::Shortcuts) {
                 key(SDLK_F2);key(SDLK_F3);key(SDLK_F4);
             } else if(action==Action::Blocked) {
@@ -648,8 +656,8 @@ struct Probe final : Output {
         auto input=tape.at(frames);
         if(action!=Action::Remap) return input;
         Bindings alternate;
-        alternate.keyboard={4,5,6,7,8,9,10,11,12,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_M};
-        alternate.controller={9,10,7,8,0,1,2,3,6,4,14};
+        alternate.keyboard={4,5,6,7,8,9,10,11,12,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_M,SDL_SCANCODE_V,SDL_SCANCODE_Z};
+        alternate.controller={9,10,7,8,0,1,2,3,6,4,14,13,12};
         const auto sampled=alternate.sample([&](int k){return frames%2 && (input&(1u<<(k-4)));},
             [&](int b){
                 constexpr unsigned bit[]{4,5,6,7,0,0,0,2,3,0,1};
@@ -959,6 +967,14 @@ void reading_reset(GameText& text,Display& display,Settings config) {
     CHECK(!free_exploration(*game));
     const auto at=game->time();
     const auto visible=page.visible;
+    GameWindows windows;
+    for(bool enabled:{true,false}) {
+        key(SDLK_v);
+        CHECK(!display.poll(options,game.get()) && display.enhanced()==enabled);
+        display.present(game->state().video,{});
+        CHECK(!windows.compose(game->state(),text).empty());
+        CHECK(page.visible==visible && game->time()==at);
+    }
     for(unsigned rate:{2,4,1}) {
         display.present(game->state().video,{},display.speed);
         key(SDLK_o); // Remapped options remain unavailable during the message.
@@ -988,6 +1004,8 @@ void panel_stick(Machine& game,Probe& probe) {
     auto tilt=[&](int y,unsigned expected) {
         game.restore(*view);
         CHECK(!SDL_JoystickSetVirtualAxis(pad,SDL_CONTROLLER_AXIS_LEFTY,y));
+        SDL_JoystickUpdate();
+        CHECK(SDL_JoystickGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY)==y);
         CHECK(display.poll(probe.selection,&game)==expected);
     };
     // Directed states at the pad boundary. The frame tests separately
@@ -1000,12 +1018,20 @@ void panel_stick(Machine& game,Probe& probe) {
         ram[0xde55]=2;ram[0xde57]=2;
         ram[0xf602]=0;
         CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_DPAD_DOWN,1));
+        const bool previous=display.enhanced();
+        CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_Y,1));
         tilt(0,2);
+        CHECK(display.enhanced()!=previous);
         ram[0xf602]=2;
         tilt(-26000,rate==1?2:0); // Digital wins even during a suppressed repeat.
+        CHECK(display.enhanced()!=previous); // Holding Y cannot toggle again.
+        CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_Y,0));
         CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_DPAD_DOWN,0));
         ram[0xf602]=0;
-        tilt(0,0);tilt(24000,2);
+        tilt(0,0);
+        key(SDLK_v);
+        tilt(24000,2);
+        CHECK(display.enhanced()==previous && display.speed==unsigned(rate));
         ram[0xf602]=2;
         tilt(24000,0);
         ram[0xde55]=0;
@@ -1018,6 +1044,7 @@ void panel_stick(Machine& game,Probe& probe) {
 } // namespace
 
 void r4_controls(const fs::path& dir) {
+    window_profiles(dir);
     map_logic(dir);
     focus_and_pages();
     profiles(dir);
@@ -1131,11 +1158,12 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
         opening.type=SDL_KEYUP;
         CHECK(SDL_PushEvent(&opening)==1);
         key(SDLK_w);
-        for(int i=0;i<4;++i) key(SDLK_UP);
+        for(int i=0;i<6;++i) key(SDLK_UP);
         key(SDLK_RETURN);
         key(SDLK_q,KMOD_LSHIFT); // modified letters stay unavailable
         key(SDLK_RSHIFT,KMOD_RSHIFT);
-        key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN); // apply, then return to Game
+        for(int i=0;i<4;++i) key(SDLK_DOWN);
+        key(SDLK_RETURN); // apply, then return to Game
         key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
         key(SDLK_DOWN);key(SDLK_RIGHT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
         auto rom=display.launch(dir);
@@ -1167,6 +1195,9 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
             if(source) config.text_path=source;
             if(pack) config.pack_path=pack;
             CHECK(write_settings(dir,config));
+            display.configure(config);
+            CHECK(display.start_text(text,dir));
+        } else {
             display.configure(config);
             CHECK(display.start_text(text,dir));
         }
@@ -1315,6 +1346,8 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
                 battle_speed(*machine,probe);
             }
             while(probe.frames+1<frame) machine->step();
+            if(frame==3900 || frame==6100)
+                window_path(*machine,text,display,read_settings(dir),dir,frame==6100);
             if(frame==3900) {
                 panel_keys(*machine,text.cartridge());
                 auto previous=read_settings(dir);
@@ -1322,6 +1355,7 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
                 const auto changed=read_settings(dir);
                 CHECK(changed.bindings.keyboard[8]==SDL_SCANCODE_O);
                 CHECK(changed.bindings.controller[8]==SDL_CONTROLLER_BUTTON_Y);
+                CHECK(changed.bindings.controller[WindowsKey]==SDL_CONTROLLER_BUTTON_BACK);
                 // The menu can only run inside a frame callback. Exercise
                 // both new opening buttons on the same known free frame.
                 for(bool pad:{false,true}) {
@@ -1351,6 +1385,20 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
                 compare(*machine,probe,dir,Action::DirectMove,Action::Move);
             } else compare(*machine,probe,dir,Action::Plain,Action::Blocked);
         }
+        // A replacement controller sends a new instance ID. Ignore
+        // stale events, then allow the new Y button and a keyboard return.
+        auto before=display.enhanced();
+        CHECK(!SDL_JoystickDetachVirtual(id));
+        CHECK(!display.poll(probe.selection,machine.get()));
+        id=SDL_JoystickAttachVirtualEx(&desc);
+        CHECK(id>=0 && SDL_IsGameController(id));
+        probe.button(SDL_CONTROLLER_BUTTON_Y);
+        CHECK(!display.poll(probe.selection,machine.get()) && display.enhanced()==before);
+        probe.controller=SDL_JoystickGetDeviceInstanceID(id);
+        probe.button(SDL_CONTROLLER_BUTTON_Y);
+        CHECK(!display.poll(probe.selection,machine.get()) && display.enhanced()!=before);
+        key(SDLK_v);
+        CHECK(!display.poll(probe.selection,machine.get()) && display.enhanced()==before);
         CHECK(!SDL_JoystickDetachVirtual(id));
     }
 }

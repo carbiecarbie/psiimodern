@@ -305,17 +305,34 @@ void controls(const fs::path& dir) {
         CHECK(id>=0 && SDL_IsGameController(id));
         auto pad=SDL_JoystickOpen(id);
         CHECK(pad && !display.poll(selected));
+        auto attached=SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(pad));
+        CHECK(attached && SDL_GameControllerGetJoystick(attached)==pad);
+        // SDL stages virtual changes until a joystick update. Publish the
+        // fixture first and check both the raw and mapped button. The
+        // player still has exactly one poll to report the correct bits.
+        auto inject=[&](SDL_GameControllerButton button,Uint8 value) {
+            CHECK(!SDL_JoystickSetVirtualButton(pad,button,value));
+            SDL_JoystickUpdate();
+            CHECK(SDL_JoystickGetButton(pad,button)==value);
+            CHECK(SDL_GameControllerGetButton(attached,button)==value);
+        };
         for(auto [button,bit]:{std::pair{SDL_CONTROLLER_BUTTON_X,16},
                               std::pair{SDL_CONTROLLER_BUTTON_A,32},
                               std::pair{SDL_CONTROLLER_BUTTON_B,64}}) {
-            CHECK(!SDL_JoystickSetVirtualButton(pad,button,SDL_PRESSED));
-            CHECK(display.poll(selected)==bit);
-            CHECK(!SDL_JoystickSetVirtualButton(pad,button,SDL_RELEASED));
+            inject(button,SDL_PRESSED);
+            const auto bits=display.poll(selected);
+            if(bits!=bit) std::cerr<<"Virtual "<<SDL_GameControllerGetStringForButton(button)
+                                  <<" expected "<<bit<<" received "<<unsigned(bits)<<"\n";
+            CHECK(bits==bit);
+            inject(button,SDL_RELEASED);
             CHECK(!display.poll(selected));
         }
         auto stick=[&](int x,int y,int expected) {
             CHECK(!SDL_JoystickSetVirtualAxis(pad,SDL_CONTROLLER_AXIS_LEFTX,x));
             CHECK(!SDL_JoystickSetVirtualAxis(pad,SDL_CONTROLLER_AXIS_LEFTY,y));
+            SDL_JoystickUpdate();
+            CHECK(SDL_JoystickGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX)==x);
+            CHECK(SDL_JoystickGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY)==y);
             CHECK(display.poll(selected)==expected);
         };
         stick(8000,-8000,0);
@@ -323,9 +340,9 @@ void controls(const fs::path& dir) {
         stick(-32768,5000,4);
         stick(12000,-25000,1);
         stick(0,32767,2);
-        CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_DPAD_UP,SDL_PRESSED));
+        inject(SDL_CONTROLLER_BUTTON_DPAD_UP,SDL_PRESSED);
         CHECK(display.poll(selected)==1);
-        CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_DPAD_UP,SDL_RELEASED));
+        inject(SDL_CONTROLLER_BUTTON_DPAD_UP,SDL_RELEASED);
         SDL_Event focus{};
         focus.type=SDL_WINDOWEVENT;
         for(auto change:{SDL_WINDOWEVENT_FOCUS_LOST,SDL_WINDOWEVENT_FOCUS_GAINED}) {
@@ -337,7 +354,7 @@ void controls(const fs::path& dir) {
         stick(0,0,0);
         stick(0,-32000,1);
         stick(0,0,0);
-        CHECK(SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_A,SDL_PRESSED)==0);
+        inject(SDL_CONTROLLER_BUTTON_A,SDL_PRESSED);
         stick(-16000,0,36);
         stick(0,0,32);
         auto verify=[&](Options value,std::string_view title) {
@@ -401,27 +418,30 @@ void controls(const fs::path& dir) {
         CHECK(pad && !SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,SDL_PRESSED));
         CHECK(!SDL_JoystickSetVirtualAxis(pad,SDL_CONTROLLER_AXIS_LEFTX,-32000));
         // Never act on a held button from a replacement controller.
+        SDL_JoystickUpdate();
         CHECK(!display.poll(selected));
+        attached=SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(pad));
+        CHECK(attached && SDL_GameControllerGetJoystick(attached)==pad);
         stick(0,0,0);
         stick(24000,0,8);
         stick(0,0,0);
-        CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,SDL_RELEASED));
+        inject(SDL_CONTROLLER_BUTTON_START,SDL_RELEASED);
         CHECK(!display.poll(selected));
-        CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,SDL_PRESSED));
+        inject(SDL_CONTROLLER_BUTTON_START,SDL_PRESSED);
         CHECK(display.poll(selected)==128);
-        CHECK(!SDL_JoystickSetVirtualButton(pad,SDL_CONTROLLER_BUTTON_START,SDL_RELEASED));
+        inject(SDL_CONTROLLER_BUTTON_START,SDL_RELEASED);
         app::Settings settings;
         auto running=selected;
         running.run=true;
-        settings.bindings.controller={9,10,7,8,0,1,2,3,6,4,14};
+        settings.bindings.controller={9,10,7,8,0,1,2,3,6,4,14,13,12};
         display.configure(settings);
-        for(unsigned i=0;i<11;++i) {
+        for(unsigned i=0;i<app::BindingCount;++i) {
             auto code=settings.bindings.controller[i];
-            CHECK(!SDL_JoystickSetVirtualButton(pad,code,SDL_PRESSED));
+            inject(SDL_GameControllerButton(code),SDL_PRESSED);
             CHECK(display.poll(running)==(i>=8?0u:1u<<i));
             CHECK(display.speed==(i>=9?2:1));
             CHECK(display.poll(running)==(i>=8?0u:1u<<i));
-            CHECK(!SDL_JoystickSetVirtualButton(pad,code,SDL_RELEASED));
+            inject(SDL_GameControllerButton(code),SDL_RELEASED);
             CHECK(!display.poll(running) && display.speed==(i>=9?2:1));
         }
         SDL_JoystickClose(pad);

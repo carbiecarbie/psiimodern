@@ -60,6 +60,10 @@ public:
     void clear();
     const Reading& progress() const {return reading;}
     unsigned message() const {return key;}
+    const Page* profile(unsigned index) const {return captions.profile(index);}
+    const Book& vocabulary() const {return book;}
+    unsigned window() const {return panel;}
+    bool visible(const ConsoleState&) const;
 };
 } // namespace pt
 } // namespace psii
