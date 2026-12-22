@@ -56,7 +56,7 @@ Esta opção também é posterior à 1.0.0. Todas as batalhas podem ser vistas e
 
 | Durante a partida | Teclado | Controle |
 | --- | --- | --- |
-| Alternar entre a batalha original e a 3D | B | L3 (clique no analógico esquerdo) |
+| Mudar para 3D o que está na tela, e voltar | B | L3 (clique no analógico esquerdo) |
 
 Aperte no meio de uma luta e uma imagem se transforma na outra. Na primeira vez de cada sessão, o jogo para por um instante enquanto prepara o 3D. A câmera descansa enquanto você escolhe e se move durante os ataques. Em 2× e 4× ela se move menos. As duas [interfaces do jogo](#interface-do-jogo-na-versão-em-desenvolvimento) funcionam com o 3D.
 
@@ -67,6 +67,14 @@ Para escolher antes de jogar, abra **Opções → Imagem → Visão das batalhas
 - **Requisitos.** O 3D precisa de uma placa de vídeo e de um driver com OpenGL 3.3. Se o seu computador não tiver, o jogo avisa e mantém as batalhas originais, que não têm essa exigência. O 3D foi testado em uma placa NVIDIA. Nenhum computador modesto foi testado ainda.
 
 [Como uma batalha plana vira 3D](how-it-works/battles-in-3d.md) (em inglês)
+
+## Exploração em 3D na versão em desenvolvimento
+
+Cidades, dungeons, cavernas e o mapa do mundo também podem ser vistos em 3D. Prédios, árvores, paredes, máquinas e canos ganham altura, luz e sombra, e se inclinam um pouco conforme a visão se move. O chão e o grupo ficam onde sempre estiveram, então andar continua igual. Lojas, conversas com retratos e cenas da história mantêm a imagem original.
+
+Use o mesmo atalho enquanto anda. Durante uma luta ele muda a batalha, e fora dela muda a exploração. Cada uma guarda a própria escolha em **Opções → Imagem**, como **Visão das batalhas** e **Visão da exploração**. A **Qualidade do 3D** e a exigência de placa de vídeo valem para as duas.
+
+[Como um mapa plano ganha altura](how-it-works/exploration-in-3d.md) (em inglês)
 
 ## Idiomas
 
@@ -112,7 +120,7 @@ Em **Imagem**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A op
 
 ## Como usar o mapa
 
-Antes de entrar em um labirinto, ative **Opções → Jogabilidade → Mapa da dungeon**. Assim o mapa registra a entrada para ajudar na volta. A opção **Transparência** facilita enxergar o grupo atrás de canos e outros obstáculos. As duas opções começam desligadas.
+Antes de entrar em um labirinto, ative **Opções → Jogabilidade → Mapa da dungeon**. Assim o mapa registra a entrada para ajudar na volta. A opção começa desligada. A versão 1.0.0 também tinha aqui a opção **Transparência**. Ela saiu da versão em desenvolvimento, e os canos ficam sólidos.
 
 O mapa vai se preenchendo conforme você anda. Linhas claras indicam paredes. Uma borda aberta pode levar a uma área ainda desconhecida. O pontilhado mostra por onde você passou. As setas indicam uma rota conhecida de volta, dando preferência a caminhos com menos pisos perigosos, mesmo que sejam um pouco mais longos. Depois de uma queda, talvez ainda não haja um caminho conhecido para voltar.
 
@@ -162,7 +170,7 @@ Execute `Get-FileHash -Algorithm SHA1 -LiteralPath "C:\Jogos\seu-arquivo.bin"` c
 
 **Mudei o idioma, mas a história continua em inglês.** Selecione também a [tradução do jogo](#idiomas). Se mudou o arquivo de pasta, indique o novo caminho quando o jogo pedir.
 
-**As batalhas não mudam para 3D.** Atualize o driver da placa de vídeo e tente o atalho de novo. A janela de console mostra o motivo. O restante do jogo funciona sem ele.
+**As batalhas ou os lugares não mudam para 3D.** Atualize o driver da placa de vídeo e tente o atalho de novo. A janela de console mostra o motivo. O restante do jogo funciona sem ele.
 
 **O F1 não abre as opções.** Espere até poder andar livremente, fora de conversas, batalhas ou transições. Se esqueceu o atalho que escolheu, abra o executável com um clique duplo e entre em **Opções → Controles**. Selecione o dispositivo, escolha **Restaurar padrões** e depois **Aplicar alterações**.
 

@@ -101,16 +101,24 @@ void map_logic(const fs::path& dir) {
     CHECK(!blocked.edges.at(c).contains(b));
     Menu m;
     m.open(Page::Categories);m.press(Key::Confirm);
-    CHECK(m.page==Page::Rules && !m.transparent && !m.mapping);
+    CHECK(m.page==Page::Rules && !m.mapping);
     m.press(Key::Up);m.press(Key::Up);m.press(Key::Right);m.press(Key::Back);
-    CHECK(!m.draft_transparent);
-    m.press(Key::Confirm);m.press(Key::Up);m.press(Key::Up);m.press(Key::Right);m.press(Key::Up);m.press(Key::Right);
+    CHECK(!m.draft_mapping);
+    m.press(Key::Confirm);m.press(Key::Up);m.press(Key::Up);m.press(Key::Right);
     CHECK(m.press(Key::Confirm)==Intent::ApplyRules);
-    m.applied_page();CHECK(m.mapping && m.transparent);
+    m.applied_page();CHECK(m.mapping);
     auto root=dir/"maps";fs::create_directory(root);
     Settings settings;
-    settings.transparent=settings.mapping=true;
+    settings.mapping=true;
     CHECK(write_settings(root,settings) && read_settings(root)==settings);
+    // Version 1.0.0 could also store Transparency. It loads and is dropped.
+    std::ofstream(root/"launcher.txt",std::ios::binary)
+        <<"psiimodern-launcher 1\nauto\nwindow\n\nreduce-flashes\ntransparent\nmapping\n";
+    auto earlier=read_settings(root);
+    CHECK(earlier.mapping && earlier.reduce_flashes && write_settings(root,earlier) && read_settings(root)==earlier);
+    std::ifstream stored(root/"launcher.txt",std::ios::binary);
+    CHECK(std::string(std::istreambuf_iterator<char>(stored),{}).find("transparent")==std::string::npos);
+    stored.close();
     std::ofstream(root/"launcher.txt",std::ios::binary)
         <<"psiimodern-launcher 1\nen\nwindow\n\ncontrols 2\nkeys 16 5 6 7 8 9 10 11 12 13\npad 9 10 7 8 0 1 2 3 6 4\n";
     auto old=read_settings(root);
@@ -184,7 +192,7 @@ void focus_and_pages() {
     CHECK(nav.sample(-32768,0,2002)==Key::Left);
     for(bool apply:{false,true}) {
         Menu m;
-        m.mapping=m.transparent=true;
+        m.mapping=true;
         m.open(Page::Categories);m.press(Key::Confirm);
         m.press(Key::Left);
         CHECK(m.draft_speed==4 && m.differences({})==1);
@@ -196,7 +204,7 @@ void focus_and_pages() {
             CHECK(m.speed==2);
             m.press(Key::Confirm);m.press(Key::Up);m.press(Key::Confirm);
             m.press(Key::Right);m.press(Key::Confirm);
-            CHECK(m.draft_speed==1 && m.draft_mapping && m.draft_transparent);
+            CHECK(m.draft_speed==1 && m.draft_mapping);
         } else {
             m.press(Key::Back);
             CHECK(m.speed==1 && m.draft_speed==1);
@@ -274,7 +282,7 @@ void remap(const fs::path& root) {
     CHECK(!m.capture_time);
     m.connected=true;
     m.press(Key::Confirm);m.capture(SDL_CONTROLLER_BUTTON_LEFTSTICK);
-    CHECK(m.conflict==BattleKey);
+    CHECK(m.conflict==ViewKey);
     m.press(Key::Right);m.press(Key::Confirm);
     CHECK(m.edited.controller[0]==SDL_CONTROLLER_BUTTON_LEFTSTICK);
     m.press(Key::Up);m.press(Key::Up);m.press(Key::Up);m.press(Key::Confirm);
@@ -358,7 +366,7 @@ void profiles(const fs::path& root) {
     CHECK(merged.speed==1 && merged.gameplay==modified);
     auto unified=merged;
     unified.speed=4;
-    unified.mapping=unified.transparent=true;
+    unified.mapping=unified.field_3d=true;
     CHECK(write_options(dir,Options{4,2,2,4,true}));
     CHECK(publish_profile(dir,merged,unified)==Result::Conflict);
     CHECK((merged.gameplay==Options{4,2,2}) && merged.speed==1);
@@ -531,6 +539,9 @@ struct Probe final : Output {
     Action action{};
     bool pipes{};
     unsigned changed{};
+    FieldReader field_reader;
+    FieldPicture scene;
+    std::array<std::uint32_t,320*224> scene_pixels{};
     Trail walk;
     MapStore* atlas_store{};
     bool opened{},chest_probe{},present_field{};
@@ -579,16 +590,14 @@ struct Probe final : Output {
                     const unsigned levels[]{0,49,87,119,146,174,206,255};
                     rgb[i]=0xff000000|(levels[(v>>1)&7]<<16)|(levels[(v>>5)&7]<<8)|levels[(v>>9)&7];
                 }
-                auto original=rgb;
-                if(reveal(s,rgb)) ++changed;
-                if(frames==4682 && atlas_store && std::getenv("PSII_MAP_SHOTS")) {
-                    for(bool on:{false,true}) {
-                        auto* shot=SDL_CreateRGBSurfaceWithFormatFrom((on?rgb:original).data(),320,224,32,1280,SDL_PIXELFORMAT_ARGB8888);
-                        CHECK(shot);
-                        CHECK(!SDL_SaveBMP(shot,on?"soft.bmp":"raw.bmp"));
-                        SDL_FreeSurface(shot);
-                    }
-                }
+                // Taken apart for the 3D view and put together again, the
+                // picture is the same. The console draws its last line
+                // while the next frame is being prepared.
+                CHECK(field_reader.read(s,scene) && scene.kind==FieldPicture::Pipes && !scene.plates.empty());
+                auto& made=scene_pixels;
+                flatten(scene,made);
+                CHECK(std::equal(rgb.begin(),rgb.end()-320,made.begin()));
+                ++changed;
                 if(frames==4768 && atlas_store) {
                     auto at=machine.time();
                     *atlas_store->active()=book;
@@ -1245,7 +1254,7 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
                 for(unsigned mask=0;mask<4;++mask) {
                     MapStore data;
                     Settings options=previous;
-                    options.transparent=mask&1;
+                    options.field_3d=mask&1;
                     options.mapping=mask&2;
                     display.configure(options);
                     display.bind(*machine,&data);
@@ -1273,7 +1282,7 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
                 probe.present_field=false;
                 std::cout<<"Four exploration combinations matched six frame states and digital sound"<<std::endl;
                 Settings enabled=previous;
-                enabled.transparent=enabled.mapping=true;
+                enabled.mapping=true;
                 MapStore atlas;
                 display.configure(enabled);
                 display.bind(*machine,&atlas);

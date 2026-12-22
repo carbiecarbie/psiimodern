@@ -65,15 +65,16 @@ struct Menu {
     unsigned control_count() const {return expanded?Rows:Rows-4;}
     unsigned action(unsigned i) const {
         constexpr unsigned order[]{Movement,0,1,2,3,4,5,6,7,OptionsKey,MapKey,SpeedKey,
-                                   WindowsKey,BagsKey,BattleKey,RestoreDevice,ApplyDevice};
+                                   WindowsKey,BagsKey,ViewKey,RestoreDevice,ApplyDevice};
         static_assert(std::size(order)==Rows);
         return order[!expanded && i?i+4:i];
     }
     Edition edition=Edition::Original,draft_edition=Edition::Original;
     bool reduce_flashes{},preview_flashes{};
     bool fullscreen{},preview{},paused{},pad{},enhanced{},preview_enhanced{};
-    bool transparent{},mapping{},draft_transparent{},draft_mapping{};
+    bool mapping{},draft_mapping{};
     bool battle_3d{},battle_light{},preview_battle{},preview_light{};
+    bool field_3d{},preview_field{};
     Bindings bindings,edited;
     bool editing_pad{},connected{},reserved{};
     double capture_time{};

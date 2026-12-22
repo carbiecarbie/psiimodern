@@ -3,6 +3,7 @@
 #include "console/machine.h"
 #include "app/graphics.h"
 #include "app/battle_stage.h"
+#include "app/field_scene.h"
 #include "app/r4.h"
 #include "app/windows.h"
 #include "app/dungeon.h"
@@ -51,11 +52,23 @@ class Display {
         unsigned frames{},rate=1;
     };
     std::unique_ptr<Battle> battle;
+    // Exploration in 3D, kept in the same way.
+    struct Field {
+        app::FieldReader reader;
+        app::FieldPicture picture;
+        app::WindowList panes;
+        bool windowed{},staged{};
+        float depth{};
+        unsigned frames{},rate=1;
+    };
+    std::unique_ptr<Field> field;
     SDL_Texture* layer{};           // the game's own windows, above the 3D scene
-    std::uint64_t staged_frames{};
+    std::uint64_t staged_frames{},field_frames{};
     void stage_battle(const app::WindowList* panes,bool translated);
     bool draw_battle(const SDL_Rect& dest);
-    bool choose_battle(bool on);
+    void stage_field(const app::WindowList* panes,bool translated);
+    bool draw_field(const SDL_Rect& dest);
+    bool choose_3d();
     SDL_BlendMode blend=SDL_BLENDMODE_NONE;
     unsigned recoveries{};
     std::uint64_t recovered_at{};
@@ -73,7 +86,7 @@ class Display {
     app::GameWindows windows;
     bool windows_changed{};
     Clock::time_point window_notice{};
-    bool battle_notice{};
+    bool view_notice{};
     void open_bags(const Machine&);
     GameText* text{};
     MapStore* maps{};

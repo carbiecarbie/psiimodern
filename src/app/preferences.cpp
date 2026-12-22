@@ -226,11 +226,12 @@ Settings read_settings(const fs::path& directory) {
         if(packed && (!read_path(value.pack_path) || value.pack_path.empty())) return {};
     }
     value.reduce_flashes=take("reduce-flashes\n");
-    value.transparent=take("transparent\n");
+    take("transparent\n"); // An option of 1.0.0. The next save drops it.
     value.mapping=take("mapping\n");
     value.enhanced=take("enhanced\n");
     value.battle_3d=take("battle-3d\n");
     value.battle_light=take("battle-light\n");
+    value.field_3d=take("field-3d\n");
     if(modern) {
         if(!take("gameplay ")) return {};
         if(take("4 ")) value.speed=4;
@@ -298,11 +299,11 @@ bool write_settings(const fs::path& directory,const Settings& value) {
         if(packed && !append(value.pack_path)) return false;
     }
     if(value.reduce_flashes) text+="reduce-flashes\n";
-    if(value.transparent) text+="transparent\n";
     if(value.mapping) text+="mapping\n";
     if(value.enhanced) text+="enhanced\n";
     if(value.battle_3d) text+="battle-3d\n";
     if(value.battle_light) text+="battle-light\n";
+    if(value.field_3d) text+="field-3d\n";
     if(value.gameplay) {
         auto o=*value.gameplay;
         if(!o.valid() || o!=Options{o.encounters,o.experience,o.meseta} ||

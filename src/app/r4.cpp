@@ -95,7 +95,7 @@ void Menu::open(Page next,int direction) {
         preview_enhanced=enhanced;
         preview_battle=battle_3d;
         preview_light=battle_light;
-        draft_transparent=transparent;
+        preview_field=field_3d;
         draft_mapping=mapping;
         draft_edition=edition;
         row.reset();
@@ -117,7 +117,7 @@ bool Menu::video() const {
 }
 unsigned Menu::differences(Options other) const {
     return (draft.encounters!=other.encounters)+(draft.experience!=other.experience)+(draft.meseta!=other.meseta)+
-           (draft_speed!=speed)+(draft_mapping!=mapping)+(draft_transparent!=transparent);
+           (draft_speed!=speed)+(draft_mapping!=mapping);
 }
 // UI order differs from the F2 cycle and the serialized Options values.
 static constexpr unsigned rates[]{Options::off,Options::quarter,Options::half,Options::normal,Options::twice};
@@ -129,11 +129,12 @@ void Menu::applied_page() {
     if(page==Page::Controls) bindings=edited;
     if(page==Page::Rules) {
         applied=draft;speed=draft_speed;
-        transparent=draft_transparent;mapping=draft_mapping;
+        mapping=draft_mapping;
     }
     if(page==Page::Video) {
         fullscreen=preview;reduce_flashes=preview_flashes;enhanced=preview_enhanced;
         battle_3d=preview_battle;battle_light=preview_light;
+        field_3d=preview_field;
     }
     if(page==Page::Text) edition=draft_edition;
     open(Page::Categories,-1);
@@ -218,22 +219,21 @@ Intent Menu::press(Key key) {
         if(horizontal) draft_edition=Edition((int(draft_edition)+3+horizontal)%3);
         if(confirm) return Intent::ApplyText;
     } else if(page==Page::Video) {
-        row.move(vertical,5);
+        row.move(vertical,6);
         if(horizontal) {
-            bool* const choices[]{&preview,&preview_flashes,&preview_enhanced,&preview_battle,&preview_light};
+            bool* const choices[]{&preview,&preview_flashes,&preview_enhanced,&preview_battle,&preview_field,&preview_light};
             auto& choice=*choices[row.selected()];
             choice=!choice;
         }
         if(confirm) return Intent::ApplyVideo;
     } else {
-        row.move(vertical,7);
+        row.move(vertical,6);
         const unsigned selected=row.selected();
-        if(selected==6) {
+        if(selected==5) {
             if(confirm) open(Page::Restore);
         } else if(confirm) return Intent::ApplyRules;
         else if(horizontal && selected==0) draft_speed=1u<<((int(draft_speed/2)+3+horizontal)%3);
         else if(horizontal && selected==4) draft_mapping=!draft_mapping;
-        else if(horizontal && selected==5) draft_transparent=!draft_transparent;
         else if(horizontal) {
             const auto i=selected-1;
             const int count=i?3:5;

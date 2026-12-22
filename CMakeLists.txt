@@ -62,7 +62,7 @@ find_package(SDL2 2.32.10 EXACT CONFIG REQUIRED)
 add_library(player_ui OBJECT src/app/dungeon.cpp src/game/game_text.cpp src/game/lettering.cpp
     src/game/reading.cpp src/game/text_pack.cpp src/game/captions.cpp src/game/diagrams.cpp
     src/app/display.cpp src/app/graphics.cpp src/app/battle_scene.cpp
-    src/app/battle_stage.cpp src/app/battle_view.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp
+    src/app/battle_stage.cpp src/app/battle_view.cpp src/app/field_scene.cpp src/app/field_view.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp
     src/app/windows.cpp src/app/dialogue.cpp src/app/field_windows.cpp src/app/town_windows.cpp src/app/battle_windows.cpp)
 target_link_libraries(player_ui PRIVATE player_storage SDL2::SDL2)
 add_executable(psiimodern src/app/main.cpp)
@@ -112,6 +112,10 @@ if(BUILD_TESTING)
     add_executable(battle_tests tests/battle.cpp src/app/battle_stage.cpp)
     target_link_libraries(battle_tests PRIVATE console)
     add_test(NAME battle_tests COMMAND battle_tests)
+    # The same half of exploration in 3D.
+    add_executable(field_view_tests tests/field_view.cpp src/app/field_scene.cpp)
+    target_link_libraries(field_view_tests PRIVATE console)
+    add_test(NAME field_view_tests COMMAND field_view_tests)
     # Needs a graphics card and a cartridge. Build and run it by name.
     add_executable(graphics_checks EXCLUDE_FROM_ALL tests/graphics.cpp)
     target_link_libraries(graphics_checks PRIVATE player_ui player_storage SDL2::SDL2)

@@ -139,11 +139,8 @@ pictures and positions matched the cartridge throughout the walk.
 
 ## Seeing the group and finding a way back
 
-**PSIIModern options.** During free exploration the app can rebuild the
-nearby foreground and sprites on a copy of the video state. It checks
-that a foreground pixel really covered the party and matches the picture
-the console produced. Only then does it soften a narrow band along the
-pipe. The console still draws its original picture.
+**PSIIModern options.** An optional view shows the same places
+[with depth](exploration-in-3d.md). Pipes still hide the party in it.
 
 The [map](../../src/app/dungeon.cpp) remembers the squares reached by
 the leader. Each step reveals up to three squares in each direction.

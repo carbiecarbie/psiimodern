@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/battle_view.h"
+#include "app/field_view.h"
 #include "app/gl.h"
 #include <string_view>
 
@@ -71,6 +72,7 @@ struct ShaderPass::Pass:Gl {
     GLint dest{},height_at{};
     int width{},height{},sampling{};
     std::unique_ptr<BattleView> battle;
+    std::unique_ptr<FieldView> field;
 
     // Four samples of floating point color, then one of the same format,
     // since OpenGL 3.3 only merges samples between equal formats. The last
@@ -96,6 +98,7 @@ struct ShaderPass::Pass:Gl {
     void release() {
         if(!SDL_GL_MakeCurrent(window,context)) {
             battle.reset();
+            field.reset();
             if(program) glDeleteProgram(program);
             if(vertices) glDeleteVertexArrays(1,&vertices);
             if(picture) glDeleteTextures(1,&picture);
@@ -213,6 +216,14 @@ bool ShaderPass::draw(const Stage& stage,SDL_Rect dest,float depth,bool high) {
         g.battle->scene(stage,frame);
         g.merge(w,h);
         g.battle->finish(stage,frame,g.resolved,screen);
+    });
+}
+
+bool ShaderPass::draw(const FieldPicture& picture,SDL_Rect dest,float depth,bool high) {
+    auto& g=*gl;
+    return g.run([&](int w,int h,GLuint screen) {
+        if(!g.field) g.field=std::make_unique<FieldView>(g);
+        g.field->draw(picture,{w,h,dest,depth,high},screen);
     });
 }
 } // namespace psii::app

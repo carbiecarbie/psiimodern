@@ -117,7 +117,8 @@ bool Display::replace(app::Backend kind,bool art) {
     const auto dest=viewport();
     SDL_SetRenderDrawColor(renderer,0,0,0,255);
     if(dest && !SDL_RenderClear(renderer) && (!shaders || (shaders->draw(pixels,*dest) &&
-           shaders->draw(app::rehearsal(),*dest,1,!settings.battle_light) && !SDL_RenderClear(renderer))) &&
+           shaders->draw(app::rehearsal(),*dest,1,!settings.battle_light) &&
+           shaders->draw(app::field_rehearsal(),*dest,1,!settings.battle_light) && !SDL_RenderClear(renderer))) &&
        !SDL_RenderCopy(renderer,texture,nullptr,&*dest) && !SDL_RenderFlush(renderer)) {
         SDL_RenderPresent(renderer);
         if(!shaders) return true;
@@ -333,6 +334,11 @@ void Display::present(const Video& v,std::span<const Stereo> samples,unsigned ra
         ++battle->frames;
         battle->rate=rate;
     }
+    if(settings.field_3d && shaders && running && text && !field) field=std::make_unique<Field>();
+    if(field) {
+        ++field->frames;
+        field->rate=rate;
+    }
     if(skip_upload && rate>1) { --skip_upload;skipped=true;return; }
     skip_upload=rate-1;
     upload(v);
@@ -344,10 +350,6 @@ void Display::upload(const Video& v,bool settled) {
         const unsigned src=x*v.columns()/320;
         pixels[320*y+x]=y<v.lines()?color(v.image[320*y+src]):0xff000000u;
     }
-    if(settled && maps && running) {
-        if(settings.transparent && app::free_exploration(*running))
-            app::reveal(running->state(),pixels);
-    }
     // The defeat caption has no backing window. Draw its new rendition
     // once, directly from the reader, so it can clear with the scenery.
     const bool enhanced=settled && running && text && artwork && settings.enhanced &&
@@ -356,7 +358,9 @@ void Display::upload(const Video& v,bool settled) {
         text->paint(*running,pixels,color(v.palette[1]),color(v.palette[11]));
     const auto* panes=enhanced?&windows.compose(running->state(),*text,-1,pixels):nullptr;
     // In a pause the state may be halfway through a change. Keep the last scene.
-    if(battle && settled) stage_battle(panes,text && text->translation() && !enhanced);
+    const bool translated=text && text->translation() && !enhanced;
+    if(battle && settled) stage_battle(panes,translated);
+    if(field && settled) stage_field(panes,translated);
     while(!draw(v,settled,panes)) if(!recover()) return;
     show();
 }
@@ -422,13 +426,46 @@ bool Display::draw_battle(const SDL_Rect& dest) {
     return !SDL_UpdateTexture(layer,nullptr,b.picture.interface.data(),320*4) &&
            !SDL_RenderCopy(renderer,layer,nullptr,&dest);
 }
-// Ask for the 3D view. The first time this changes the renderer, which holds
-// play for a moment. Without OpenGL 3.3 the original view stays.
-bool Display::choose_battle(bool on) {
-    if(!on || shaders) return on;
+// The same for exploration. Here the ground and the party never move, so
+// the original picture grows into the other one without a cross-fade.
+void Display::stage_field(const app::WindowList* panes,bool translated) {
+    auto& f=*field;
+    const auto& s=running->state();
+    const bool wanted=settings.field_3d && shaders;
+    const auto frames=std::max(1u,std::exchange(f.frames,0u));
+    f.staged=false;
+    if(!f.reader.read(s,f.picture)) {
+        // The next place opens in the chosen view.
+        f.depth=wanted;
+        if(!wanted) field.reset();
+        return;
+    }
+    const float seconds=float(frames)/(60*f.rate);
+    f.depth=std::clamp(f.depth+(wanted?seconds:-seconds)/.7f,0.f,1.f);
+    if(f.depth==0) {
+        if(!wanted) field.reset();
+        return;
+    }
+    if(translated)
+        text->paint(*running,f.picture.interface,color(s.video.palette[1]),color(s.video.palette[11]));
+    f.windowed=panes;
+    if(panes) app::GameWindows::over_scene(*panes,f.panes,f.picture.interface);
+    f.staged=true;
+}
+bool Display::draw_field(const SDL_Rect& dest) {
+    const auto& f=*field;
+    if(!shaders->draw(f.picture,dest,f.depth*f.depth*(3-2*f.depth),!settings.battle_light)) return false;
+    ++field_frames;
+    return !SDL_UpdateTexture(layer,nullptr,f.picture.interface.data(),320*4) &&
+           !SDL_RenderCopy(renderer,layer,nullptr,&dest);
+}
+// Get ready for the 3D views. The first time this changes the renderer, which
+// holds play for a moment. Without OpenGL 3.3 the original views stay.
+bool Display::choose_3d() {
+    if(shaders) return true;
     if(rebuild(true)) return true;
-    if(!quit) error("As batalhas em 3D precisam de OpenGL 3.3, que não está disponível neste computador. A visão original continua.",
-                    "3D battles need OpenGL 3.3, which is not available on this computer. The original view stays.");
+    if(!quit) error("O 3D precisa de OpenGL 3.3, que não está disponível neste computador. A visão original continua.",
+                    "The 3D views need OpenGL 3.3, which is not available on this computer. The original view stays.");
     return false;
 }
 // The largest whole multiple of the original picture, centered.
@@ -449,6 +486,9 @@ bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
     if(shaders && battle && battle->staged) {
         if(!draw_battle(dest)) return false;
         panes=battle->windowed?&battle->panes:nullptr;
+    } else if(shaders && field && field->staged) {
+        if(!draw_field(dest)) return false;
+        panes=field->windowed?&field->panes:nullptr;
     } else if(shaders && shaded) {
         if(!shaders->draw(pixels,dest)) return false;
         ++shaded_frames;
@@ -461,8 +501,8 @@ bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
             app::WindowDraw note[]{
                 {app::WindowDraw::Panel,4,4,101,18},
                 {app::WindowDraw::Text,54,13,91,11,0x8effee,
-                 battle_notice?(settings.battle_3d?(pt?"Batalhas em 3D":"3D battles"):
-                                                   (pt?"Batalhas originais":"Original battles")):
+                 view_notice?(settings.field_3d?(pt?"Exploração em 3D":"3D exploration"):
+                                                 (pt?"Visão original":"Original view")):
                  settings.enhanced?(pt?"Interface nova":"Enhanced"):(pt?"Interface original":"Original"),1}};
             artwork->windows(renderer,texture,dest,note);
         }

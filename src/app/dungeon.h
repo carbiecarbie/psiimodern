@@ -45,5 +45,4 @@ struct Atlas {
     void mark();
     Directions directions(Square goal) const;
 };
-bool reveal(const ConsoleState&,std::span<std::uint32_t> pixels);
 }

@@ -56,7 +56,7 @@ This option is also newer than 1.0.0. Every battle can be seen in 3D, built live
 
 | During play | Keyboard | Controller |
 | --- | --- | --- |
-| Switch between the original and 3D battles | B | L3 (click the left stick) |
+| Switch what is on the screen to 3D and back | B | L3 (click the left stick) |
 
 Press it in the middle of a fight and one picture turns into the other. The first time in a session, play stops for a moment while the 3D view gets ready. The camera rests while you choose and moves during attacks. At 2× and 4× it moves less. Both kinds of [game windows](#in-game-windows-in-the-development-build) work with it.
 
@@ -67,6 +67,14 @@ To set your preference before playing, open **Options → Display → Battle vie
 - **Requirements.** 3D needs a graphics card and driver with OpenGL 3.3. If yours has none, the player says so and keeps the original battles, which have no such need. The view was tested on one NVIDIA card. No modest computer has been tested yet.
 
 [How a flat battle becomes a 3D one](how-it-works/battles-in-3d.md)
+
+## Exploration in 3D in the development build
+
+Towns, dungeons, caves and the open world can be seen in 3D too. Buildings, trees, walls, machines and overhead pipes gain height, light and shadow, and lean a little as the view moves. The ground and the party stay where they always were, so walking feels the same. Shops, conversations with portraits and story scenes keep the original picture.
+
+Press the same shortcut while you walk. In a fight it changes the battle, and anywhere else it changes exploration. Each keeps its own choice under **Options → Display**, as **Battle view** and **Exploration view**. **3D quality** and the graphics card requirements apply to both.
+
+[How a flat map gains height](how-it-works/exploration-in-3d.md)
 
 ## Languages
 
@@ -112,7 +120,7 @@ Under **Display**, you can switch to fullscreen and turn on **Reduce flashes**. 
 
 ## Finding your way around
 
-Before entering a dungeon, turn on **Options → Gameplay → Dungeon map** so the map knows where you came in. **Transparency** makes it easier to see the party behind pipes and other foreground scenery. Both options start off.
+Before entering a dungeon, turn on **Options → Gameplay → Dungeon map** so the map knows where you came in. It starts off. Version 1.0.0 also had a **Transparency** option here. The development build leaves it out, and the pipes stay solid.
 
 The map fills in as you walk. Light lines show solid edges. An open edge may lead into unexplored space. The dotted trail records where you’ve been. Return arrows show a route through known ground, favoring fewer dangerous steps over a shorter walk. A one-way drop may leave you without a known way back.
 
@@ -162,7 +170,7 @@ Run `Get-FileHash -Algorithm SHA1 -LiteralPath "C:\Games\your-file.bin"` with yo
 
 **The menus changed language but the story didn’t.** Choose a [text edition](#languages) separately. If you moved the translation file, point the game to its new location when prompted.
 
-**Battles don’t change to 3D.** Update the graphics driver and try the shortcut again. The console window shows the reason. The rest of the game works without it.
+**Battles or places don’t change to 3D.** Update the graphics driver and try the shortcut again. The console window shows the reason. The rest of the game works without it.
 
 **F1 doesn’t open Options.** Wait until you can move freely, outside battles, dialogue and transitions. If you changed the binding, double-click the executable and open **Options → Controls**. Select the device, choose **Restore defaults**, then **Apply changes**.
 

@@ -183,7 +183,7 @@ struct DeliveryProof {
     static void live(char**);
     static void faults(char**);
     static void desktop(char**);
-    static void battle(char**);
+    static void scenes(char**,bool field);
 #endif
 };
 }
@@ -233,7 +233,7 @@ std::vector<SDL_Rect> preview(const Menu& m) {
     const double scale=std::min(last.w/796.,last.h/448.);
     if(!m.video() || !m.paused || scale*16*.6<9) return {};
     const double left=(last.w-796*scale)/2,top=(last.h-448*scale)/2;
-    return {{int(left+259*scale),int(top+214*scale),int(130*scale)+2,int(91*scale)+2}};
+    return {{int(left+258*scale),int(top+232*scale),int(106*scale)+2,int(74*scale)+2}};
 }
 void screens(Display& d,const std::function<void(const Draw&,const std::vector<SDL_Rect>&)>& keep) {
     for(auto language:{Language::Portuguese,Language::English}) for(bool paused:{false,true}) {
@@ -303,7 +303,6 @@ void record(char** a) {
     Display d(true);
     Settings settings;
     settings.enhanced=true;
-    settings.transparent=true;
     if(game.text.translation()) settings.edition=Edition::NewPortuguese;
     d.configure(settings);
     Proof::prepare(d,&game.text,size);
@@ -697,11 +696,24 @@ void DeliveryProof::faults(char** a) {
         pass((std::string(screen.name)+", lost "+names[fault]).c_str());
         CHECK(right());
     }
-    // Any battle that follows in the recording will do.
-    while(!BattleReader::recognizes(state) && game.player.frames<game.player.tape.limit) game.to(game.player.frames+1);
-    std::cout<<"  frame "<<game.player.frames<<" of "<<game.player.tape.limit<<'\n';
-    if(BattleReader::recognizes(state)) {
-        // The same failures while a 3D battle is on the screen.
+    // The same failures while a 3D scene is on the screen. The first walk
+    // or battle that follows in the recording will do.
+    auto scenery=std::make_unique<FieldPicture>();
+    for(const bool field:{true,false}) {
+        const std::string name=field?"3D exploration":"3D battle";
+        auto& wanted=field?d.settings.field_3d:d.settings.battle_3d;
+        auto& count=field?d.field_frames:d.staged_frames;
+        auto found=[&] {return field?FieldReader{}.read(state,*scenery):BattleReader::recognizes(state);};
+        if(field) {
+            // Stay close to the start, or the battle may already be over.
+            if(!found()) {std::cout<<"  no walk in 3D at frame "<<game.player.frames<<'\n';continue;}
+        } else while(!found() && game.player.frames<game.player.tape.limit) game.to(game.player.frames+1);
+        std::cout<<"  frame "<<game.player.frames<<" of "<<game.player.tape.limit<<'\n';
+        if(!found()) continue;
+        // Every failure happens at the same place.
+        auto place=std::make_unique<Snapshot>();
+        const auto at=game.player.frames;
+        game.machine->checkpoint(*place);
         auto play=[&](unsigned n) {
             for(;n;--n) {
                 game.to(game.player.frames+1);
@@ -710,75 +722,79 @@ void DeliveryProof::faults(char** a) {
             }
         };
         auto original=[&] {
-            const bool on=std::exchange(d.settings.battle_3d,false);
-            auto kept=std::move(d.battle);
+            const bool on=std::exchange(wanted,false);
+            auto battle=std::move(d.battle);
+            auto walk=std::move(d.field);
             show();
-            d.battle=std::move(kept);
-            d.settings.battle_3d=on;
+            d.battle=std::move(battle);
+            d.field=std::move(walk);
+            wanted=on;
             return last;
         };
         auto staged=[&] {
-            const auto n=d.staged_frames;
+            const auto n=count;
             play(1);
-            return d.backend==Backend::Shaders && d.staged_frames==n+1 && !d.held;
+            return d.backend==Backend::Shaders && count==n+1 && !d.held;
         };
         auto flat=[&] {
-            const auto n=d.staged_frames;
+            const auto n=count;
             play(1);
             const auto seen=last;
-            return d.backend==Backend::Standard && d.staged_frames==n && seen==original();
+            return d.backend==Backend::Standard && count==n && seen==original();
         };
         auto choose=[&](bool works) {
-            d.settings.battle_3d=d.choose_battle(true);
-            CHECK(d.settings.battle_3d==works && notices.size()==(works?0u:1u) && d.held);
+            game.machine->restore(*place);
+            game.player.frames=at;
+            wanted=d.choose_3d();
+            CHECK(wanted==works && notices.size()==(works?0u:1u) && d.held);
             d.resume();
             play(50);
-            CHECK(BattleReader::recognizes(state) && (works?staged():flat()));
+            CHECK(found() && (works?staged():flat()));
         };
         choose(true);
         spoil();
         push(SDL_RENDER_TARGETS_RESET);pump();
         CHECK(staged() && !d.recoveries);
-        d.settings.battle_3d=false;
-        pass("3D battle, lost contents");
+        wanted=false;
+        pass((name+", lost contents").c_str());
         for(auto lost:{Device,Context,Everything}) {
             choose(true);
             if(lost==Device) {push(SDL_RENDER_DEVICE_RESET);pump();}
             if(lost==Context) {reset_code=GL_GUILTY_CONTEXT_RESET;play(1);}
             if(lost==Everything) on_present=[&] {reset_code=GL_UNKNOWN_CONTEXT_RESET;on_present={};};
             if(lost==Everything) play(1);
-            CHECK(d.held && d.backend==Backend::Standard && d.settings.battle_3d);
+            CHECK(d.held && d.backend==Backend::Standard && wanted);
             d.resume();
             play(50);
             CHECK(flat() && flat());
             reset_code=GL_NO_ERROR;
             choose(true);               // the shortcut tries again
-            d.settings.battle_3d=false;
+            wanted=false;
             const char* names[]{"","device","context before the picture","context after the picture"};
-            pass((std::string("3D battle, lost ")+names[lost]).c_str());
+            pass((name+", lost "+names[lost]).c_str());
         }
         missing_function="glBlitFramebuffer";
         choose(false);
-        pass("3D battle chosen without OpenGL 3.3");
+        pass((name+" chosen without OpenGL 3.3").c_str());
         missing_function="glBlitFramebuffer";
         auto stored=settings;
-        stored.battle_3d=true;
+        (field?stored.field_3d:stored.battle_3d)=true;
         d.configure(stored);
-        CHECK(d.settings.battle_3d && notices.empty() && d.backend==Backend::Standard);
+        CHECK(wanted && notices.empty() && d.backend==Backend::Standard);
         d.resume();
         play(2);
         CHECK(flat());
         d.configure(settings);
-        pass("3D battles in the profile without OpenGL 3.3");
+        pass((name+" in the profile without OpenGL 3.3").c_str());
     }
     d.playing=false;
     std::cout<<done<<" failures handled\n";
 }
 
 
-// Play one battle the way the player does, with sound, shortcuts and all.
+// Play a battle or a walk the way the player does, with sound and shortcuts.
 // The game must end in the same state with the same samples in every view.
-void DeliveryProof::battle(char** a) {
+void DeliveryProof::scenes(char** a,bool field) {
     CHECK(!SDL_setenv("SDL_AUDIODRIVER","dummy",1));
     // Windows slows a program without a window in front. The game has one.
     PROCESS_POWER_THROTTLING_STATE full{PROCESS_POWER_THROTTLING_CURRENT_VERSION,PROCESS_POWER_THROTTLING_EXECUTION_SPEED,0};
@@ -818,14 +834,14 @@ void DeliveryProof::battle(char** a) {
         settings.enhanced=enhanced;
         settings.speed=rate;
         settings.gameplay=Options{};
-        settings.battle_3d=view!=Flat && view!=Switched;
+        (field?settings.field_3d:settings.battle_3d)=view!=Flat && view!=Switched;
         settings.battle_light=view==Light;
         settings.reduce_flashes=view==Calm;
         d.test=false;
         d.configure(settings);
         if(!d.artwork) d.artwork=std::make_unique<Artwork>(d.renderer);
         d.text=&game.text;
-        CHECK((d.backend==Backend::Shaders)==settings.battle_3d);
+        CHECK((d.backend==Backend::Shaders)==(settings.battle_3d || settings.field_3d));
         Playback sound;
         std::vector<double> cost,card;
         std::vector<std::pair<unsigned,double>> slow;
@@ -849,6 +865,8 @@ void DeliveryProof::battle(char** a) {
             open=true;
         };
         unsigned drawn{},recognized{},toggles{};
+        FieldReader field_reader;
+        auto scenery=std::make_unique<FieldPicture>();
         struct Tee : Output {
             std::function<std::uint8_t(const Machine&)> each;
             std::vector<Stereo> pending;
@@ -871,9 +889,10 @@ void DeliveryProof::battle(char** a) {
             now.samples+=tee.pending.size();
             for(auto s:tee.pending)
                 now.sound=(now.sound^(std::uint64_t(std::uint16_t(s.left))<<16|std::uint16_t(s.right)))*0xff51afd7ed558ccdu+n;
-            const bool fighting=BattleReader::recognizes(m.state());
+            const bool fighting=field?field_reader.read(m.state(),*scenery):BattleReader::recognizes(m.state());
             recognized+=fighting;
-            const auto staged=d.staged_frames;
+            auto& count=field?d.field_frames:d.staged_frames;
+            const auto staged=count;
             const auto shown=d.presented;
             const auto paced=d.paced;
             capture=wanted.contains(n);
@@ -884,7 +903,7 @@ void DeliveryProof::battle(char** a) {
             const std::chrono::duration<double,std::milli> took=Display::Clock::now()-start-(d.paced-paced);
             before_present={};
             if(open) {end(GL_TIME_ELAPSED);open=false;}
-            const bool scene=d.staged_frames!=staged;
+            const bool scene=count!=staged;
             if(!queries.empty() && !scene) queries.pop_back();
             drawn+=scene;
             if(scene || (view==Flat && fighting && d.presented!=shown)) cost.push_back(took.count());
@@ -930,7 +949,7 @@ void DeliveryProof::battle(char** a) {
         else if(view!=Calm) CHECK(same); // the game itself draws that choice
         std::vector<double> gpu;
         for(auto id:queries) {GLuint64 ns{};get(id,GL_QUERY_RESULT,&ns);gpu.push_back(ns/1e6);}
-        std::cout<<names[view]<<(enhanced?", Enhanced":"")<<": "<<recognized<<" battle frames, "<<drawn<<" drawn in 3D, "
+        std::cout<<names[view]<<(enhanced?", Enhanced":"")<<": "<<recognized<<(field?" exploration frames, ":" battle frames, ")<<drawn<<" drawn in 3D, "
                  <<toggles<<" switches, "<<d.holds<<" holds, gaps "<<d.underruns.load()<<", queue minimum "<<d.low_water<<'\n';
         auto report=[](const char* what,std::vector<double>& c) {
             if(c.size()<50) return;
@@ -1033,7 +1052,7 @@ int main(int argc,char** argv) try {
     else if(mode=="live" && argc==7) Proof::live(argv+2);
     else if(mode=="faults" && argc==7) Proof::faults(argv+2);
     else if(mode=="desktop" && argc==6) Proof::desktop(argv+2);
-    else if(mode=="battle" && argc==9) Proof::battle(argv+2);
+    else if((mode=="battle" || mode=="explore") && argc==9) Proof::scenes(argv+2,mode=="explore");
 #endif
     else {
         std::cerr<<"Usage: graphics_checks MODE CARTRIDGE RECORDING SAVE|- TEXTPACK|- ...\n"
@@ -1041,9 +1060,10 @@ int main(int argc,char** argv) try {
                    "  live ... 1|2|4                                  renderer changes with sound\n"
                    "  faults ... NEW-FOLDER                           lost devices and contexts\n"
                    "  battle ... WxH 1|2|4 NEW-FOLDER                 the 3D view, its cost and effects\n"
+                   "  explore ... WxH 1|2|4 NEW-FOLDER                the same for exploration\n"
                    "  desktop ...                                     shows a window for seconds\n"
                    "PSII_GRAPHICS_FRAMES limits the recording. PSII_GRAPHICS_SHOTS lists pictures to save.\n"
-                   "battle hurries to PSII_GRAPHICS_FROM. PSII_GRAPHICS_VIEWS picks its views, 0 to 4.\n";
+                   "battle and explore hurry to PSII_GRAPHICS_FROM. PSII_GRAPHICS_VIEWS picks the views, 0 to 4.\n";
         return 2;
     }
     std::cout<<"PASS "<<mode<<std::endl;

@@ -31,7 +31,7 @@ The game starts with the original settings. Open **Options** before playing or p
 - **Dungeon map.** Turn it on before you enter. Press **M** to open the map. Mark a fork in the path or look for a way back to the entrance.
 - **Game speed.** Tap **Tab** to cycle through 1×, 2× and 4×. The music keeps its usual tempo.
 - **Battles.** Adjust random encounters, experience and mesetas separately. Story battles still happen.
-- **Battles in 3D, in the development version.** Press **B** or click the left stick during a fight. The rules and the pace [stay the same](docs/play.md#battles-in-3d-in-the-development-build).
+- **3D views, in the development version.** Press **B** or click the left stick during [a fight](docs/play.md#battles-in-3d-in-the-development-build) or [a walk](docs/play.md#exploration-in-3d-in-the-development-build). The rules and the pace stay the same.
 - **Read in Portuguese.** Under **Text**, choose **PT-BR · From Japanese** and open the file in `translations`. The [TecToy edition](docs/play.md#languages) is also supported.
 
 [See the controls, save location and all settings](docs/play.md) · [Download the trailer (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Trailer-EN.mp4)

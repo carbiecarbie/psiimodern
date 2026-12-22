@@ -307,8 +307,8 @@ void window_profiles(const std::filesystem::path& root) {
         auto old=read_settings(dir);
         CHECK(old.enhanced && !old.battle_3d && !old.battle_light);
         CHECK(old.bindings.keyboard[MapKey]==(taken?5:10) && old.bindings.controller[6]==(taken?7:2));
-        CHECK(old.bindings.keyboard[BattleKey]==(taken?int(SDL_SCANCODE_Z):int(SDL_SCANCODE_B)));
-        CHECK(old.bindings.controller[BattleKey]==(taken?1:7));
+        CHECK(old.bindings.keyboard[ViewKey]==(taken?int(SDL_SCANCODE_Z):int(SDL_SCANCODE_B)));
+        CHECK(old.bindings.controller[ViewKey]==(taken?1:7));
         CHECK(write_settings(dir,old) && read_settings(dir)==old);
     }
     // Only what differs from the defaults is stored.
@@ -316,13 +316,15 @@ void window_profiles(const std::filesystem::path& root) {
         std::ifstream in(path,std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(in),{});
     };
-    for(bool on:{false,true}) for(bool light:{false,true}) {
+    for(bool on:{false,true}) for(bool light:{false,true}) for(bool walk:{false,true}) {
         Settings s;
+        s.field_3d=walk;
         s.battle_3d=on;
         s.battle_light=light;
         CHECK(write_settings(dir,s) && read_settings(dir)==s);
         CHECK((stored().find("battle-3d\n")!=std::string::npos)==on);
         CHECK((stored().find("battle-light\n")!=std::string::npos)==light);
+        CHECK((stored().find("field-3d\n")!=std::string::npos)==walk);
         CHECK(stored().find("controls")==std::string::npos);
     }
     Menu menu;
@@ -331,26 +333,28 @@ void window_profiles(const std::filesystem::path& root) {
     CHECK(menu.page==Page::Video);
     menu.press(Key::Up);menu.press(Key::Right);
     CHECK(menu.preview_light && !menu.battle_light && !menu.preview_battle);
+    menu.press(Key::Up);menu.press(Key::Right);
+    CHECK(menu.preview_field && !menu.field_3d && !menu.preview_battle);
     menu.press(Key::Up);menu.press(Key::Left);
     CHECK(menu.preview_battle && !menu.battle_3d && !menu.preview_enhanced);
     CHECK(menu.press(Key::Confirm)==Intent::ApplyVideo);
     menu.applied_page();
-    CHECK(menu.battle_3d && menu.battle_light && !menu.enhanced);
+    CHECK(menu.battle_3d && menu.field_3d && menu.battle_light && !menu.enhanced);
     menu.open(Page::Rules);
     menu.press(Key::Up);menu.press(Key::Confirm);menu.press(Key::Right);menu.press(Key::Confirm);
     CHECK(menu.page==Page::Rules && menu.press(Key::Confirm)==Intent::ApplyRules);
     menu.applied_page();
-    CHECK(menu.battle_3d && menu.battle_light); // original rules, same view
+    CHECK(menu.battle_3d && menu.field_3d && menu.battle_light); // original rules, same views
     menu={};
     menu.open(Page::Categories);
     menu.press(Key::Down);menu.press(Key::Confirm);
-    for(int i=0;i<3;++i) menu.press(Key::Up);
+    for(int i=0;i<4;++i) menu.press(Key::Up);
     menu.press(Key::Right);
     CHECK(menu.preview_enhanced && !menu.enhanced && !menu.preview_flashes && !menu.preview);
     menu.press(Key::Back);
     CHECK(!menu.preview_enhanced);
     menu.press(Key::Confirm);
-    for(int i=0;i<3;++i) menu.press(Key::Up);
+    for(int i=0;i<4;++i) menu.press(Key::Up);
     menu.press(Key::Left);
     CHECK(menu.press(Key::Confirm)==Intent::ApplyVideo);
     menu.applied_page();

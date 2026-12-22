@@ -10,6 +10,7 @@
 
 namespace psii::app {
 struct Stage;
+struct FieldPicture;
 // Standard is the renderer the player has always used. Shaders is SDL's
 // OpenGL renderer with a 3.3 context, so our own passes can share its frame.
 enum class Backend { Standard, Shaders, Software };
@@ -34,6 +35,8 @@ public:
     // Fill the window with a staged battle. A depth of zero reproduces the
     // flat original. The windows of the game are drawn later, by SDL.
     bool draw(const Stage&,SDL_Rect dest,float depth,bool high);
+    // The same for exploration. It fills dest and leaves the rest alone.
+    bool draw(const FieldPicture&,SDL_Rect dest,float depth,bool high);
     // Reports a graphics driver that reset underneath us.
     bool lost();
 };

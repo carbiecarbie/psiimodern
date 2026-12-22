@@ -100,8 +100,8 @@ void Display::configure(const Settings& value) {
     speed=settings.speed;
     language=settings.language.value_or(system_language());
     if(!fullscreen(settings.fullscreen)) settings.fullscreen=false;
-    // Without OpenGL the choice stays in the profile and battles stay flat.
-    if(settings.battle_3d && !shaders && !test) rebuild(true);
+    // Without OpenGL the choices stay in the profile and both views stay flat.
+    if((settings.battle_3d || settings.field_3d) && !shaders && !test) rebuild(true);
 }
 bool Display::from_controller(const SDL_Event& e) const {
     return controller && e.cbutton.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
@@ -350,7 +350,7 @@ void Display::open_bags(const Machine& machine) {
         SDL_Rect dest{(w-320*scale)/2,(h-224*scale)/2,320*scale,224*scale};
         SDL_SetRenderDrawColor(renderer,0,0,0,255);
         SDL_RenderClear(renderer);
-        SDL_RenderCopy(renderer,texture,nullptr,&dest);
+        if(!shaders || !field || !field->staged || !draw_field(dest)) SDL_RenderCopy(renderer,texture,nullptr,&dest);
         artwork->windows(renderer,texture,dest,windows.compose(state,*text,page));
         show();
         SDL_Event e;
@@ -447,7 +447,7 @@ void Display::pause(Options& selection) {
     menu.enhanced=settings.enhanced;
     menu.battle_3d=settings.battle_3d;
     menu.battle_light=settings.battle_light;
-    menu.transparent=settings.transparent;
+    menu.field_3d=settings.field_3d;
     menu.mapping=settings.mapping;
     menu.open(Page::Categories);
     auto last=Clock::now();
@@ -459,10 +459,9 @@ void Display::pause(Options& selection) {
                 case Intent::ApplyRules:
                     selection=menu.draft;
                     change_speed(menu.draft_speed);
-                    display_changed|=settings.transparent!=menu.draft_transparent || settings.mapping!=menu.draft_mapping;
+                    display_changed|=settings.mapping!=menu.draft_mapping;
                     if(settings.mapping!=menu.draft_mapping) trail={};
                     settings.mapping=menu.draft_mapping;
-                    settings.transparent=menu.draft_transparent;
                     if(maps) maps->enable(settings.mapping);
                     menu.applied_page();
                     break;
@@ -481,13 +480,16 @@ void Display::pause(Options& selection) {
                 case Intent::ApplyVideo:
                     if(fullscreen(menu.preview)) {
                         settings.battle_light=menu.preview_light;
-                        menu.preview_battle=choose_battle(menu.preview_battle);
+                        if((menu.preview_battle || menu.preview_field) && !choose_3d())
+                            menu.preview_battle=menu.preview_field=false;
                         settings.battle_3d=menu.preview_battle;
+                        settings.field_3d=menu.preview_field;
                         if(quit) return;
                         display_changed|=settings.fullscreen!=menu.preview;
                         display_changed|=settings.reduce_flashes!=menu.preview_flashes;
                         display_changed|=settings.enhanced!=menu.preview_enhanced;
-                        display_changed|=menu.battle_3d!=menu.preview_battle || menu.battle_light!=menu.preview_light;
+                        display_changed|=menu.battle_3d!=menu.preview_battle || menu.battle_light!=menu.preview_light ||
+                                         menu.field_3d!=menu.preview_field;
                         settings.enhanced=menu.preview_enhanced;
                         settings.reduce_flashes=menu.preview_flashes;
                         settings.fullscreen=menu.preview;
@@ -541,16 +543,19 @@ std::uint8_t Display::poll(Options& options,const Machine* machine) {
         if(pressed(WindowsKey) && !reset && machine) {
             settings.enhanced=!settings.enhanced;
             windows_changed=true;
-            battle_notice=false;
+            view_notice=false;
             if(app::free_exploration(*machine))
                 window_notice=Clock::now()+std::chrono::milliseconds(1500);
             skip_upload=0;
             continue;
         }
-        if(pressed(BattleKey) && !reset && machine && artwork) {
-            settings.battle_3d=choose_battle(!(settings.battle_3d && shaders));
+        if(pressed(ViewKey) && !reset && machine && artwork) {
+            // Change what is on the screen now.
+            const bool fight=app::BattleReader::recognizes(machine->state());
+            auto& view=fight?settings.battle_3d:settings.field_3d;
+            view=!(view && shaders) && choose_3d();
             windows_changed=true;
-            battle_notice=true;
+            view_notice=true;
             if(app::free_exploration(*machine))
                 window_notice=Clock::now()+std::chrono::milliseconds(1500);
             skip_upload=0;
@@ -590,7 +595,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
         menu.enhanced=settings.enhanced;
         menu.battle_3d=settings.battle_3d;
         menu.battle_light=settings.battle_light;
-        menu.transparent=settings.transparent;
+        menu.field_3d=settings.field_3d;
         menu.mapping=settings.mapping;
         if(!settings.path.empty())
             menu.open(menu.cartridge.validate(settings.path)?Page::Start:Page::Rejected);
@@ -665,7 +670,6 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                 next.gameplay=menu.draft;
                 next.speed=menu.draft_speed;
                 next.mapping=menu.draft_mapping;
-                next.transparent=menu.draft_transparent;
                 if(next==settings || save(baseline,next)) {
                     settings=next;
                     speed=next.speed;
@@ -697,7 +701,10 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                     next.reduce_flashes=menu.preview_flashes;
                     next.enhanced=menu.preview_enhanced;
                     next.battle_light=menu.preview_light;
-                    next.battle_3d=menu.preview_battle=choose_battle(menu.preview_battle);
+                    if((menu.preview_battle || menu.preview_field) && !choose_3d())
+                        menu.preview_battle=menu.preview_field=false;
+                    next.battle_3d=menu.preview_battle;
+                    next.field_3d=menu.preview_field;
                     if(quit) break;
                 }
                 next.fullscreen=action==Intent::Toggle?!settings.fullscreen:menu.preview;
