@@ -63,18 +63,26 @@ class Display {
     };
     std::unique_ptr<Field> field;
     SDL_Texture* layer{};           // the game's own windows, above the 3D scene
+    // A sharp enlargement, for sizes that are not whole multiples.
+    SDL_Texture* grown{};
+    SDL_Point grown_by{};
+    SDL_Texture* sharp(SDL_Texture* from,const SDL_Rect& dest);
+    bool enlarge(SDL_Texture* from,const SDL_Rect& dest);
+    bool picture(const SDL_Rect& dest,const app::WindowList* panes);
     std::uint64_t staged_frames{},field_frames{};
     void stage_battle(const app::WindowList* panes,bool translated);
     bool draw_battle(const SDL_Rect& dest);
     void stage_field(const app::WindowList* panes,bool translated);
     bool draw_field(const SDL_Rect& dest);
     bool choose_3d();
+    void prepare_video(app::Menu&);
     SDL_BlendMode blend=SDL_BLENDMODE_NONE;
     unsigned recoveries{};
     std::uint64_t recovered_at{};
     bool build(app::Backend,bool art);
     bool replace(app::Backend,bool art);
-    std::optional<SDL_Rect> viewport() const;
+    std::optional<SDL_Rect> viewport() const {return viewport(settings.size);}
+    std::optional<SDL_Rect> viewport(app::PictureSize) const;
     void teardown();
     bool rebuild(bool with_shaders);
     bool recover();
@@ -100,6 +108,7 @@ class Display {
     void stop_audio();
     void resume();
     bool fullscreen(bool on);
+    void borderless();
     bool event(const SDL_Event&);
     bool from_controller(const SDL_Event&) const;
     void draw_menu(app::Menu&,Clock::time_point&);
@@ -110,6 +119,10 @@ class Display {
     void error(const char* pt,const char* en);
     std::atomic<bool> ending{};
     std::array<Stereo,8192> ring{};
+    std::atomic<unsigned> volume{100};
+    float gain=1;                   // the callback's own, on its way to the volume
+    void change_volume(unsigned value) {settings.volume=value;volume.store(value,std::memory_order_relaxed);}
+    void amplify(std::span<Stereo>);
     std::atomic<std::uint64_t> written{},consumed{},underruns{};
     // Callback owns these measurements until the device is stopped.
     // Keep bounded detail and count every short read, including empty ones.

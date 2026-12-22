@@ -61,6 +61,7 @@ struct GameWindows::Frame {
     void choices(unsigned id,Box b,View title={},bool enabled=true);
     void people(unsigned id,Box b,View title,bool bags=false);
     bool restore_field(std::span<std::uint32_t> pixels) const;
+    void clear_corners(std::span<std::uint32_t> pixels) const;
     void field();
     void bag(unsigned id,Box b);
     void overview(unsigned page);

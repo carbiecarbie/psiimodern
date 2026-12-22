@@ -46,7 +46,7 @@ The game starts with **Original** windows on a fresh profile.
 | Switch between Original and Enhanced | V | Y |
 | Inspect bags in Enhanced | I | R3 (click the right stick) |
 
-Switch even while reading a message or choosing a target. The bright row is the current choice. Blue rows show earlier choices. To set your preference before playing, open **Options → Display → Game windows**.
+Switch even while reading a message or choosing a target. The bright row is the current choice. Blue rows show earlier choices. To set your preference before playing, open **Options → Windows and 3D → Game windows**.
 
 Open the bags while walking or choosing from a field menu. The game waits while you look. Use the directions to change pages if needed. Press **I** or **R3** again to resume, or **V** or **Y** to return in Original. Remap either shortcut under **Options → Controls**. In the launcher, **Y** still changes the app language.
 
@@ -60,7 +60,7 @@ This option is also newer than 1.0.0. Every battle can be seen in 3D, built live
 
 Press it in the middle of a fight and one picture turns into the other. The first time in a session, play stops for a moment while the 3D view gets ready. The camera rests while you choose and moves during attacks. At 2× and 4× it moves less. Both kinds of [game windows](#in-game-windows-in-the-development-build) work with it.
 
-To set your preference before playing, open **Options → Display → Battle view**. New profiles start with **Original**, and F5 leaves the choice alone. You can remap the shortcut under **Options → Controls**. If you already use B or the left stick's button for something else, your choice stays and the new shortcut gets a free key.
+To set your preference before playing, open **Options → Windows and 3D → Battle view**. New profiles start with **Original**, and F5 leaves the choice alone. You can remap the shortcut under **Options → Controls**. If you already use B or the left stick's button for something else, your choice stays and the new shortcut gets a free key.
 
 - **3D quality.** **High** is the default. **Light** drops the reflections, the glow and the smooth edges for less capable graphics cards.
 - **Reduce flashes** also removes the red flash and the camera shake from the 3D view.
@@ -72,7 +72,7 @@ To set your preference before playing, open **Options → Display → Battle vie
 
 Towns, dungeons, caves and the open world can be seen in 3D too. Buildings, trees, walls, machines and overhead pipes gain height, light and shadow, and lean a little as the view moves. The ground and the party stay where they always were, so walking feels the same. Shops, conversations with portraits and story scenes keep the original picture.
 
-Press the same shortcut while you walk. In a fight it changes the battle, and anywhere else it changes exploration. Each keeps its own choice under **Options → Display**, as **Battle view** and **Exploration view**. **3D quality** and the graphics card requirements apply to both.
+Press the same shortcut while you walk. In a fight it changes the battle, and anywhere else it changes exploration. Each keeps its own choice under **Options → Windows and 3D**, as **Battle view** and **Exploration view**. **3D quality** and the graphics card requirements apply to both.
 
 [How a flat map gains height](how-it-works/exploration-in-3d.md)
 
@@ -112,7 +112,17 @@ The shortcuts take effect outside the app menus. Faster play also speeds up dial
 
 Story battles still happen even if you turn random encounters off. The game decides both rewards when the victory wait begins. F5 keeps what you’ve earned and leaves display and map settings alone.
 
-Under **Display**, you can switch to fullscreen and turn on **Reduce flashes**. This softens damage flashes in battle and on dangerous floors. Other flashing effects remain. In [3D battles](#battles-in-3d-in-the-development-build) it also stops the camera from shaking. The picture scales in whole steps, so you may see borders.
+Under **Picture and sound**, you can switch to fullscreen and turn on **Reduce flashes**. Fullscreen is a window without borders, so you can move to another program right away. **Reduce flashes** softens damage flashes in battle and on dangerous floors. Other flashing effects remain. In [3D battles](#battles-in-3d-in-the-development-build) it also stops the camera from shaking.
+
+The development build has three more settings on that page. 1.0.0 doesn’t have them.
+
+| Setting | Choices |
+| --- | --- |
+| Picture size | **Exact** makes every game pixel the same size, so you may see borders. **Fit** uses the full height or width of the window. **TV 4:3** does the same with the slightly narrower shape of an old television. None of them cuts the picture. |
+| CRT effect | **Monitor** looks like a sharp tube monitor, with visible lines and bright, clean colors. **TV** is softer, with blended colors and phosphor dots. The screen stays flat. It works with both views and needs a graphics card with OpenGL 3.3. |
+| Volume | From 0 to 100% in steps of 10. It only changes the game, not Windows. |
+
+The CRT effect covers the game’s picture. Enhanced windows, the map and the app’s menus stay sharp. The lines need room, so use a large window or fullscreen to see them well.
 
 [Compare the three speeds in one battle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (16-second MP4).
 

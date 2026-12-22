@@ -288,12 +288,15 @@ const WindowList& GameWindows::compose(const ConsoleState& s,const GameText& gam
     auto reader=game.translation();
     Frame frame{*this,s,game.cartridge(),reader,reader?&reader->vocabulary():nullptr,
                 game.edition()!=Edition::Original,std::min(16u,unsigned(s.word(0xde04))),s.word(0xde54)};
+    bool restored=false;
     if(bags<0) {
         if(frame.depth && frame.stack(0)==1 && frame.visible(1)) {
             if(!pixels.empty() && !frame.restore_field(pixels)) return list;
+            restored=true;
         } else frame.transition();
     }
     frame.run(bags);
+    if(!restored) frame.clear_corners(pixels);
     return list;
 }
 

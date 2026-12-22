@@ -37,6 +37,11 @@ public:
     bool draw(const Stage&,SDL_Rect dest,float depth,bool high);
     // The same for exploration. It fills dest and leaves the rest alone.
     bool draw(const FieldPicture&,SDL_Rect dest,float depth,bool high);
+    // The flat picture as a tube shows it, with black around it.
+    bool tube(std::span<const std::uint32_t,320*224> picture,SDL_Rect dest,bool television);
+    // The same for a scene already in the window. A battle also fills the
+    // borders. Draw anything that has to stay sharp afterwards.
+    bool tube(SDL_Rect dest,bool television,bool whole);
     // Reports a graphics driver that reset underneath us.
     bool lost();
 };

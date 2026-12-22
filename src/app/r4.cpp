@@ -5,6 +5,19 @@
 #include <cmath>
 
 namespace psii::app {
+SDL_Rect picture_area(int width,int height,PictureSize size) {
+    int w{},h{};
+    if(size==PictureSize::Exact) {
+        const int n=std::max(1,std::min(width/320,height/224));
+        w=320*n;h=224*n;
+    } else {
+        const double shape=(size==PictureSize::Fit?320.:320*32/35.)/224;
+        const bool tall=width<height*shape;
+        w=tall?width:int(std::lround(height*shape));
+        h=tall?int(std::lround(width/shape)):height;
+    }
+    return {(width-w)/2,(height-h)/2,w,h};
+}
 unsigned PanelRepeat::filter(const ConsoleState& s,unsigned buttons,unsigned speed) {
     const auto direction=buttons&15;
     if(!direction || !s.word(0xde54) || s.word(0xde56)!=2) {
@@ -96,6 +109,9 @@ void Menu::open(Page next,int direction) {
         preview_battle=battle_3d;
         preview_light=battle_light;
         preview_field=field_3d;
+        preview_size=size;
+        preview_tube=tube;
+        preview_volume=volume;
         draft_mapping=mapping;
         draft_edition=edition;
         row.reset();
@@ -112,8 +128,26 @@ void Menu::advance(double seconds) {
     row.advance(seconds);
     dialog.advance(seconds);
 }
-bool Menu::video() const {
-    return page==Page::Video || (page==Page::Categories && category.selected()==1);
+static constexpr Page sections[]{Page::Rules,Page::Video,Page::Interface,Page::Controls,Page::Text};
+unsigned Menu::section() const {
+    if(page==Page::Categories) return category.selected();
+    const auto it=std::find(std::begin(sections),std::end(sections),page);
+    return it==std::end(sections)?0:unsigned(it-std::begin(sections));
+}
+void Menu::adopt(const Settings& s) {
+    fullscreen=s.fullscreen;
+    reduce_flashes=s.reduce_flashes;
+    enhanced=s.enhanced;
+    battle_3d=s.battle_3d;
+    battle_light=s.battle_light;
+    field_3d=s.field_3d;
+    size=s.size;
+    tube=s.tube;
+    volume=s.volume;
+}
+unsigned Menu::video_changes() const {
+    return (preview!=fullscreen)+(preview_size!=size)+(preview_tube!=tube)+(preview_volume!=volume)+(preview_flashes!=reduce_flashes)+
+           (preview_enhanced!=enhanced)+(preview_battle!=battle_3d)+(preview_field!=field_3d)+(preview_light!=battle_light);
 }
 unsigned Menu::differences(Options other) const {
     return (draft.encounters!=other.encounters)+(draft.experience!=other.experience)+(draft.meseta!=other.meseta)+
@@ -131,10 +165,11 @@ void Menu::applied_page() {
         applied=draft;speed=draft_speed;
         mapping=draft_mapping;
     }
-    if(page==Page::Video) {
+    if(page==Page::Video || page==Page::Interface) {
         fullscreen=preview;reduce_flashes=preview_flashes;enhanced=preview_enhanced;
         battle_3d=preview_battle;battle_light=preview_light;
         field_3d=preview_field;
+        size=preview_size;tube=preview_tube;volume=preview_volume;
     }
     if(page==Page::Text) edition=draft_edition;
     open(Page::Categories,-1);
@@ -176,11 +211,10 @@ Intent Menu::press(Key key) {
             }
         }
     } else if(page==Page::Categories) {
-        if(vertical) {category.move(vertical,4); slide=std::clamp(slide+vertical*7,-7.,7.);}
+        if(vertical) {category.move(vertical,5); slide=std::clamp(slide+vertical*7,-7.,7.);}
         if(confirm || horizontal>0) {
-            constexpr Page pages[]{Page::Rules,Page::Video,Page::Controls,Page::Text};
             editing_pad=pad;
-            open(pages[category.selected()]);
+            open(sections[category.selected()]);
         }
         if(back) {
             if(paused) return Intent::Resume;
@@ -219,9 +253,19 @@ Intent Menu::press(Key key) {
         if(horizontal) draft_edition=Edition((int(draft_edition)+3+horizontal)%3);
         if(confirm) return Intent::ApplyText;
     } else if(page==Page::Video) {
-        row.move(vertical,6);
+        row.move(vertical,5);
+        if(horizontal) switch(row.selected()) {
+            case 0: preview=!preview;break;
+            case 1: preview_size=PictureSize((int(preview_size)+3+horizontal)%3);break;
+            case 2: preview_tube=Tube((int(preview_tube)+3+horizontal)%3);break;
+            case 3: preview_volume=unsigned(std::clamp(int(preview_volume)+10*horizontal,0,100));break;
+            default: preview_flashes=!preview_flashes;
+        }
+        if(confirm) return Intent::ApplyVideo;
+    } else if(page==Page::Interface) {
+        row.move(vertical,4);
         if(horizontal) {
-            bool* const choices[]{&preview,&preview_flashes,&preview_enhanced,&preview_battle,&preview_field,&preview_light};
+            bool* const choices[]{&preview_enhanced,&preview_battle,&preview_field,&preview_light};
             auto& choice=*choices[row.selected()];
             choice=!choice;
         }

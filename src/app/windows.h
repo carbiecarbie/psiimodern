@@ -4,6 +4,8 @@
 #include <optional>
 
 namespace psii::app {
+// The corners of a panel are cut, and what lies behind shows there.
+constexpr int panel_cut=3;
 
 // Host drawing commands in 320 x 224 coordinates. Keep text as text until
 // the final draw, so the existing R4 atlas can use the whole output scale.

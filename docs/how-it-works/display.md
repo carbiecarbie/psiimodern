@@ -119,3 +119,34 @@ colors again.
 four directed transitions. That counts passes through the color logic.
 The [frame chapter](frames-and-late-frames.md) explains why the number of
 pictures the player sees can differ.
+
+## From the finished picture to your screen
+
+This part belongs to PSIIModern, not to the cartridge. The console's
+picture is 320 pixels wide and 224 high. A modern screen has many more,
+so each game pixel becomes a block. With **Exact** every block has the
+same whole size. The other two sizes rarely divide evenly. Repeating
+pixels would then make some columns wider than others, and that shows
+when the map scrolls. PSIIModern first enlarges the picture to the next
+whole size and then shrinks it a little. Only the edge of each block is
+mixed, so the pixels stay even and sharp.
+
+The **CRT effect** follows the picture through an old set. The video
+signal comes first. It carries brightness finely and color coarsely,
+which is why colors on a television bleed sideways while letters stay
+readable. A beam then draws the 224 lines. A bright spot is wider than
+a dark one, so the gaps between lines close in bright areas. Last come
+the red, green and blue phosphors in front of the beam and a faint glow
+inside the glass. The sums are done on amounts of light, not on stored
+color numbers. This keeps the picture about as bright as before instead
+of darkening it with black stripes.
+
+A 3D view has more detail than 224 lines can hold. The effect takes the
+finished view and averages the light that falls on each line. It runs
+on the graphics card after the game has finished its frame. The game
+never learns about it, and its rules, timing and random draws are the
+same with every choice.
+
+**Volume** multiplies the finished sound just before it leaves. A change
+is spread over 20 milliseconds, because a sudden jump would click. At
+100% the samples are not touched.

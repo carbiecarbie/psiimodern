@@ -46,7 +46,7 @@ Em um perfil novo, o jogo começa com a interface **Original**.
 | Alternar entre Original e Nova | V | Y |
 | Consultar as bolsas na interface nova | I | R3 (clique no analógico direito) |
 
-Você pode alternar até no meio de uma fala ou da escolha de um alvo. A faixa clara indica a opção atual. As faixas azuis mostram as escolhas anteriores. Para escolher a interface antes de jogar, abra **Opções → Imagem → Interface do jogo**.
+Você pode alternar até no meio de uma fala ou da escolha de um alvo. A faixa clara indica a opção atual. As faixas azuis mostram as escolhas anteriores. Para escolher a interface antes de jogar, abra **Opções → Interface e 3D → Interface do jogo**.
 
 Abra as bolsas enquanto anda ou escolhe uma opção no menu de campo. O jogo espera enquanto você olha. Use as direções para mudar de página quando houver mais itens. Aperte **I** ou **R3** de novo para retomar a partida. Para voltar com a interface original, use **V** ou **Y**. Os dois atalhos podem ser alterados em **Opções → Controles**. Na tela inicial do aplicativo, **Y** continua trocando o idioma do aplicativo.
 
@@ -60,7 +60,7 @@ Esta opção também é posterior à 1.0.0. Todas as batalhas podem ser vistas e
 
 Aperte no meio de uma luta e uma imagem se transforma na outra. Na primeira vez de cada sessão, o jogo para por um instante enquanto prepara o 3D. A câmera descansa enquanto você escolhe e se move durante os ataques. Em 2× e 4× ela se move menos. As duas [interfaces do jogo](#interface-do-jogo-na-versão-em-desenvolvimento) funcionam com o 3D.
 
-Para escolher antes de jogar, abra **Opções → Imagem → Visão das batalhas**. Um perfil novo começa em **Original**, e o F5 não mexe nessa escolha. O atalho pode ser trocado em **Opções → Controles**. Se você já usa o B ou o clique do analógico esquerdo para outra função, sua escolha fica como está e o atalho novo recebe uma tecla livre.
+Para escolher antes de jogar, abra **Opções → Interface e 3D → Visão das batalhas**. Um perfil novo começa em **Original**, e o F5 não mexe nessa escolha. O atalho pode ser trocado em **Opções → Controles**. Se você já usa o B ou o clique do analógico esquerdo para outra função, sua escolha fica como está e o atalho novo recebe uma tecla livre.
 
 - **Qualidade do 3D.** **Alta** é o padrão. **Leve** retira os reflexos, o brilho e a suavização das bordas para pedir menos da placa de vídeo.
 - **Reduzir flashes** também retira o clarão vermelho e o tremor da câmera no 3D.
@@ -72,7 +72,7 @@ Para escolher antes de jogar, abra **Opções → Imagem → Visão das batalhas
 
 Cidades, dungeons, cavernas e o mapa do mundo também podem ser vistos em 3D. Prédios, árvores, paredes, máquinas e canos ganham altura, luz e sombra, e se inclinam um pouco conforme a visão se move. O chão e o grupo ficam onde sempre estiveram, então andar continua igual. Lojas, conversas com retratos e cenas da história mantêm a imagem original.
 
-Use o mesmo atalho enquanto anda. Durante uma luta ele muda a batalha, e fora dela muda a exploração. Cada uma guarda a própria escolha em **Opções → Imagem**, como **Visão das batalhas** e **Visão da exploração**. A **Qualidade do 3D** e a exigência de placa de vídeo valem para as duas.
+Use o mesmo atalho enquanto anda. Durante uma luta ele muda a batalha, e fora dela muda a exploração. Cada uma guarda a própria escolha em **Opções → Interface e 3D**, como **Visão das batalhas** e **Visão da exploração**. A **Qualidade do 3D** e a exigência de placa de vídeo valem para as duas.
 
 [Como um mapa plano ganha altura](how-it-works/exploration-in-3d.md) (em inglês)
 
@@ -112,7 +112,17 @@ Os atalhos funcionam fora dos menus do aplicativo. A aceleração também afeta 
 
 Mesmo com os encontros aleatórios desligados, as batalhas da história continuam. O jogo calcula as duas recompensas no início da pausa da vitória. **F5** preserva o que você já ganhou e mantém suas escolhas de imagem e mapa.
 
-Em **Imagem**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A opção suaviza os efeitos de dano nas batalhas e em pisos perigosos. Outras cenas ainda podem piscar. Nas [batalhas em 3D](#batalhas-em-3d-na-versão-em-desenvolvimento) ela também impede que a câmera trema. A imagem aumenta em múltiplos inteiros para preservar os pixels, por isso podem aparecer bordas.
+Em **Imagem e som**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A tela cheia é uma janela sem bordas, então dá para passar a outro programa na hora. **Reduzir flashes** suaviza os efeitos de dano nas batalhas e em pisos perigosos. Outras cenas ainda podem piscar. Nas [batalhas em 3D](#batalhas-em-3d-na-versão-em-desenvolvimento) ela também impede que a câmera trema.
+
+A versão em desenvolvimento tem mais três ajustes nessa página. Eles não existem na 1.0.0.
+
+| Ajuste | Opções |
+| --- | --- |
+| Tamanho da imagem | **Exata** deixa todos os pixels do jogo do mesmo tamanho, por isso podem aparecer bordas. **Ajustada** usa toda a altura ou a largura da janela. **TV 4:3** faz o mesmo com o formato um pouco mais estreito de uma TV antiga. Nenhuma corta a imagem. |
+| Efeito CRT | **Monitor** lembra um monitor de tubo nítido, com linhas visíveis e cores limpas. **TV** é mais suave, com cores misturadas e pontos de fósforo. A tela continua plana. O efeito funciona nas duas visões e precisa de uma placa de vídeo com OpenGL 3.3. |
+| Volume | De 0 a 100%, de 10 em 10. Muda só o jogo, não o Windows. |
+
+O efeito CRT vale para a imagem do jogo. A interface nova, o mapa e os menus do aplicativo continuam nítidos. As linhas precisam de espaço, então use uma janela grande ou a tela cheia para vê-las bem.
 
 [Compare as três velocidades na mesma batalha](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (MP4, 16 segundos, legendas em português).
 

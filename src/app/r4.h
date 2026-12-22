@@ -28,7 +28,11 @@ public:
     StartAction action() const { return static_cast<StartAction>(selected_); }
 };
 
-enum class Page { Setup, Rejected, Start, Categories, Rules, Video, Text, Controls, Restore };
+// The part of the output that shows the game picture. Television narrows each
+// pixel to 32:35, as on a 4:3 screen.
+SDL_Rect picture_area(int width,int height,PictureSize);
+
+enum class Page { Setup, Rejected, Start, Categories, Rules, Video, Interface, Text, Controls, Restore };
 enum class Key { None, Up, Down, Left, Right, Confirm, Back, Language, Fullscreen };
 struct Navigation {
     Key direction=Key::None;
@@ -75,6 +79,11 @@ struct Menu {
     bool mapping{},draft_mapping{};
     bool battle_3d{},battle_light{},preview_battle{},preview_light{};
     bool field_3d{},preview_field{};
+    PictureSize size{},preview_size{};
+    Tube tube{},preview_tube{};
+    unsigned volume=100,preview_volume=100;
+    void adopt(const Settings&);        // the saved picture and sound
+    unsigned video_changes() const;
     Bindings bindings,edited;
     bool editing_pad{},connected{},reserved{};
     double capture_time{};
@@ -88,7 +97,8 @@ struct Menu {
     unsigned differences(Options other) const;
     static unsigned choice(Options,unsigned index);
     unsigned choice(unsigned index) const {return choice(draft,index);}
-    bool video() const;
+    unsigned section() const;           // of the five pages of options
+    bool video() const {return section()==1 || section()==2;}
     void applied_page();
 };
 bool free_exploration(const Machine&);

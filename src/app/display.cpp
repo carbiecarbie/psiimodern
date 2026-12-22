@@ -7,6 +7,7 @@
 #endif
 #include <windows.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
@@ -27,6 +28,17 @@ void check(bool good) {
     if(!good) throw std::runtime_error(std::string("SDL failure: ")+SDL_GetError());
 }
 using app::scenery::color;
+
+// Keep the first window about as large as Windows used to show it, and
+// make the game picture fill it exactly.
+int first_scale() {
+    float dpi{};
+    SDL_Rect room{};
+    if(SDL_GetDisplayDPI(0,nullptr,&dpi,nullptr) || SDL_GetDisplayUsableBounds(0,&room)) return 3;
+    int n=std::clamp(int(std::lround(3*dpi/96)),3,12);
+    while(n>3 && (320*n>room.w || 224*n+room.h/20>room.h)) --n;
+    return n;
+}
 }
 
 void Display::open_controller() {
@@ -42,13 +54,18 @@ void Display::open_controller() {
 
 Display::Display(bool measure):test(measure) {
     SDL_SetMainReady();
+    // Draw real pixels. Otherwise Windows enlarges the finished picture on
+    // a scaled desktop, which blurs it.
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS,"permonitorv2");
     try {
         // Use the same timer setup for pacing in play and device checks.
         check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER)==0);
-        window=SDL_CreateWindow("PSIIModern",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
-                                test?320:960,test?224:672,test?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+        const int n=test?1:first_scale();
+        if(!test) {window_w=320*n;window_h=224*n;}
+        window=SDL_CreateWindow("PSIIModern",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,320*n,224*n,
+                                test?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
         check(window);
-        // The UI works in output pixels. Only the game image is integer scaled.
+        // The UI works in output pixels.
         SDL_SetWindowMinimumSize(window,320,224);
         if(!build(app::Backend::Standard,!test)) check(build(app::Backend::Software,!test));
         if(!test) open_controller();
@@ -82,6 +99,7 @@ bool Display::build(app::Backend kind,bool art) {
     renderer=app::create_renderer(window,kind);
     try {
         check(renderer);
+        borderless(); // SDL can create the window again for OpenGL
         texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,224);
         check(texture);
         SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest);
@@ -118,7 +136,8 @@ bool Display::replace(app::Backend kind,bool art) {
     SDL_SetRenderDrawColor(renderer,0,0,0,255);
     if(dest && !SDL_RenderClear(renderer) && (!shaders || (shaders->draw(pixels,*dest) &&
            shaders->draw(app::rehearsal(),*dest,1,!settings.battle_light) &&
-           shaders->draw(app::field_rehearsal(),*dest,1,!settings.battle_light) && !SDL_RenderClear(renderer))) &&
+           shaders->draw(app::field_rehearsal(),*dest,1,!settings.battle_light) &&
+           shaders->tube(pixels,*dest,false) && shaders->tube(*dest,false,true) && !SDL_RenderClear(renderer))) &&
        !SDL_RenderCopy(renderer,texture,nullptr,&*dest) && !SDL_RenderFlush(renderer)) {
         SDL_RenderPresent(renderer);
         if(!shaders) return true;
@@ -139,7 +158,7 @@ bool Display::replace(app::Backend kind,bool art) {
 void Display::teardown() {
     shaders.reset();
     artwork.reset();
-    for(auto* t:{&texture,&layer}) {
+    for(auto* t:{&texture,&layer,&grown}) {
         if(*t) SDL_DestroyTexture(*t);
         *t=nullptr;
     }
@@ -223,6 +242,24 @@ bool Display::renderer_event(const SDL_Event& e) {
 }
 Display::~Display() {close();}
 
+namespace {
+// Hearing is closer to a power than to a straight line. A square makes the
+// ten steps sound evenly spaced.
+float loudness(unsigned volume) {return volume*volume/10000.f;}
+}
+// After the queue, so nothing waits and the game's own samples stay as they
+// are. A change takes 20 ms, too short to notice and too long to click.
+void Display::amplify(std::span<Stereo> samples) {
+    const float target=loudness(volume.load(std::memory_order_relaxed));
+    if(gain==1 && target==1) return;
+    constexpr float step=1.f/(Mixer::rate/50);
+    for(auto& s:samples) {
+        gain=target>gain?std::min(target,gain+step):std::max(target,gain-step);
+        s.left=std::int16_t(std::lround(s.left*gain));
+        s.right=std::int16_t(std::lround(s.right*gain));
+    }
+}
+
 void SDLCALL Display::callback(void* ctx,Uint8* data,int bytes) {
     static_assert(sizeof(Stereo)==4);
     auto& d=*static_cast<Display*>(ctx);
@@ -253,6 +290,8 @@ void SDLCALL Display::callback(void* ctx,Uint8* data,int bytes) {
     auto part=std::min<std::uint64_t>(n,d.ring.size()-first);
     std::memcpy(data,d.ring.data()+first,part*sizeof(Stereo));
     std::memcpy(data+part*sizeof(Stereo),d.ring.data(),(n-part)*sizeof(Stereo));
+    if(!at) d.gain=loudness(d.volume.load(std::memory_order_relaxed));
+    d.amplify({reinterpret_cast<Stereo*>(data),std::size_t(n)});
     if(n<needed) std::memset(data+n*sizeof(Stereo),0,bytes-n*sizeof(Stereo));
     // Muting is confined to the last host boundary of a benchmark. It
     // does not change the emulated samples or any system volume setting.
@@ -404,11 +443,12 @@ bool Display::draw_battle(const SDL_Rect& dest) {
     ++staged_frames;
     // Start from the original picture and its black borders.
     if(const auto a=rest(.12f)) {
-        SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
-        SDL_SetTextureAlphaMod(texture,a);
-        const bool copied=!SDL_RenderCopy(renderer,texture,nullptr,&dest);
-        SDL_SetTextureAlphaMod(texture,255);
-        SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE);
+        auto* from=sharp(texture,dest);
+        SDL_SetTextureBlendMode(from,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureAlphaMod(from,a);
+        const bool copied=!SDL_RenderCopy(renderer,from,nullptr,&dest);
+        SDL_SetTextureAlphaMod(from,255);
+        SDL_SetTextureBlendMode(from,SDL_BLENDMODE_NONE);
         if(!copied) return false;
     }
     if(const auto a=rest(.5f)) {
@@ -423,8 +463,7 @@ bool Display::draw_battle(const SDL_Rect& dest) {
         for(auto& bar:bars) if(bar.w>0 && bar.h>0 && SDL_RenderFillRect(renderer,&bar)) return false;
         SDL_SetRenderDrawBlendMode(renderer,old);
     }
-    return !SDL_UpdateTexture(layer,nullptr,b.picture.interface.data(),320*4) &&
-           !SDL_RenderCopy(renderer,layer,nullptr,&dest);
+    return !SDL_UpdateTexture(layer,nullptr,b.picture.interface.data(),320*4) && enlarge(layer,dest);
 }
 // The same for exploration. Here the ground and the party never move, so
 // the original picture grows into the other one without a cross-fade.
@@ -456,44 +495,110 @@ bool Display::draw_field(const SDL_Rect& dest) {
     const auto& f=*field;
     if(!shaders->draw(f.picture,dest,f.depth*f.depth*(3-2*f.depth),!settings.battle_light)) return false;
     ++field_frames;
-    return !SDL_UpdateTexture(layer,nullptr,f.picture.interface.data(),320*4) &&
-           !SDL_RenderCopy(renderer,layer,nullptr,&dest);
+    return !SDL_UpdateTexture(layer,nullptr,f.picture.interface.data(),320*4) && enlarge(layer,dest);
 }
-// Get ready for the 3D views. The first time this changes the renderer, which
-// holds play for a moment. Without OpenGL 3.3 the original views stay.
+// Get ready for the 3D views and the CRT. The first time this changes the renderer, which
+// holds play for a moment. Without OpenGL 3.3 the plain picture stays.
 bool Display::choose_3d() {
     if(shaders) return true;
     if(rebuild(true)) return true;
-    if(!quit) error("O 3D precisa de OpenGL 3.3, que não está disponível neste computador. A visão original continua.",
-                    "The 3D views need OpenGL 3.3, which is not available on this computer. The original view stays.");
+    if(!quit) error("O 3D e o efeito CRT precisam de OpenGL 3.3, que não está disponível neste computador. A imagem original continua.",
+                    "The 3D views and the CRT effect need OpenGL 3.3, which is not available on this computer. The original picture stays.");
     return false;
 }
-// The largest whole multiple of the original picture, centered.
-std::optional<SDL_Rect> Display::viewport() const {
+// What a menu asks for. Without OpenGL a saved choice stays saved, and only
+// what the player just turned on goes back, with a notice.
+void Display::prepare_video(app::Menu& m) {
+    if(shaders || !(m.preview_battle || m.preview_field || m.preview_tube!=app::Tube::Off)) return;
+    const bool views=(m.preview_battle && !m.battle_3d) || (m.preview_field && !m.field_3d);
+    const bool tube=m.preview_tube!=app::Tube::Off && m.preview_tube!=m.tube;
+    if(views || tube?choose_3d():rebuild(true)) return;
+    m.preview_battle&=m.battle_3d;
+    m.preview_field&=m.field_3d;
+    if(tube) m.preview_tube=m.tube;
+}
+// Where the picture goes, centered.
+std::optional<SDL_Rect> Display::viewport(app::PictureSize size) const {
     int width{},height{};
     if(SDL_GetRendererOutputSize(renderer,&width,&height)) return {};
-    int n=std::max(1,std::min(width/320,height/224));
-    return SDL_Rect{(width-320*n)/2,(height-224*n)/2,320*n,224*n};
+    SDL_Rect screen{};
+    if((SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN) &&
+       !SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(window),&screen)) {
+        width=std::min(width,screen.w);
+        height=std::min(height,screen.h);
+    }
+    return app::picture_area(width,height,size);
+}
+// Uneven pixels shimmer when the scene moves. Enlarge to the next whole
+// multiple with sharp pixels, then reduce that smoothly.
+SDL_Texture* Display::sharp(SDL_Texture* from,const SDL_Rect& dest) {
+    if(dest.w%320==0 && dest.h%224==0) return from;
+    const SDL_Point by{(dest.w+319)/320,(dest.h+223)/224};
+    if(!grown || by.x!=grown_by.x || by.y!=grown_by.y) {
+        if(grown) SDL_DestroyTexture(grown);
+        grown=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_TARGET,320*by.x,224*by.y);
+        grown_by=by;
+        if(grown) SDL_SetTextureScaleMode(grown,SDL_ScaleModeLinear);
+    }
+    // A card without this keeps the uneven pixels.
+    if(!grown || SDL_SetRenderTarget(renderer,grown)) return from;
+    SDL_BlendMode mode{};
+    SDL_GetTextureBlendMode(from,&mode);
+    SDL_SetTextureBlendMode(from,SDL_BLENDMODE_NONE);
+    const bool copied=!SDL_RenderCopy(renderer,from,nullptr,nullptr);
+    SDL_SetTextureBlendMode(from,mode);
+    if(SDL_SetRenderTarget(renderer,nullptr) || !copied) return from;
+    SDL_SetTextureBlendMode(grown,SDL_BLENDMODE_NONE);
+    return grown;
+}
+bool Display::enlarge(SDL_Texture* from,const SDL_Rect& dest) {
+    auto* t=sharp(from,dest);
+    // Empty parts of the layer are black. Mixing them in as they are would
+    // leave a dark edge around every window.
+    if(t!=from && from==layer) SDL_SetTextureBlendMode(t,SDL_ComposeCustomBlendMode(
+        SDL_BLENDFACTOR_ONE,SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,SDL_BLENDOPERATION_ADD,
+        SDL_BLENDFACTOR_ONE,SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,SDL_BLENDOPERATION_ADD));
+    return !SDL_RenderCopy(renderer,t,nullptr,&dest);
+}
+// The game's own picture in the chosen view, with the tube over it. The
+// new panels and the notices come later and stay sharp.
+bool Display::picture(const SDL_Rect& dest,const app::WindowList* panes) {
+    const bool crt=shaders && settings.tube!=app::Tube::Off,television=settings.tube==app::Tube::Television;
+    if(shaders && battle && battle->staged) return draw_battle(dest) && (!crt || shaders->tube(dest,television,true));
+    if(shaders && field && field->staged) return draw_field(dest) && (!crt || shaders->tube(dest,television,false));
+    if(crt) {
+        // A new panel hides an original window. Without this the window's
+        // light would still glow around the panel. Its cut corners show what
+        // lies behind.
+        auto seen=pixels;
+        if(panes) for(auto& p:*panes) {
+            const bool panel=p.kind==app::WindowDraw::Kind::Panel;
+            if(!panel && p.kind!=app::WindowDraw::Kind::Backing) continue;
+            const int left=std::clamp(int(p.x),0,320),right=std::clamp(int(p.x+p.w),left,320);
+            const int top=int(p.y),bottom=int(p.y+p.h);
+            for(int y=std::max(0,top);y<std::min(224,bottom);++y) {
+                const int cut=panel?std::max(0,app::panel_cut-std::min(y-top,bottom-1-y)):0;
+                if(left+cut<right-cut)
+                    std::fill(seen.begin()+320*y+left+cut,seen.begin()+320*y+right-cut,0xff000000u|(panel?0x03132b:p.color));
+            }
+        }
+        return shaders->tube(seen,dest,television);
+    }
+    if(!shaders || !shaded) return enlarge(texture,dest);
+    ++shaded_frames;
+    return shaders->draw(pixels,dest);
 }
 bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
     if(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)) return false;
     const auto place=viewport();
     if(!place) return false;
     const auto dest=*place;
-    const int n=dest.w/320;
     SDL_SetRenderDrawColor(renderer,0,0,0,255);
     if(SDL_RenderClear(renderer)) return false;
-    if(shaders && battle && battle->staged) {
-        if(!draw_battle(dest)) return false;
-        panes=battle->windowed?&battle->panes:nullptr;
-    } else if(shaders && field && field->staged) {
-        if(!draw_field(dest)) return false;
-        panes=field->windowed?&field->panes:nullptr;
-    } else if(shaders && shaded) {
-        if(!shaders->draw(pixels,dest)) return false;
-        ++shaded_frames;
-    } else if(SDL_RenderCopy(renderer,texture,nullptr,&dest)) return false;
-    if(panes) artwork->windows(renderer,texture,dest,*panes);
+    if(!picture(dest,panes)) return false;
+    if(shaders && battle && battle->staged) panes=battle->windowed?&battle->panes:nullptr;
+    else if(shaders && field && field->staged) panes=field->windowed?&field->panes:nullptr;
+    if(panes) artwork->windows(renderer,sharp(texture,dest),dest,*panes);
     if(running && !held && !test && v.display()) {
         const auto now=Clock::now();
         if(settled && now<window_notice && artwork && app::free_exploration(*running)) {
@@ -528,13 +633,18 @@ bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
                     }
                 }
             }
-            SDL_Rect box{dest.x+badge_x*n,dest.y+badge_y*n,20*n,8*n};
+            auto place=[&](int x,int y,int w,int h) {
+                auto across=[&](int v) {return dest.x+int(std::lround(v*dest.w/320.));};
+                auto down=[&](int v) {return dest.y+int(std::lround(v*dest.h/224.));};
+                return SDL_Rect{across(x),down(y),across(x+w)-across(x),down(y+h)-down(y)};
+            };
+            const auto box=place(badge_x,badge_y,20,8);
             SDL_SetRenderDrawColor(renderer,0,0,0,255);
             if(SDL_RenderFillRect(renderer,&box)) return false;
             SDL_SetRenderDrawColor(renderer,255,255,255,255);
             for(int i=0;i<2;++i) for(int y=0;y<7;++y) for(int x=0;x<5;++x)
                 if(glyphs[i?3:speed/2][y]&(16>>x)) {
-                    SDL_Rect dot{box.x+(3+8*i+x)*n,box.y+y*n,n,n};
+                    const auto dot=place(badge_x+3+8*i+x,badge_y+y,1,1);
                     if(SDL_RenderFillRect(renderer,&dot)) return false;
                 }
         }

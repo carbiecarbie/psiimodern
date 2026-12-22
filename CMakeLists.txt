@@ -61,7 +61,7 @@ endif()
 find_package(SDL2 2.32.10 EXACT CONFIG REQUIRED)
 add_library(player_ui OBJECT src/app/dungeon.cpp src/game/game_text.cpp src/game/lettering.cpp
     src/game/reading.cpp src/game/text_pack.cpp src/game/captions.cpp src/game/diagrams.cpp
-    src/app/display.cpp src/app/graphics.cpp src/app/battle_scene.cpp
+    src/app/display.cpp src/app/graphics.cpp src/app/tube.cpp src/app/battle_scene.cpp
     src/app/battle_stage.cpp src/app/battle_view.cpp src/app/field_scene.cpp src/app/field_view.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp
     src/app/windows.cpp src/app/dialogue.cpp src/app/field_windows.cpp src/app/town_windows.cpp src/app/battle_windows.cpp)
 target_link_libraries(player_ui PRIVATE player_storage SDL2::SDL2)

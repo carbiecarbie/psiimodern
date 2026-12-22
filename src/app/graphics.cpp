@@ -2,6 +2,7 @@
 #include "app/battle_view.h"
 #include "app/field_view.h"
 #include "app/gl.h"
+#include "app/tube.h"
 #include <string_view>
 
 namespace psii::app {
@@ -73,6 +74,7 @@ struct ShaderPass::Pass:Gl {
     int width{},height{},sampling{};
     std::unique_ptr<BattleView> battle;
     std::unique_ptr<FieldView> field;
+    std::unique_ptr<TubeView> glass;
 
     // Four samples of floating point color, then one of the same format,
     // since OpenGL 3.3 only merges samples between equal formats. The last
@@ -99,6 +101,7 @@ struct ShaderPass::Pass:Gl {
         if(!SDL_GL_MakeCurrent(window,context)) {
             battle.reset();
             field.reset();
+            glass.reset();
             if(program) glDeleteProgram(program);
             if(vertices) glDeleteVertexArrays(1,&vertices);
             if(picture) glDeleteTextures(1,&picture);
@@ -224,6 +227,24 @@ bool ShaderPass::draw(const FieldPicture& picture,SDL_Rect dest,float depth,bool
     return g.run([&](int w,int h,GLuint screen) {
         if(!g.field) g.field=std::make_unique<FieldView>(g);
         g.field->draw(picture,{w,h,dest,depth,high},screen);
+    });
+}
+
+bool ShaderPass::tube(std::span<const std::uint32_t,320*224> pixels,SDL_Rect dest,bool television) {
+    auto& g=*gl;
+    return g.run([&](int w,int h,GLuint screen) {
+        if(!g.glass) g.glass=std::make_unique<TubeView>(g);
+        g.glBindTexture(GL_TEXTURE_2D,g.picture);
+        g.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,320,224,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,pixels.data());
+        g.glass->flat(g.picture,{w,h,dest,television,false},screen);
+    });
+}
+
+bool ShaderPass::tube(SDL_Rect dest,bool television,bool whole) {
+    auto& g=*gl;
+    return g.run([&](int w,int h,GLuint screen) {
+        if(!g.glass) g.glass=std::make_unique<TubeView>(g);
+        g.glass->scene({w,h,dest,television,whole},screen);
     });
 }
 } // namespace psii::app

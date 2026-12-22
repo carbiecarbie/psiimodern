@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/display.h"
+#include "app/field_scene.h"
+#include "app/scenery.h"
 #include "check.h"
 #include <algorithm>
 #include <fstream>
@@ -135,6 +137,49 @@ void restored_field(const ConsoleState& s,const GameText& text) {
     for(int y=72;y<160;++y) for(int x=86;x<96;++x) colors.insert((*pixels)[320*y+x]);
     CHECK(!colors.contains(0) && colors.size()>1);
     CHECK((*pixels)[0]==0 && s==*before);
+}
+
+// The cut corners of a conversation show the street behind it. The 3D view
+// takes the original window out of the scene in its own way.
+void street_corners(const Snapshot& start,const GameText& game) {
+    auto entry=std::make_unique<Snapshot>(start);
+    auto put=[&](unsigned a,unsigned v){entry->state.ram[a]=v>>8;entry->state.ram[a+1]=v;};
+    put(0xde10,8);put(0xcd00,0x1602);put(0xde60,0);put(0xde62,1);
+    struct Quiet:Output {
+        unsigned n{};
+        std::uint8_t frame(const Machine&,unsigned) override {++n;return 0;}
+    } wait;
+    auto m=std::make_unique<Machine>(game.cartridge(),blank_save(),wait);
+    m->pipeline(nullptr,WorkerConfig{.synchronous=true});
+    m->restore(*entry);
+    FieldReader reader;
+    auto field=std::make_unique<FieldPicture>();
+    auto shown=std::make_unique<std::array<std::uint32_t,320*224>>(),street=std::make_unique<std::array<std::uint32_t,320*224>>();
+    unsigned open{},replaced{};
+    GameWindows ui;
+    while(wait.n<60) {
+        const auto n=wait.n;
+        while(wait.n==n) m->step();
+        m->synchronize();
+        const auto& s=m->state();
+        CHECK(reader.read(s,*field));
+        flatten(*field,*street,false);
+        for(int y=0;y<224;++y) for(int x=0;x<320;++x) (*shown)[320*y+x]=scenery::color(s.video.image[320*y+x]);
+        const auto original=std::make_unique<std::array<std::uint32_t,320*224>>(*shown);
+        const auto& list=ui.compose(s,game,-1,*shown);
+        const auto panel=std::find_if(list.begin(),list.end(),[](auto& d){return d.kind==WindowDraw::Panel;});
+        if(panel==list.end() || !s.word(0xde04) || s.word(0xde10)) continue;
+        ++open;
+        std::set<int> corners;
+        for(int j=0;j<panel_cut;++j) for(int i=0;i+j<panel_cut;++i)
+            for(int x:{int(panel->x)+i,int(panel->x+panel->w)-1-i})
+                for(int y:{int(panel->y)+j,int(panel->y+panel->h)-1-j}) corners.insert(320*y+x);
+        for(int i=0;i<320*224;++i) {
+            if(corners.contains(i)) {CHECK((*shown)[i]==(*street)[i]);replaced+=(*shown)[i]!=(*original)[i];}
+            else CHECK((*shown)[i]==(*original)[i]);
+        }
+    }
+    CHECK(open>10 && replaced>10*open);
 }
 
 void town_windows(const Snapshot& start,const GameText& game,unsigned room) {
@@ -327,10 +372,42 @@ void window_profiles(const std::filesystem::path& root) {
         CHECK((stored().find("field-3d\n")!=std::string::npos)==walk);
         CHECK(stored().find("controls")==std::string::npos);
     }
+    for(auto size:{PictureSize::Exact,PictureSize::Fit,PictureSize::Television})
+        for(auto tube:{Tube::Off,Tube::Monitor,Tube::Television}) for(unsigned volume=0;volume<=100;volume+=10) {
+            Settings s;
+            s.size=size;
+            s.tube=tube;
+            s.volume=volume;
+            s.gameplay=Options{};
+            CHECK(write_settings(dir,s) && read_settings(dir)==s);
+            CHECK((stored().find("size ")!=std::string::npos)==(size!=PictureSize::Exact));
+            CHECK((stored().find("crt ")!=std::string::npos)==(tube!=Tube::Off));
+            CHECK((stored().find("volume ")!=std::string::npos)==(volume!=100));
+        }
+    for(unsigned volume:{5u,101u,110u}) {
+        Settings s;
+        s.volume=volume;
+        CHECK(!write_settings(dir,s));
+    }
+    // A damaged value falls back to the defaults, like any other entry.
+    for(auto line:{"size wide","crt","volume 55","volume -10","volume 100"}) {
+        std::ofstream(path,std::ios::binary)<<"psiimodern-launcher 3\none\nen\nwindow\n\n"<<line<<"\ngameplay 1 normal 1 1\n";
+        CHECK(read_settings(dir)==Settings{});
+    }
+    for(int w:{320,960,1280,1920,2560,3440,3840,900,1001}) for(int h:{224,600,900,1080,1440,2160,1401}) {
+        const auto exact=picture_area(w,h,PictureSize::Exact),fit=picture_area(w,h,PictureSize::Fit),tv=picture_area(w,h,PictureSize::Television);
+        CHECK(exact.w%320==0 && exact.w/320==exact.h/224 && (exact.w+320>w || exact.h+224>h));
+        for(auto& r:{fit,tv}) {
+            CHECK(r.w<=w && r.h<=h && (r.w==w || r.h==h) && std::abs(w-2*r.x-r.w)<2 && std::abs(h-2*r.y-r.h)<2);
+            const double pixel=r.w/320./(r.h/224.);
+            CHECK(std::abs(pixel-(&r==&fit?1:32/35.))<.01 || &r!=&fit);
+        }
+        CHECK(std::abs(tv.w*224./(tv.h*320.)-32/35.)<.01);
+    }
     Menu menu;
     menu.open(Page::Categories);
-    menu.press(Key::Down);menu.press(Key::Confirm);
-    CHECK(menu.page==Page::Video);
+    menu.press(Key::Down);menu.press(Key::Down);menu.press(Key::Confirm);
+    CHECK(menu.page==Page::Interface);
     menu.press(Key::Up);menu.press(Key::Right);
     CHECK(menu.preview_light && !menu.battle_light && !menu.preview_battle);
     menu.press(Key::Up);menu.press(Key::Right);
@@ -347,7 +424,7 @@ void window_profiles(const std::filesystem::path& root) {
     CHECK(menu.battle_3d && menu.field_3d && menu.battle_light); // original rules, same views
     menu={};
     menu.open(Page::Categories);
-    menu.press(Key::Down);menu.press(Key::Confirm);
+    menu.press(Key::Down);menu.press(Key::Down);menu.press(Key::Confirm);
     for(int i=0;i<4;++i) menu.press(Key::Up);
     menu.press(Key::Right);
     CHECK(menu.preview_enhanced && !menu.enhanced && !menu.preview_flashes && !menu.preview);
@@ -359,7 +436,26 @@ void window_profiles(const std::filesystem::path& root) {
     CHECK(menu.press(Key::Confirm)==Intent::ApplyVideo);
     menu.applied_page();
     CHECK(menu.enhanced && !menu.fullscreen && !menu.reduce_flashes);
-    menu.press(Key::Down);menu.press(Key::Confirm);
+    // Picture and sound. Leaving discards, applying keeps the other page.
+    menu.press(Key::Up);menu.press(Key::Confirm);
+    CHECK(menu.page==Page::Video && menu.preview_volume==100);
+    menu.press(Key::Down);menu.press(Key::Left);
+    CHECK(menu.preview_size==PictureSize::Television && menu.size==PictureSize::Exact);
+    menu.press(Key::Down);menu.press(Key::Right);
+    CHECK(menu.preview_tube==Tube::Monitor && menu.video_changes()==2);
+    menu.press(Key::Down);menu.press(Key::Right);
+    CHECK(menu.preview_volume==100);
+    for(int i=0;i<12;++i) menu.press(Key::Left);
+    CHECK(menu.preview_volume==0 && menu.video_changes()==3);
+    menu.press(Key::Back);
+    CHECK(menu.preview_volume==100 && menu.preview_tube==Tube::Off && menu.preview_size==PictureSize::Exact);
+    menu.press(Key::Confirm);
+    for(int i=0;i<3;++i) menu.press(Key::Down);
+    for(int i=0;i<5;++i) menu.press(Key::Left);
+    CHECK(menu.press(Key::Confirm)==Intent::ApplyVideo);
+    menu.applied_page();
+    CHECK(menu.volume==50 && menu.enhanced && menu.tube==Tube::Off);
+    menu.press(Key::Down);menu.press(Key::Down);menu.press(Key::Confirm);
     CHECK(menu.page==Page::Controls);
     for(int i=0;i<5;++i) menu.press(Key::Up);
     CHECK(menu.action(menu.row.selected())==WindowsKey);
@@ -382,6 +478,7 @@ void window_path(Machine& source,GameText& text,Display& display,const Settings&
     source.checkpoint(*entry);
     if(!battle) {
         shop_windows(*entry,text);
+        street_corners(*entry,text);
         town_windows(*entry,text,4);
         town_windows(*entry,text,8);
         auto& mem=entry->state.ram;

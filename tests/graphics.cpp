@@ -15,6 +15,7 @@
 #endif
 #include <windows.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <functional>
@@ -184,12 +185,29 @@ struct DeliveryProof {
     static void faults(char**);
     static void desktop(char**);
     static void scenes(char**,bool field);
+    static void looks(char**);
 #endif
 };
 }
 using Proof=DeliveryProof;
 
 namespace {
+// Picture size and tube for any mode, for example "fit monitor".
+void dress([[maybe_unused]] Settings& s) {
+#ifndef PSII_GRAPHICS_BASE
+    const char* text=std::getenv("PSII_GRAPHICS_PICTURE");
+    if(!text) return;
+    std::istringstream words(text);
+    for(std::string w;words>>w;) {
+        if(w=="fit") s.size=PictureSize::Fit;
+        else if(w=="tv") s.size=PictureSize::Television;
+        else if(w=="monitor") s.tube=Tube::Monitor;
+        else if(w=="television") s.tube=Tube::Television;
+        else if(w=="quiet") s.volume=30;
+        else CHECK(w=="exact");
+    }
+#endif
+}
 struct Player : Output {
     Replay tape;
     std::function<void(const Machine&,unsigned)> each;
@@ -238,7 +256,7 @@ std::vector<SDL_Rect> preview(const Menu& m) {
 void screens(Display& d,const std::function<void(const Draw&,const std::vector<SDL_Rect>&)>& keep) {
     for(auto language:{Language::Portuguese,Language::English}) for(bool paused:{false,true}) {
         for(auto page:{Page::Setup,Page::Rejected,Page::Start,Page::Categories,Page::Rules,
-                       Page::Video,Page::Text,Page::Controls,Page::Restore}) {
+                       Page::Video,Page::Interface,Page::Text,Page::Controls,Page::Restore}) {
             Menu m;
             m.language=language;
             m.paused=paused;
@@ -304,6 +322,7 @@ void record(char** a) {
     Settings settings;
     settings.enhanced=true;
     if(game.text.translation()) settings.edition=Edition::NewPortuguese;
+    dress(settings);
     d.configure(settings);
     Proof::prepare(d,&game.text,size);
     d.bind(*game.machine);
@@ -593,6 +612,31 @@ void DeliveryProof::faults(char** a) {
         CHECK(!d.rebuild(true) && d.backend==Backend::Standard && right());
     }
     pass("missing OpenGL function");
+    {
+        // A saved tube stays saved. Only what was just turned on goes back.
+        missing_function="glCreateShader";
+        notices.clear();
+        Menu m;
+        m.tube=Tube::Monitor;
+        m.field_3d=true;
+        m.open(Page::Categories);
+        d.prepare_video(m);
+        CHECK(m.preview_tube==Tube::Monitor && m.preview_field && notices.empty());
+        m.preview_tube=Tube::Television;
+        m.preview_battle=true;
+        d.prepare_video(m);
+        CHECK(m.preview_tube==Tube::Monitor && m.preview_field && !m.preview_battle && notices.size()==1 && right());
+        pass("CRT chosen without OpenGL 3.3");
+        auto dressed=settings;
+        dressed.tube=Tube::Television;
+        d.configure(dressed);
+        d.resume();
+        CHECK(d.backend==Backend::Shaders && show()!=expected);
+        reset_code=GL_GUILTY_CONTEXT_RESET;
+        CHECK(show()==expected && d.backend==Backend::Standard && d.held && d.settings.tube==Tube::Television);
+        d.configure(settings);
+        pass("context lost with the CRT on");
+    }
     refuse=[](const char* hint,Uint32) {return *hint?"refused":"";};
     CHECK(!d.rebuild(true) && d.backend==Backend::Standard && right());
     pass("no OpenGL renderer");
@@ -837,11 +881,12 @@ void DeliveryProof::scenes(char** a,bool field) {
         (field?settings.field_3d:settings.battle_3d)=view!=Flat && view!=Switched;
         settings.battle_light=view==Light;
         settings.reduce_flashes=view==Calm;
+        dress(settings);
         d.test=false;
         d.configure(settings);
         if(!d.artwork) d.artwork=std::make_unique<Artwork>(d.renderer);
         d.text=&game.text;
-        CHECK((d.backend==Backend::Shaders)==(settings.battle_3d || settings.field_3d));
+        CHECK((d.backend==Backend::Shaders)==(settings.battle_3d || settings.field_3d || settings.tube!=Tube::Off));
         Playback sound;
         std::vector<double> cost,card;
         std::vector<std::pair<unsigned,double>> slow;
@@ -904,7 +949,7 @@ void DeliveryProof::scenes(char** a,bool field) {
             before_present={};
             if(open) {end(GL_TIME_ELAPSED);open=false;}
             const bool scene=count!=staged;
-            if(!queries.empty() && !scene) queries.pop_back();
+            if(!queries.empty() && !scene && !(view==Flat && fighting)) queries.pop_back();
             drawn+=scene;
             if(scene || (view==Flat && fighting && d.presented!=shown)) cost.push_back(took.count());
             if(took.count()>12) slow.emplace_back(n,took.count());
@@ -945,6 +990,10 @@ void DeliveryProof::scenes(char** a,bool field) {
         const bool same=now.samples==first.samples && now.sound==first.sound &&
                         now.state->state.ram==first.state->state.ram && now.state->state.image==first.state->state.image &&
                         now.state->state.video.ram==first.state->state.video.ram && now.time==first.time;
+        // Compare this line between runs with other picture settings.
+        const auto& after=now.state->state;
+        std::cout<<"  result "<<sha256(after.ram).substr(0,16)<<' '<<sha256(after.image).substr(0,16)<<' '
+                 <<sha256(after.video.ram).substr(0,16)<<' '<<now.samples<<' '<<std::hex<<now.sound<<std::dec<<' '<<now.time<<'\n';
         if(!first.samples) first=std::move(now);
         else if(view!=Calm) CHECK(same); // the game itself draws that choice
         std::vector<double> gpu;
@@ -963,6 +1012,122 @@ void DeliveryProof::scenes(char** a,bool field) {
     }
 }
 
+// Draw chosen moments in every size and tube, flat and in 3D. The tube may
+// neither darken the picture nor flicker when it moves.
+void DeliveryProof::looks(char** a) {
+    CHECK(!SDL_setenv("SDL_AUDIODRIVER","dummy",1));
+    Game game(a[0],a[1],a[2],a[3]);
+    const std::filesystem::path dir=a[5];
+    CHECK(std::filesystem::create_directory(dir));
+    int w{},h{};
+    CHECK(std::sscanf(a[4],"%dx%d",&w,&h)==2);
+    std::vector<unsigned> frames;
+    std::istringstream numbers(std::getenv("PSII_GRAPHICS_SHOTS")?std::getenv("PSII_GRAPHICS_SHOTS"):"1200 3000");
+    for(unsigned n;numbers>>n;) frames.push_back(n);
+    Display d(true);
+    SDL_SetWindowSize(d.window,w,h);
+    d.artwork=std::make_unique<Artwork>(d.renderer);
+    d.text=&game.text;
+    CHECK(d.rebuild(true));
+    d.resume();
+    d.show_speed=false;
+    d.bind(*game.machine);
+    auto glGenQueries=reinterpret_cast<PFNGLGENQUERIESPROC>(SDL_GL_GetProcAddress("glGenQueries"));
+    auto glBeginQuery=reinterpret_cast<PFNGLBEGINQUERYPROC>(SDL_GL_GetProcAddress("glBeginQuery"));
+    auto glEndQuery=reinterpret_cast<PFNGLENDQUERYPROC>(SDL_GL_GetProcAddress("glEndQuery"));
+    auto glGetQueryObjectui64v=reinterpret_cast<PFNGLGETQUERYOBJECTUI64VPROC>(SDL_GL_GetProcAddress("glGetQueryObjectui64v"));
+    CHECK(glGenQueries && glBeginQuery && glEndQuery && glGetQueryObjectui64v);
+    GLuint query{};
+    glGenQueries(1,&query);
+    std::array<double,256> linear{};
+    for(int i=0;i<256;++i) linear[i]=std::pow(i/255.,2.2);
+    auto light=[&] {
+        std::array<double,3> sum{};
+        for(auto p:last.pixels) for(int c=0;c<3;++c) sum[c]+=linear[p>>(16-8*c)&255];
+        return sum;
+    };
+    const char* sizes[]{"exact","fit","tv"};
+    const char* tubes[]{"off","monitor","television"};
+    double worst=1,dark3d=1;
+    for(auto frame:frames) {
+        game.to(frame);
+        game.machine->synchronize();
+        const auto& s=game.machine->state();
+        for(bool deep:{false,true}) {
+            Settings look;
+            look.battle_3d=look.field_3d=deep;
+            look.enhanced=std::getenv("PSII_GRAPHICS_ENHANCED")!=nullptr;
+            bool shown=!deep;
+            for(int size=0;size<3;++size) {
+                std::array<double,3> plain{};
+                for(int tube=0;tube<3;++tube) {
+                    look.size=PictureSize(size);
+                    look.tube=Tube(tube);
+                    d.configure(look);
+                    if(deep) {
+                        // Arrive at the full effect, then hold the scene still.
+                        const auto before=d.staged_frames+d.field_frames;
+                        if(!d.battle) for(int i=0;i<60;++i) d.present(s.video,{});
+                        else d.upload(s.video);
+                        shown=d.staged_frames+d.field_frames!=before;
+                        if(!shown) break;
+                    } else {d.battle.reset();d.field.reset();}
+                    std::vector<double> cost;
+                    for(int i=0;i<24;++i) {
+                        SDL_RenderFlush(d.renderer);
+                        glBeginQuery(GL_TIME_ELAPSED,query);
+                        // Reading the picture back costs far more than drawing it.
+                        before_present=[&] {SDL_RenderFlush(d.renderer);glEndQuery(GL_TIME_ELAPSED);};
+                        capture=i==23;
+                        const auto* panes=deep?nullptr:look.enhanced?&d.windows.compose(s,game.text,-1,d.pixels):nullptr;
+                        if(deep || i==0) d.upload(s.video);
+                        else {CHECK(d.draw(s.video,true,panes));d.show();}
+                        before_present={};
+                        GLuint64 ns{};
+                        glGetQueryObjectui64v(query,GL_QUERY_RESULT,&ns);
+                        if(i>3) cost.push_back(ns/1e6);
+                    }
+                    std::sort(cost.begin(),cost.end());
+                    const auto now=light();
+                    if(!tube) plain=now;
+                    std::cout<<frame<<(deep?" 3D ":" flat ")<<sizes[size]<<' '<<tubes[tube]<<": card "<<cost[cost.size()/2]<<" ms, light";
+                    for(int c=0;c<3;++c) {
+                        const double kept=plain[c]>last.pixels.size()*1e-3?now[c]/plain[c]:1;
+                        std::cout<<' '<<kept;
+                        (deep?dark3d:worst)=std::min(deep?dark3d:worst,kept);
+                    }
+                    std::cout<<'\n';
+                    auto* shot=SDL_CreateRGBSurfaceWithFormatFrom(last.pixels.data(),last.w,last.h,32,last.w*4,SDL_PIXELFORMAT_ARGB8888);
+                    const auto name=std::to_string(frame)+(deep?"-3d-":"-flat-")+sizes[size]+"-"+tubes[tube]+".bmp";
+                    CHECK(shot && !SDL_SaveBMP(shot,(dir/name).string().c_str()));
+                    SDL_FreeSurface(shot);
+                }
+                if(!shown) break;
+                if(deep || size==0) continue;
+                // Scroll the picture around itself. Its light has to stay.
+                capture=true;
+                for(int tube=0;tube<3;++tube) {
+                    const auto kept=d.pixels;
+                    double low=1e30,high=0;
+                    for(int step=0;step<6;++step) {
+                        for(int y=0;y<224;++y) for(int x=0;x<320;++x) d.pixels[320*y+x]=kept[320*((y+step)%224)+(x+step)%320];
+                        d.settings.tube=Tube(tube);
+                        CHECK(d.draw(s.video,true,nullptr));
+                        d.show();
+                        const auto sum=light();
+                        low=std::min(low,sum[0]+sum[1]+sum[2]);high=std::max(high,sum[0]+sum[1]+sum[2]);
+                    }
+                    d.pixels=kept;
+                    std::cout<<frame<<' '<<sizes[size]<<' '<<tubes[tube]<<" while scrolling: light varies "<<(high?high/low-1:0)*100<<"%\n";
+                    if(high) CHECK(high/low<1.02);
+                }
+            }
+        }
+    }
+    CHECK(!d.recoveries);
+    std::cout<<"least light kept: flat "<<worst<<", 3D "<<dark3d<<'\n';
+}
+
 // The only part that shows a window, for a few seconds.
 void DeliveryProof::desktop(char** a) {
     Game game(a[0],a[1],a[2],a[3]);
@@ -976,6 +1141,22 @@ void DeliveryProof::desktop(char** a) {
     d.text=&game.text;
     d.bind(*game.machine);
     d.show_speed=false;
+    // One window pixel is one screen pixel on every monitor, and the first
+    // window shows whole game pixels. Moving it keeps both true.
+    for(int i=0;i<SDL_GetNumVideoDisplays();++i) {
+        SDL_Rect area{};
+        float dpi{};
+        CHECK(!SDL_GetDisplayUsableBounds(i,&area) && !SDL_GetDisplayDPI(i,&dpi,nullptr,nullptr));
+        if(i) SDL_SetWindowPosition(d.window,area.x+40,area.y+60);
+        for(int n=0;n<40;++n) {SDL_PumpEvents();SDL_Delay(5);}
+        int w{},h{},wide{},high{};
+        SDL_GetWindowSize(d.window,&w,&h);
+        CHECK(!SDL_GetRendererOutputSize(d.renderer,&wide,&high));
+        std::cout<<"  monitor "<<i<<": "<<area.w<<'x'<<area.h<<" at "<<dpi<<" dpi, window "<<w<<'x'<<h
+                 <<" drawn "<<wide<<'x'<<high<<" on monitor "<<SDL_GetWindowDisplayIndex(d.window)<<std::endl;
+        CHECK(w==wide && h==high);
+        if(!i) CHECK(w%320==0 && h==w/320*224 && w<=area.w && h<=area.h);
+    }
     SDL_SetWindowSize(d.window,1000,700);
     SDL_SetWindowPosition(d.window,140,120);
     d.title({});
@@ -1030,6 +1211,14 @@ void DeliveryProof::desktop(char** a) {
             bad|=differ(gl?"OpenGL":"usual",was,place());
             CHECK(!focus || d.focused);
         }
+        // Full screen stays a window. A size other than the monitor's keeps
+        // the driver from taking the screen, and the picture ignores it.
+        SDL_Rect screen{};
+        CHECK(!SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(d.window),&screen));
+        const auto fit=d.viewport(PictureSize::Fit);
+        CHECK(fit && (was.w!=screen.w || was.h!=screen.h));
+        if(full) CHECK(was.x==screen.x && was.y==screen.y && was.w+was.h==screen.w+screen.h+1 &&
+                       (fit->w==screen.w || fit->h==screen.h) && fit->w<=screen.w && fit->h<=screen.h);
         // Change display mode while OpenGL is in use, there and back.
         CHECK(d.rebuild(true));d.resume();
         CHECK(d.fullscreen(!full));place();
@@ -1051,6 +1240,7 @@ int main(int argc,char** argv) try {
 #ifndef PSII_GRAPHICS_BASE
     else if(mode=="live" && argc==7) Proof::live(argv+2);
     else if(mode=="faults" && argc==7) Proof::faults(argv+2);
+    else if(mode=="looks" && argc==8) Proof::looks(argv+2);
     else if(mode=="desktop" && argc==6) Proof::desktop(argv+2);
     else if((mode=="battle" || mode=="explore") && argc==9) Proof::scenes(argv+2,mode=="explore");
 #endif
@@ -1061,8 +1251,10 @@ int main(int argc,char** argv) try {
                    "  faults ... NEW-FOLDER                           lost devices and contexts\n"
                    "  battle ... WxH 1|2|4 NEW-FOLDER                 the 3D view, its cost and effects\n"
                    "  explore ... WxH 1|2|4 NEW-FOLDER                the same for exploration\n"
+                   "  looks ... WxH NEW-FOLDER                        every size and tube, light and cost\n"
                    "  desktop ...                                     shows a window for seconds\n"
                    "PSII_GRAPHICS_FRAMES limits the recording. PSII_GRAPHICS_SHOTS lists pictures to save.\n"
+                   "PSII_GRAPHICS_PICTURE sets the size and the tube, as in \"fit monitor\". \"quiet\" lowers the volume.\n"
                    "battle and explore hurry to PSII_GRAPHICS_FROM. PSII_GRAPHICS_VIEWS picks the views, 0 to 4.\n";
         return 2;
     }

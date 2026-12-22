@@ -91,7 +91,36 @@ bool Display::fullscreen(bool on) {
         return false;
     }
     if(!on) SDL_SetWindowSize(window,window_w,window_h);
+    borderless();
     return true;
+}
+// Full screen is a plain window without a border. When an OpenGL window has
+// exactly the size of the monitor, though, the graphics driver can hand it
+// the whole screen, and changing to another program blinks. One line more
+// than the monitor keeps it a window. viewport() leaves that line out.
+void Display::borderless() {
+    if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)) return;
+    SDL_SysWMinfo info{};
+    SDL_VERSION(&info.version);
+    SDL_Rect screen{};
+    const int at=SDL_GetWindowDisplayIndex(window);
+    if(!SDL_GetWindowWMInfo(window,&info) || info.subsystem!=SDL_SYSWM_WINDOWS ||
+       at<0 || SDL_GetDisplayBounds(at,&screen)) return;
+    // Put the line where no other monitor would show it.
+    const auto taken=[&](const SDL_Rect& line) {
+        for(int i=0;i<SDL_GetNumVideoDisplays();++i) {
+            SDL_Rect other{};
+            if(!SDL_GetDisplayBounds(i,&other) && SDL_HasIntersection(&other,&line)) return true;
+        }
+        return false;
+    };
+    const bool beside=taken({screen.x,screen.y+screen.h,screen.w,1}) && !taken({screen.x+screen.w,screen.y,1,screen.h});
+    const int w=screen.w+beside,h=screen.h+!beside;
+    const auto handle=info.info.win.window;
+    RECT now{};
+    if(!GetWindowRect(handle,&now) || (now.left==screen.x && now.top==screen.y &&
+       now.right==screen.x+w && now.bottom==screen.y+h)) return;
+    SetWindowPos(handle,nullptr,screen.x,screen.y,w,h,SWP_NOZORDER|SWP_NOOWNERZORDER|SWP_NOACTIVATE);
 }
 void Display::configure(const Settings& value) {
     settings=value;
@@ -100,8 +129,9 @@ void Display::configure(const Settings& value) {
     speed=settings.speed;
     language=settings.language.value_or(system_language());
     if(!fullscreen(settings.fullscreen)) settings.fullscreen=false;
-    // Without OpenGL the choices stay in the profile and both views stay flat.
-    if((settings.battle_3d || settings.field_3d) && !shaders && !test) rebuild(true);
+    // Without OpenGL the choices stay in the profile and the picture stays plain.
+    change_volume(settings.volume);
+    if((settings.battle_3d || settings.field_3d || settings.tube!=Tube::Off) && !shaders && !test) rebuild(true);
 }
 bool Display::from_controller(const SDL_Event& e) const {
     return controller && e.cbutton.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
@@ -146,6 +176,8 @@ bool Display::event(const SDL_Event& e) {
     if(renderer_event(e)) return false;
     if(e.type==SDL_QUIT) quit=true;
     if(e.type==SDL_WINDOWEVENT) {
+        // SDL fits the window to the monitor again when the desktop changes.
+        if(e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event==SDL_WINDOWEVENT_MOVED) borderless();
         if(e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) focused=false;
         if(e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED) {focused=true;block_held();}
     }
@@ -249,7 +281,12 @@ void Display::draw_menu(Menu& menu,Clock::time_point& last) {
     menu.advance(std::chrono::duration<double>(now-last).count());
     last=now;
     if(!drawable()) return;
-    artwork->draw(renderer,menu,menu.paused?texture:nullptr);
+    SDL_Texture* game=nullptr;
+    if(menu.paused) {
+        const auto area=viewport(menu.preview_size);
+        game=area?sharp(texture,*area):texture;
+    }
+    artwork->draw(renderer,menu,game);
     show();
     // Keep the next SDL_PollEvent batch fresh. Waiting with a null event
     // leaves a poll sentinel ahead of input that arrives during the wait.
@@ -344,14 +381,12 @@ void Display::open_bags(const Machine& machine) {
     while(!quit && !reset) {
         flip(navigate());
         if(!drawable()) break;
-        int w{},h{};
-        SDL_GetRendererOutputSize(renderer,&w,&h);
-        int scale=std::max(1,std::min(w/320,h/224));
-        SDL_Rect dest{(w-320*scale)/2,(h-224*scale)/2,320*scale,224*scale};
+        const auto dest=viewport().value_or(SDL_Rect{0,0,320,224});
         SDL_SetRenderDrawColor(renderer,0,0,0,255);
         SDL_RenderClear(renderer);
-        if(!shaders || !field || !field->staged || !draw_field(dest)) SDL_RenderCopy(renderer,texture,nullptr,&dest);
-        artwork->windows(renderer,texture,dest,windows.compose(state,*text,page));
+        const auto& panes=windows.compose(state,*text,page);
+        if(!picture(dest,&panes)) SDL_RenderCopy(renderer,texture,nullptr,&dest);
+        artwork->windows(renderer,sharp(texture,dest),dest,panes);
         show();
         SDL_Event e;
         if(!SDL_WaitEventTimeout(&e,12) || !event(e)) continue;
@@ -442,12 +477,7 @@ void Display::pause(Options& selection) {
     menu.applied=selection;
     menu.speed=speed;
     menu.edition=settings.edition;
-    menu.fullscreen=settings.fullscreen;
-    menu.reduce_flashes=settings.reduce_flashes;
-    menu.enhanced=settings.enhanced;
-    menu.battle_3d=settings.battle_3d;
-    menu.battle_light=settings.battle_light;
-    menu.field_3d=settings.field_3d;
+    menu.adopt(settings);
     menu.mapping=settings.mapping;
     menu.open(Page::Categories);
     auto last=Clock::now();
@@ -480,16 +510,14 @@ void Display::pause(Options& selection) {
                 case Intent::ApplyVideo:
                     if(fullscreen(menu.preview)) {
                         settings.battle_light=menu.preview_light;
-                        if((menu.preview_battle || menu.preview_field) && !choose_3d())
-                            menu.preview_battle=menu.preview_field=false;
+                        prepare_video(menu);
                         settings.battle_3d=menu.preview_battle;
                         settings.field_3d=menu.preview_field;
                         if(quit) return;
-                        display_changed|=settings.fullscreen!=menu.preview;
-                        display_changed|=settings.reduce_flashes!=menu.preview_flashes;
-                        display_changed|=settings.enhanced!=menu.preview_enhanced;
-                        display_changed|=menu.battle_3d!=menu.preview_battle || menu.battle_light!=menu.preview_light ||
-                                         menu.field_3d!=menu.preview_field;
+                        display_changed|=menu.video_changes()!=0;
+                        settings.size=menu.preview_size;
+                        settings.tube=menu.preview_tube;
+                        change_volume(menu.preview_volume);
                         settings.enhanced=menu.preview_enhanced;
                         settings.reduce_flashes=menu.preview_flashes;
                         settings.fullscreen=menu.preview;
@@ -590,12 +618,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
         menu.applied=*baseline.gameplay;
         menu.speed=speed;
         menu.draft_edition=menu.edition=settings.edition;
-        menu.fullscreen=settings.fullscreen;
-        menu.reduce_flashes=settings.reduce_flashes;
-        menu.enhanced=settings.enhanced;
-        menu.battle_3d=settings.battle_3d;
-        menu.battle_light=settings.battle_light;
-        menu.field_3d=settings.field_3d;
+        menu.adopt(settings);
         menu.mapping=settings.mapping;
         if(!settings.path.empty())
             menu.open(menu.cartridge.validate(settings.path)?Page::Start:Page::Rejected);
@@ -701,8 +724,10 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                     next.reduce_flashes=menu.preview_flashes;
                     next.enhanced=menu.preview_enhanced;
                     next.battle_light=menu.preview_light;
-                    if((menu.preview_battle || menu.preview_field) && !choose_3d())
-                        menu.preview_battle=menu.preview_field=false;
+                    prepare_video(menu);
+                    next.size=menu.preview_size;
+                    next.tube=menu.preview_tube;
+                    next.volume=menu.preview_volume;
                     next.battle_3d=menu.preview_battle;
                     next.field_3d=menu.preview_field;
                     if(quit) break;
@@ -711,6 +736,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                 if(!fullscreen(next.fullscreen)) break;
                 if(next==settings || save(baseline,next)) {
                     settings=next;
+                    change_volume(settings.volume);
                     menu.preview=menu.fullscreen=next.fullscreen;
                     if(action==Intent::ApplyVideo) menu.applied_page();
                 } else fullscreen(settings.fullscreen);

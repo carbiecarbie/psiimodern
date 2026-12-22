@@ -495,7 +495,8 @@ void BattleView::pieces(const Cutout& c,float px,float py,float z,float progress
 
 void BattleView::scene(const Stage& s,const Frame& f) {
     ++drawn;
-    const float k=f.depth,scale=f.dest.w/320.f,time=s.time;
+    const float k=f.depth,time=s.time;
+    const float across=f.dest.w/320.f,down=f.dest.h/224.f;
     camera=s.camera;
     // A slow breath and the jolt of a blow, on top of the aimed camera.
     camera.x+=std::sin(time*.5f)*.03f+s.jolt.x;
@@ -503,11 +504,11 @@ void BattleView::scene(const Stage& s,const Frame& f) {
     float angle=std::atan2(camera.look-camera.x,space::focal/82-camera.z)*.86f*k;
     camera.x*=k;camera.y=1+(camera.y-1)*k;camera.z*=k;camera.shift*=k;
     turn[0]=std::cos(angle);turn[1]=std::sin(angle);
-    const float middle=f.dest.y+scale*(space::horizon+camera.shift);
-    lens[0]=2*(f.dest.x+scale*160)/f.width-1;
+    const float middle=f.dest.y+down*(space::horizon+camera.shift);
+    lens[0]=2*(f.dest.x+across*160)/f.width-1;
     lens[1]=1-2*middle/f.height;
-    lens[2]=2*scale*space::focal/f.width;
-    lens[3]=2*scale*space::focal/f.height;
+    lens[2]=2*across*space::focal/f.width;
+    lens[3]=2*down*space::focal/f.height;
     constexpr float near_=.03f,far_=60;
     lens2[0]=(far_+near_)/(far_-near_);
     lens2[1]=-2*far_*near_/(far_-near_);

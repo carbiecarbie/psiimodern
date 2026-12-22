@@ -4,6 +4,8 @@
 #include "app/windows.h"
 #include <algorithm>
 #include <cmath>
+#include <span>
+#include <vector>
 #include <stdexcept>
 
 namespace psii::app {
@@ -52,10 +54,12 @@ struct Canvas {
     int w{},h{};
     bool small{};
     double scale{},ox{},oy{};
+    double narrow=1;                // width of a pixel against its height
     Text t(Text pt,Text en) const {return m.language==Language::Portuguese?pt:en;}
     SDL_Rect rect(double x,double y,double dx,double dy) const {
-        int l=std::lround(ox+x*scale),top=std::lround(oy+y*scale);
-        return {l,top,int(std::lround(ox+(x+dx)*scale))-l,int(std::lround(oy+(y+dy)*scale))-top};
+        const double across=scale*narrow;
+        int l=std::lround(ox+x*across),top=std::lround(oy+y*scale);
+        return {l,top,int(std::lround(ox+(x+dx)*across))-l,int(std::lround(oy+(y+dy)*scale))-top};
     }
     void fill(SDL_Rect dest,Color c,Uint8 alpha=255) {
         auto a=rgb(c,alpha);
@@ -100,7 +104,7 @@ struct Canvas {
         SDL_Vertex vertices[8]{};
         constexpr int indices[]{0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7};
         for(int i=0;i<8;++i) {
-            vertices[i].position={float(ox+(x+a[i])*scale),float(oy+(y+b[i])*scale)};
+            vertices[i].position={float(ox+(x+a[i])*scale*narrow),float(oy+(y+b[i])*scale)};
             vertices[i].color=rgb((across?a[i]>dx/2:b[i]>dy/2)?bottom:top);
         }
         SDL_RenderGeometry(r,nullptr,vertices,8,indices,18);
@@ -368,11 +372,11 @@ void Canvas::controls() {
 
 void Canvas::options() {
     const bool video=m.video(),categories=m.page==Page::Categories;
-    const bool edition=m.page==Page::Text || (categories && m.category.selected()==3);
-    const bool controls_page=m.page==Page::Controls || (categories && m.category.selected()==2);
-    const unsigned section=edition?3:controls_page?2:unsigned(video);
-    const Text headings[]{t("JOGABILIDADE","GAMEPLAY"),t("IMAGEM","DISPLAY"),t("CONTROLES","CONTROLS"),t("TEXTO","TEXT")};
-    const Text labels[]{t("Jogabilidade","Gameplay"),t("Imagem","Display"),t("Controles","Controls"),t("Texto","Text")};
+    const bool edition=m.page==Page::Text || (categories && m.category.selected()==4);
+    const bool controls_page=m.page==Page::Controls || (categories && m.category.selected()==3);
+    const unsigned section=m.section();
+    const Text headings[]{t("JOGABILIDADE","GAMEPLAY"),t("IMAGEM E SOM","PICTURE AND SOUND"),t("INTERFACE E 3D","WINDOWS AND 3D"),t("CONTROLES","CONTROLS"),t("TEXTO","TEXT")};
+    const Text labels[]{t("Jogabilidade","Gameplay"),t("Imagem e som","Picture and sound"),t("Interface e 3D","Windows and 3D"),t("Controles","Controls"),t("Texto","Text")};
     const Text names[]{t("Velocidade","Speed"),t("Encontros","Encounters"),t("Experiência","Experience"),
         t("Mesetas","Meseta"),t("Mapa da dungeon","Dungeon map"),
         t("Restaurar regras originais","Restore original rules")};
@@ -389,8 +393,8 @@ void Canvas::options() {
     const Text modes[]{t("Janela","Windowed"),t("Tela cheia","Fullscreen")};
     const Text change=t("Mudar","Change"),apply=t("Aplicar","Apply"),back=t("Voltar","Back");
     const Text enter=m.pad?"A":"Enter",esc=m.pad?"B":"Esc";
-    const unsigned pending=edition?unsigned(m.draft_edition!=m.edition):video?unsigned(m.preview!=m.fullscreen)+unsigned(m.preview_flashes!=m.reduce_flashes)+unsigned(m.preview_enhanced!=m.enhanced)+
-                           unsigned(m.preview_battle!=m.battle_3d)+unsigned(m.preview_field!=m.field_3d)+unsigned(m.preview_light!=m.battle_light):m.differences(m.applied);
+    const unsigned pending=edition?unsigned(m.draft_edition!=m.edition):video?m.video_changes():
+                           m.differences(m.applied);
     auto shortcut=[&](unsigned index) {
         const auto key=SDL_GetScancodeName(SDL_Scancode(m.bindings.keyboard[index]));
         auto code=m.bindings.controller[index];
@@ -410,7 +414,7 @@ void Canvas::options() {
     else if(pending) badge=std::to_string(pending)+std::string(pending==1?t(" alteração pendente"," pending change"):
                                                                     t(" alterações pendentes"," pending changes"));
     else if(edition) badge=m.edition==Edition::NewPortuguese?"PT-BR · JP":m.edition==Edition::TecToy?"TecToy":"US / Europe";
-    else if(video) badge=m.row.selected()==2?shortcut(WindowsKey):m.row.selected()>2?shortcut(ViewKey):"Alt + Enter";
+    else if(video) badge=section==1?std::string("Alt + Enter"):shortcut(m.row.selected()?ViewKey:WindowsKey);
     else badge=shortcut(m.row.selected()==4?10:9);
     if(small) {
         panel(5,15,310,159);
@@ -427,7 +431,7 @@ void Canvas::options() {
     }
     if(!small || categories) {
         select(small?13:40,(small?42:64)+m.category.position()*(small?23:39),small?294:128,small?22:28);
-        for(unsigned j=0;j<4;j++) {
+        for(unsigned j=0;j<5;j++) {
             double y=(small?42:64)+j*(small?23:39);
             if(categories || j>=2) lamp(small?23:47,y,j==m.category.selected());
             else sprite({468+40*int(j),648,22,18},51,y-4,11,9);
@@ -440,7 +444,8 @@ void Canvas::options() {
     unsigned row=m.row.selected();
     const bool restoring=!video && !edition && row==5;
     if(categories) {
-        help=edition?t("Escolha o idioma do jogo.","Choose the game language."):video?t("Tela, flashes e interface do jogo.","Display, flashes and game windows."):
+        help=edition?t("Escolha o idioma do jogo.","Choose the game language."):section==1?t("Tela, tamanho, CRT, volume e flashes.","Screen, size, CRT, volume and flashes."):
+                   section==2?t("Janelas do jogo e visões em 3D.","Game windows and 3D views."):
                    t("Velocidade, encontros, ganhos e exploração.","Speed, encounters, rewards and exploration.");
         detail=m.paused?t("Voltar retoma a partida.","Back resumes play."):t("Voltar retorna ao início.","Back returns to the launcher.");
     }
@@ -469,64 +474,85 @@ void Canvas::options() {
                        t("Usa apenas a ROM dos EUA / Europa.","Only the US / Europe ROM is needed.");
         }
     } else if(video && (!small || !categories)) {
-        const Text titles[]{t("Modo de exibição","Display mode"),t("Reduzir flashes","Reduce flashes"),
-                            t("Interface do jogo","Game windows"),t("Visão das batalhas","Battle view"),
-                            t("Visão da exploração","Exploration view"),t("Qualidade do 3D","3D quality")};
-        const Text windows[]{t("Original","Original"),t("Nova","Enhanced")};
-        const Text flashes[]{t("Desligado","Off"),t("Ligado","On")};
-        const Text views[]{t("Original","Original"),"3D"};
-        const Text qualities[]{t("Alta","High"),t("Leve","Light")};
-        const Text* const lists[]{modes,flashes,windows,views,views,qualities};
-        const bool choices[]{m.preview,m.preview_flashes,m.preview_enhanced,m.preview_battle,m.preview_field,m.preview_light};
-        const bool saved[]{m.fullscreen,m.reduce_flashes,m.enhanced,m.battle_3d,m.field_3d,m.battle_light};
-        const int top=small?41:62,step=small?22:29;
+        const bool scenes=section==2;
+        struct Row {Text title,help,detail;std::vector<Text> list;unsigned choice,saved;};
+        const Text sizes[]{t("Exata","Exact"),t("Ajustada","Fit"),"TV 4:3"},tubes[]{t("Desligado","Off"),"Monitor","TV"};
+        const std::vector<Text> views{t("Original","Original"),"3D"};
+        const Text shapes[]{t("Pixels inteiros e iguais, com bordas.","Whole, equal pixels, with borders."),
+                            t("Usa toda a altura ou a largura da tela.","Uses the full height or width of the screen."),
+                            t("Pixels mais estreitos, como na televisão.","Narrower pixels, as on a television.")};
+        const Text glass[]{t("Pixels nítidos, sem efeito.","Sharp pixels, no effect."),
+                           t("Linhas finas e cores nítidas.","Fine lines and crisp colors."),
+                           t("Cores suaves e pontos de fósforo.","Soft colors and phosphor dots.")};
+        const Row rows[]{
+            {t("Modo de exibição","Display mode"),t("Alt + Enter alterna durante o jogo.","Alt + Enter toggles fullscreen during play."),
+             t("A imagem do jogo permanece em 320 × 224 pixels.","The game picture stays at 320 × 224 pixels."),{modes[0],modes[1]},m.preview,m.fullscreen},
+            {t("Tamanho da imagem","Picture size"),shapes[unsigned(m.preview_size)],
+             t("Nada da imagem é cortado.","No part of the picture is cut."),{sizes[0],sizes[1],sizes[2]},unsigned(m.preview_size),unsigned(m.size)},
+            {t("Efeito CRT","CRT effect"),glass[unsigned(m.preview_tube)],
+             t("A interface nova e os menus continuam nítidos.","Enhanced windows and menus stay sharp."),{tubes[0],tubes[1],tubes[2]},unsigned(m.preview_tube),unsigned(m.tube)},
+            {t("Volume","Volume"),t("Muda a música e os efeitos do jogo.","Changes the game's music and effects."),
+             t("O volume do Windows não muda.","The Windows volume stays the same."),{},m.preview_volume,m.volume},
+            {t("Reduzir flashes","Reduce flashes"),t("Suaviza golpes e pisos perigosos.","Soften hits and hazardous floors."),
+             t("O dano, o som e o ritmo continuam iguais.","Damage, sound and timing stay the same."),{toggles[0],toggles[1]},m.preview_flashes,m.reduce_flashes},
+            {t("Interface do jogo","Game windows"),t("Troque sem sair da janela atual.","Switch in place while playing."),
+             t("Veja os atalhos em Controles.","See shortcuts under Controls."),{t("Original","Original"),t("Nova","Enhanced")},m.preview_enhanced,m.enhanced},
+            {t("Visão das batalhas","Battle view"),t("As batalhas originais, vistas em 3D.","The original battles, seen in 3D."),
+             t("Regras, ritmo e som não mudam.","Rules, pace and sound do not change."),views,m.preview_battle,m.battle_3d},
+            {t("Visão da exploração","Exploration view"),t("Canos, paredes e máquinas ganham volume.","Pipes, walls and machines gain depth."),
+             t("O chão e o grupo ficam no mesmo lugar.","The ground and the party stay in place."),views,m.preview_field,m.field_3d},
+            {t("Qualidade do 3D","3D quality"),t("Leve pede menos da placa de vídeo.","Light asks less of the graphics card."),
+             t("Sem reflexos, brilho e bordas suaves.","No reflections, glow or smooth edges."),{t("Alta","High"),t("Leve","Light")},m.preview_light,m.battle_light}};
+        const auto page=scenes?std::span(rows).subspan(5):std::span(rows).first(5);
+        const int top=small?44:64,step=small?25:31;
         if(!categories) {
-            const Text helps[]{t("Alt + Enter alterna durante o jogo.","Alt + Enter toggles fullscreen during play."),
-                t("Suaviza golpes e pisos perigosos.","Soften hits and hazardous floors."),
-                t("Troque sem sair da janela atual.","Switch in place while playing."),
-                t("As batalhas originais, vistas em 3D.","The original battles, seen in 3D."),
-                t("Canos, paredes e máquinas ganham volume.","Pipes, walls and machines gain depth."),
-                t("Leve pede menos da placa de vídeo.","Light asks less of the graphics card.")};
-            const Text details[]{t("A imagem do jogo permanece em 320 × 224 pixels.","The game picture stays at 320 × 224 pixels."),
-                t("O dano, o som e o ritmo continuam iguais.","Damage, sound and timing stay the same."),
-                t("Veja os atalhos em Controles.","See shortcuts under Controls."),
-                t("Regras, ritmo e som não mudam.","Rules, pace and sound do not change."),
-                t("O chão e o grupo ficam no mesmo lugar.","The ground and the party stay in place."),
-                t("Sem reflexos, brilho e bordas suaves.","No reflections, glow or smooth edges.")};
-            help=helps[row];
-            detail=details[row];
+            help=page[row].help;
+            detail=page[row].detail;
             select(small?12:210,top+step*m.row.position(),small?296:544,small?21:28);
         }
-        for(unsigned j=0;j<6;++j) {
-            bool active=!categories && j==row;
-            double y=top+step*int(j);
+        for(unsigned j=0;j<page.size();++j) {
+            const auto& q=page[j];
+            const bool active=!categories && j==row,changed=q.choice!=q.saved;
+            const double y=top+step*int(j);
             lamp(small?19:219,y,active);
-            auto end=text(titles[j],small?42:244,y,small?18:20,active?cyan:white,small?148:226);
-            if(choices[j]!=saved[j]) jewel(end+10,y);
-            const auto list=lists[j];
+            auto end=text(q.title,small?42:241,y,small?18:20,active?cyan:white,small?142:166);
+            if(changed) jewel(end+10,y);
+            const auto percent=std::to_string(q.choice)+"%";
             if(small) {
                 if(active) {text("<",201,y,18,white,12);text(">",293,y,18,white,12);}
-                text(list[choices[j]],252,y,18,active?cyan:white,77,1);
-            } else for(unsigned k=0;k<2;++k) {
-                int x=498+k*122;
-                pill(x,y,118,list[k],choices[j]==k);
-                if(choices[j]!=saved[j] && k==saved[j]) line(x+4,y+11,x+114,y+11,white,2);
+                text(q.list.empty()?Text(percent):q.list[q.choice],252,y,18,active?cyan:white,77,1);
+            } else if(q.list.empty()) {
+                for(unsigned k=0;k<10;++k) {
+                    const double x=432+24.5*k,tall=6+1.4*k;
+                    box(x,y+10-tall,20,tall,10*k<q.choice?cyan:0x173a62);
+                    if(changed && 10*(k+1)==q.saved) box(x,y+11,20,2,white);
+                }
+                text(percent,741,y,19,active?cyan:white,56,2);
+            } else {
+                const int n=int(q.list.size()),width=315/n;
+                for(int k=0;k<n;++k) {
+                    const int x=428+k*width;
+                    pill(x,y,width-4,q.list[k],int(q.choice)==k);
+                    if(changed && k==int(q.saved)) line(x+4,y+11,x+width-8,y+11,white,2);
+                }
             }
         }
         if(!small) {
             shape(236,226,150,86,6,0x16263d,0x16263d,0x6395c0);
             box(241,231,140,76,0x030619);
-            auto preview=rect(m.preview?258:266,m.preview?232:238,m.preview?106:90,m.preview?74:63);
+            const double tall=m.preview?74:63,wide=tall*320/224*(m.preview_size==PictureSize::Television?32/35.:1);
+            auto preview=rect(311-wide/2,269-tall/2,wide,tall);
             if(game) SDL_RenderCopy(r,game,nullptr,&preview);
             else {
                 SDL_Rect sky{110,0,640,448};
                 SDL_RenderCopy(r,art,&sky,&preview);
             }
-            const bool battles=!categories && row==3,depth=!categories && row>2;
+            const bool battles=!categories && scenes && row==1,depth=!categories && scenes && row>0;
             text(depth?"3D":t("PRÉVIA","PREVIEW"),412,250,17,cyan,276);
             text(battles?t("A cena ocupa a janela inteira.","The scene fills the whole window."):
                  depth?t("Dungeons, com luz e sombra.","Dungeons, with light and shadow."):
-                         t("Imagem inteira, sem distorções.","Full picture, no stretching."),412,275,19,ice,316);
+                 !scenes && !categories && row==2?t("O efeito aparece ao voltar ao jogo.","The effect shows when you return to play."):
+                         t("Imagem inteira, sem cortes.","The full picture, nothing cut."),412,275,19,ice,316);
         }
     } else if(!video && (!small || !categories)) {
         const int top=small?42:68,step=small?22:42;
@@ -772,8 +798,7 @@ void Canvas::draw() {
     ox=(w-(small?320:796)*scale)*.5;
     oy=(h-(small?224:448)*scale)*.5;
     if(game) {
-        int n=std::max(1,std::min(w/320,h/224));
-        SDL_Rect dest{(w-320*n)/2,(h-224*n)/2,320*n,224*n};
+        const auto dest=picture_area(w,h,m.preview_size);
         SDL_RenderCopy(r,game,nullptr,&dest);
     } else {
         if(small) sprite({132,0,640,448},0,0,320,224);
@@ -813,7 +838,11 @@ void Artwork::windows(SDL_Renderer* r,SDL_Texture* game,SDL_Rect dest,std::span<
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     const Menu menu{};
     Canvas c{r,sheet,menu,game};
-    c.scale=dest.w/320.;
+    c.scale=dest.h/224.;
+    c.narrow=dest.w/320./c.scale;
+    // The game picture may come enlarged.
+    int tw=320,th=224;
+    if(game) SDL_QueryTexture(game,nullptr,nullptr,&tw,&th);
     c.ox=dest.x;
     c.oy=dest.y;
     for(auto& d:draws) {
@@ -823,10 +852,7 @@ void Artwork::windows(SDL_Renderer* r,SDL_Texture* game,SDL_Rect dest,std::span<
         case Dim: c.fill(c.rect(x,y,w,h),0,Uint8(d.color));break;
         case Shade: c.fill(c.rect(x,y,w,h),0x00091c,136);break;
         case Backing: case Gauge: c.box(x,y,w,h,d.color);break;
-        case Panel:
-            c.box(x,y,w,h,0x03132b);
-            c.shape(x,y,w,h,3,0x10315b,0x061633,0x669aca);
-            break;
+        case Panel: c.shape(x,y,w,h,panel_cut,0x10315b,0x061633,0x669aca);break;
         case Highlight: c.shape(x,y,w,h,2.5,0x99fff0,0x54cfdc,0x8effee,true);break;
         case Previous: c.shape(x,y,w,h,2.5,0x175071,0x134665,0x175071,true);break;
         case Line: c.line(x,y,x+w,y+h,d.color);break;
@@ -840,7 +866,7 @@ void Artwork::windows(SDL_Renderer* r,SDL_Texture* game,SDL_Rect dest,std::span<
         case Text: c.text(d.value,x,y,h,d.color,w,d.align);break;
         case Picture:
             if(game) {
-                SDL_Rect src{int(x),int(y),int(w),int(h)},dst=c.rect(x,y,w,h);
+                SDL_Rect src{int(x)*tw/320,int(y)*th/224,int(w)*tw/320,int(h)*th/224},dst=c.rect(x,y,w,h);
                 SDL_RenderCopy(r,game,&src,&dst);
             }
             break;

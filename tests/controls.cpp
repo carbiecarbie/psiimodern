@@ -160,6 +160,60 @@ struct DeliveryProof {
         display.enqueue(buffer);
         CHECK(display.activity[display.reported-1].frames==0);
     }
+    // Volume works after the queue. Full volume may not touch a sample.
+    static void loudness(Display& display) {
+        Block in{},out{};
+        for(int i=0;i<512;++i) in[i]={std::int16_t(i%2?-32768:32767),std::int16_t(i*64-16384)};
+        auto hear=[&] {display.enqueue(in);read(display,out);return out;};
+        CHECK(hear()==in && hear()==in);
+        for(unsigned volume:{50u,0u,30u,100u}) {
+            const auto before=out;
+            display.change_volume(volume);
+            const float start=display.gain,end=volume*volume/10000.f;
+            hear();
+            // The first sample barely moves, so a change never clicks.
+            CHECK(std::abs(out[0].left-in[0].left*start)<=32768.f/900 && before.size()==out.size());
+            for(int i=0;i<512;++i) CHECK(std::abs(out[i].left)<=std::abs(int(in[i].left)) && std::abs(out[i].right)<=std::abs(int(in[i].right)));
+            hear();hear();
+            CHECK(display.gain==end);
+            for(int i=0;i<512;++i) CHECK(std::abs(out[i].left-in[i].left*end)<=.51f && std::abs(out[i].right-in[i].right*end)<=.51f);
+            if(!volume) CHECK(out==Block{});
+        }
+        CHECK(hear()==in && !display.underruns);
+        // A player who starts with a low volume never hears a loud start.
+        display.consumed=display.written=0;
+        display.change_volume(10);
+        display.gain=1;
+        hear();
+        CHECK(std::abs(out[0].left)<=328 && display.gain==.01f);
+    }
+    // Every size keeps sharp pixels. Without OpenGL a saved tube stays in
+    // the settings and the plain picture stays on screen.
+    static void sizes(Display& display) {
+        for(unsigned i=0;i<display.pixels.size();++i) display.pixels[i]=0xff000000u|i*2654435761u>>8;
+        CHECK(!SDL_UpdateTexture(display.texture,nullptr,display.pixels.data(),320*4));
+        for(auto [w,h]:{std::pair{960,672},{1000,700},{1920,1080},{700,1100},{320,224}})
+            for(auto size:{app::PictureSize::Exact,app::PictureSize::Fit,app::PictureSize::Television}) {
+                SDL_SetWindowSize(display.window,w,h);
+                SDL_PumpEvents();
+                CHECK(display.drawable());
+                auto config=display.settings;
+                config.size=size;
+                config.tube=app::Tube::Monitor;
+                display.configure(config);
+                CHECK(!display.shaders && display.settings.tube==app::Tube::Monitor);
+                CHECK(!SDL_UpdateTexture(display.texture,nullptr,display.pixels.data(),320*4));
+                const auto at=display.viewport();
+                CHECK(at && !SDL_RenderClear(display.renderer) && display.picture(*at,nullptr));
+                std::vector<std::uint32_t> seen(at->w*at->h);
+                CHECK(!SDL_RenderReadPixels(display.renderer,&*at,SDL_PIXELFORMAT_ARGB8888,seen.data(),at->w*4));
+                if(at->w<640) continue; // below two output pixels some fall between
+                for(int y=0;y<224;++y) for(int x=0;x<320;++x) {
+                    const auto a=seen[int((y+.5)*at->h/224)*at->w+int((x+.5)*at->w/320)],b=display.pixels[320*y+x];
+                    for(int bit:{0,8,16}) CHECK(std::abs(int(a>>bit&255)-int(b>>bit&255))<=2);
+                }
+            }
+    }
     // No graphics card here. A refused change must leave a working window
     // with the same picture, and never touch sound or input. The real
     // renderers have their own program, graphics_checks.
@@ -339,6 +393,8 @@ void controls(const fs::path& dir) {
     { Display isolated(false);DeliveryProof::boundaries(isolated); }
     { Display isolated(false);DeliveryProof::exercise(isolated); }
     { Display isolated(false);DeliveryProof::renderers(isolated); }
+    { Display isolated(false);DeliveryProof::loudness(isolated); }
+    { Display isolated(false);DeliveryProof::sizes(isolated); }
     {
         Display display(false);
         SDL_VirtualJoystickDesc desc{};

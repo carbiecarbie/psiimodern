@@ -5,6 +5,23 @@
 
 namespace psii::app {
 
+namespace {
+// One line of the scene from a copy with the windows taken out.
+template<class Wanted> void redraw(Video& v,int y,std::span<std::uint32_t> pixels,Wanted wanted) {
+    scenery::Preview host;
+    v.line=y;
+    v.prepare_line(host);
+    for(int x=0;x<320;++x) {
+        if(!wanted(x) || scenery::window(v,x,y)) continue;
+        auto a=scenery::layer(v,0,x,y),b=scenery::layer(v,1,x,y);
+        auto sp=v.sprites[x];
+        auto top=a.ink && (a.priority || !b.ink || !b.priority)?a:b;
+        if(sp.ink && (sp.priority || !top.ink || !top.priority)) top=sp;
+        pixels[320*y+x]=scenery::color(v.palette[top.ink?top.ink:v.backdrop]);
+    }
+}
+}
+
 // Each field window saves the displaced plane A cells ($9468). Unwind
 // the stack on a private copy, newest first, including the moving strip.
 // Recompose only those cells so the gaps between the new panes show
@@ -37,23 +54,53 @@ bool GameWindows::Frame::restore_field(std::span<std::uint32_t> pixels) const {
     for(unsigned i=0;i<80;++i)
         if((v->word(v->table()+8*i+4)&2047)==0x5b6)
             v->sprite_cache[4*i]=v->sprite_cache[4*i+1]=0;
-    scenery::Preview host;
-    for(int y=0;y<224;++y) {
-        if(cells[y/8].none()) continue;
-        v->line=y;
-        v->prepare_line(host);
-        for(int col=0;col<40;++col) if(cells[y/8][col]) {
-            for(int x=8*col;x<8*col+8;++x) {
-                if(scenery::window(*v,x,y)) continue;
-                auto a=scenery::layer(*v,0,x,y),b=scenery::layer(*v,1,x,y);
-                auto sp=v->sprites[x];
-                auto top=a.ink && (a.priority || !b.ink || !b.priority)?a:b;
-                if(sp.ink && (sp.priority || !top.ink || !top.priority)) top=sp;
-                pixels[320*y+x]=scenery::color(v->palette[top.ink?top.ink:v->backdrop]);
-            }
-        }
-    }
+    for(int y=0;y<224;++y) if(cells[y/8].any())
+        redraw(*v,y,pixels,[&](int x) {return cells[y/8][x/8];});
     return true;
+}
+
+// Where a cut corner lies over one of the original windows, show the scene
+// behind that window. The original keeps the part it covered.
+void GameWindows::Frame::clear_corners(std::span<std::uint32_t> pixels) const {
+    if(pixels.size()!=320*224) return;
+    const auto& src=s.video;
+    std::array<std::bitset<320>,224> corners{};
+    std::unique_ptr<Video> v;
+    auto place=[&](unsigned k,int x,int y) {
+        return (k?0xe000u:0xc000u)+128*(((y+src.scroll[k])>>3)&31)+2*(((x-src.hscroll[k])>>3)&63);
+    };
+    auto clear=[&](int x,int y) {
+        if(x<0 || y<0 || x>=320 || y>=224) return;
+        for(unsigned k:{0u,1u}) {
+            const auto pos=place(k,x,y);
+            if((src.ram[pos]&7)!=5) continue;
+            if(!v) v=std::make_unique<Video>(src);
+            corners[y].set(x);
+            unsigned name=0;
+            for(int i=std::min(16,int(depth))-1;i>=0;--i) {
+                const auto id=stack(i);
+                if(!id || id>=ui.panels.size() || panel(id).plane!=k) continue;
+                const auto b=panel(id).box;
+                const unsigned record=0xdf00+16*i,w=b.w/8,h=b.h/8;
+                if(x<b.x || y<b.y || x>=b.x+b.w || y>=b.y+b.h || s.word(record+10)+1!=w || s.word(record+12)+1!=h) continue;
+                const unsigned saved=s.word(record+4)+2*(unsigned(y-b.y)/8*w+unsigned(x-b.x)/8);
+                if(saved<0x8000) name=s.word(saved);
+            }
+            // A part that belongs to another window has no scene of its own.
+            if((name&0x700)==0x500) name=0;
+            v->ram[pos]=name>>8;
+            v->ram[pos+1]=name;
+        }
+    };
+    for(auto& d:ui.list) if(d.kind==D::Panel)
+        for(int j=0;j<panel_cut;++j) for(int i=0;i+j<panel_cut;++i)
+            for(int x:{int(d.x)+i,int(d.x+d.w)-1-i}) for(int y:{int(d.y)+j,int(d.y+d.h)-1-j}) clear(x,y);
+    if(!v) return;
+    for(unsigned i=0;i<80;++i)
+        if((v->word(v->table()+8*i+4)&0x700)==0x500)
+            v->sprite_cache[4*i]=v->sprite_cache[4*i+1]=0;
+    for(int y=0;y<224;++y) if(corners[y].any())
+        redraw(*v,y,pixels,[&](int x) {return corners[y][x];});
 }
 
 void GameWindows::Frame::people(unsigned id,Box b,View title,bool bags) {

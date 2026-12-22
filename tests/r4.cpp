@@ -246,11 +246,11 @@ void focus_and_pages() {
         CHECK(m.page==Page::Categories && m.draft==choice);
         m.press(Key::Down);m.press(Key::Confirm);m.press(Key::Left);
         CHECK(m.video() && m.preview && !m.fullscreen);
-        m.press(Key::Down);m.press(Key::Right);
+        m.press(Key::Up);m.press(Key::Right);
         CHECK(m.preview_flashes && !m.reduce_flashes);
         m.press(Key::Back);
         CHECK(m.category.selected()==1 && !m.preview && !m.fullscreen && !m.preview_flashes);
-        m.press(Key::Confirm);m.press(Key::Down);m.press(Key::Right);
+        m.press(Key::Confirm);m.press(Key::Up);m.press(Key::Right);
         CHECK(m.press(Key::Confirm)==Intent::ApplyVideo);
         m.applied_page();
         CHECK(m.reduce_flashes && !m.fullscreen && m.applied==choice);
@@ -262,7 +262,8 @@ void focus_and_pages() {
 void remap(const fs::path& root) {
     Menu m;
     m.open(Page::Categories);
-    m.press(Key::Down);m.press(Key::Down);m.press(Key::Confirm);
+    for(int i=0;i<3;++i) m.press(Key::Down);
+    m.press(Key::Confirm);
     CHECK(m.page==Page::Controls);
     m.press(Key::Confirm);m.press(Key::Down);CHECK(m.expanded);
     m.press(Key::Confirm);
@@ -457,7 +458,7 @@ void setup(const fs::path& dir) {
         Menu m;
         for(auto language:{Language::Portuguese,Language::English}) {
             m.language=language;
-            for(auto page:{Page::Setup,Page::Rejected,Page::Start,Page::Categories,Page::Rules,Page::Restore,Page::Video,Page::Controls,Page::Text}) {
+            for(auto page:{Page::Setup,Page::Rejected,Page::Start,Page::Categories,Page::Rules,Page::Restore,Page::Video,Page::Interface,Page::Controls,Page::Text}) {
                 m.open(page);
                 m.advance(.25);
                 art.draw(r,m);
@@ -482,19 +483,24 @@ void setup(const fs::path& dir) {
             Artwork art(renderer);
             if(std::getenv("PSII_UI_SHOTS")) {
                 for(auto language:{Language::Portuguese,Language::English}) {
-                    for(unsigned screen=0;screen<7;++screen) {
+                    for(unsigned screen=0;screen<11;++screen) {
                         Menu page;
                         page.language=language;
                         page.open(Page::Categories);
-                        if(screen==6) page.press(Key::Down);
+                        if(screen>=6) for(unsigned i=0;i<(screen==6 || screen==10?2u:1u);++i) page.press(Key::Down);
                         else if(screen>=3) page.press(Key::Up);
-                        else if(screen) {page.press(Key::Down);page.press(Key::Down);}
-                        page.press(Key::Confirm);
+                        else if(screen) for(int i=0;i<3;++i) page.press(Key::Down);
+                        if(screen!=10) page.press(Key::Confirm);
                         if(!screen) page.press(Key::Right);
                         if(screen==2) {page.press(Key::Confirm);page.press(Key::Down);}
                         if(screen==4) page.press(Key::Right);
                         if(screen==5) page.press(Key::Left);
                         if(screen==6) {page.press(Key::Up);page.press(Key::Up);page.press(Key::Right);}
+                        if(screen>=7 && screen<10) {
+                            // Size, tube and volume, each away from its default.
+                            for(unsigned i=6;i<screen;++i) page.press(Key::Down);
+                            for(unsigned i=7;i<=screen;++i) page.press(screen==9?Key::Left:Key::Right);
+                        }
                         page.advance(1);
                         art.draw(renderer,page);
                         SDL_RenderPresent(renderer);
@@ -628,7 +634,7 @@ struct Probe final : Output {
             } else if(action==Action::DirectMove) {
                 display.speed=2;
             } else if(action==Action::Remap) {
-                key(SDLK_F1);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);
+                key(SDLK_F1);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);
                 for(int i=0;i<8;++i) key(SDLK_UP);
                 key(SDLK_RETURN);
                 key(SDLK_F2);key(SDLK_o);
@@ -1160,7 +1166,7 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
     {
         Display display(false);
         key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);
-        key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);
+        key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);
         key(SDLK_RETURN);key(SDLK_DOWN); // expand movement and select Up
         key(SDLK_RETURN);key(SDLK_ESCAPE); // cancel a capture
         SDL_Event opening{};
@@ -1178,7 +1184,7 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
         key(SDLK_RSHIFT,KMOD_RSHIFT);
         for(int i=0;i<5;++i) key(SDLK_DOWN);
         key(SDLK_RETURN); // apply, then return to Game
-        key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
+        key(SDLK_UP);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
         key(SDLK_DOWN);key(SDLK_RIGHT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
         auto rom=display.launch(dir);
         CHECK(rom && rom->id()==selected->id() && read_profile(dir).gameplay->encounters==Options::twice);

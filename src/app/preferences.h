@@ -31,6 +31,8 @@ struct Bindings {
     }
     bool operator==(const Bindings&) const = default;
 };
+enum class PictureSize { Exact, Fit, Television };
+enum class Tube { Off, Monitor, Television };
 struct Settings {
     std::filesystem::path path;
     std::optional<Language> language;
@@ -41,6 +43,9 @@ struct Settings {
     bool reduce_flashes{},mapping{},enhanced{};
     bool battle_3d{},field_3d{};
     bool battle_light{};                // the lighter quality, for both
+    PictureSize size=PictureSize::Exact;
+    Tube tube=Tube::Off;
+    unsigned volume=100;                // 0 to 100 in steps of ten
     unsigned speed=1;
     std::optional<Options> gameplay;
     bool operator==(const Settings&) const = default;

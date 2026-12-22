@@ -232,6 +232,12 @@ Settings read_settings(const fs::path& directory) {
     value.battle_3d=take("battle-3d\n");
     value.battle_light=take("battle-light\n");
     value.field_3d=take("field-3d\n");
+    if(take("size fit\n")) value.size=PictureSize::Fit;
+    else if(take("size tv\n")) value.size=PictureSize::Television;
+    if(take("crt monitor\n")) value.tube=Tube::Monitor;
+    else if(take("crt tv\n")) value.tube=Tube::Television;
+    for(unsigned n=0;n<100;n+=10)
+        if(take("volume "+std::to_string(n)+"\n")) {value.volume=n;break;}
     if(modern) {
         if(!take("gameplay ")) return {};
         if(take("4 ")) value.speed=4;
@@ -270,7 +276,8 @@ bool write_settings(const fs::path& directory,const Settings& value) {
     if(!safe(value.path) || !safe(value.text_path) || !safe(value.pack_path) ||
        (value.edition==Edition::TecToy && !both) ||
        (value.edition==Edition::NewPortuguese && !packed) ||
-       unsigned(value.edition)>unsigned(Edition::NewPortuguese)) return false;
+       unsigned(value.edition)>unsigned(Edition::NewPortuguese) ||
+       value.volume>100 || value.volume%10) return false;
     // Preserve all three existing formats for profiles without a pack.
     std::string text(both?bilingual:version);
     if(value.gameplay) text=std::string(unified)+(both?"two\n":"one\n");
@@ -304,6 +311,9 @@ bool write_settings(const fs::path& directory,const Settings& value) {
     if(value.battle_3d) text+="battle-3d\n";
     if(value.battle_light) text+="battle-light\n";
     if(value.field_3d) text+="field-3d\n";
+    if(value.size!=PictureSize::Exact) text+=value.size==PictureSize::Fit?"size fit\n":"size tv\n";
+    if(value.tube!=Tube::Off) text+=value.tube==Tube::Monitor?"crt monitor\n":"crt tv\n";
+    if(value.volume!=100) text+="volume "+std::to_string(value.volume)+"\n";
     if(value.gameplay) {
         auto o=*value.gameplay;
         if(!o.valid() || o!=Options{o.encounters,o.experience,o.meseta} ||
