@@ -2,7 +2,7 @@
 
 <h3 align="center">🌐 <a href="README.pt-BR.md">Ler em português do Brasil</a></h3>
 
-**[Download for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip)** · [Player guide](docs/play.md) · [What's new in 1.1](docs/release.md)
+**[Download for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip)** · [Download the 1.1.0 trailer (MP4, 40 seconds)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Trailer-EN.mp4) · [Player guide](docs/play.md) · [What's new in 1.1](docs/release.md)
 
 Play **Phantasy Star II** on Windows, from Rolf’s dream to the end of the adventure. In version 1.1, you can **battle and explore in 3D** with the original Mega Drive and Genesis artwork.
 
