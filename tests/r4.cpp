@@ -274,6 +274,9 @@ void remap(const fs::path& root) {
     CHECK(!m.capture_time);
     m.connected=true;
     m.press(Key::Confirm);m.capture(SDL_CONTROLLER_BUTTON_LEFTSTICK);
+    CHECK(m.conflict==BattleKey);
+    m.press(Key::Right);m.press(Key::Confirm);
+    CHECK(m.edited.controller[0]==SDL_CONTROLLER_BUTTON_LEFTSTICK);
     m.press(Key::Up);m.press(Key::Up);m.press(Key::Up);m.press(Key::Confirm);
     CHECK(m.edited.controller==Bindings{}.controller && m.edited.keyboard!=Bindings{}.keyboard);
     m.press(Key::Back);
@@ -283,8 +286,8 @@ void remap(const fs::path& root) {
     fs::create_directory(dir);
     Settings original,next;
     next.language=Language::Portuguese;
-    next.bindings.keyboard={4,5,6,7,8,9,10,11,12,SDL_SCANCODE_TAB,SDL_SCANCODE_M,SDL_SCANCODE_V,SDL_SCANCODE_Z};
-    next.bindings.controller={9,10,7,8,0,1,2,3,6,4,14,13,12};
+    next.bindings.keyboard={4,5,6,7,8,9,10,11,12,SDL_SCANCODE_TAB,SDL_SCANCODE_M,SDL_SCANCODE_V,SDL_SCANCODE_Z,SDL_SCANCODE_Y};
+    next.bindings.controller={9,10,7,8,0,1,2,3,6,4,14,13,12,11};
     CHECK(publish(dir,original,next)==Result::Saved && read_settings(dir)==next);
     auto bad=next;
     bad.bindings.keyboard[0]=SDL_SCANCODE_F12;
@@ -471,17 +474,19 @@ void setup(const fs::path& dir) {
             Artwork art(renderer);
             if(std::getenv("PSII_UI_SHOTS")) {
                 for(auto language:{Language::Portuguese,Language::English}) {
-                    for(unsigned screen=0;screen<6;++screen) {
+                    for(unsigned screen=0;screen<7;++screen) {
                         Menu page;
                         page.language=language;
                         page.open(Page::Categories);
-                        if(screen>=3) page.press(Key::Up);
+                        if(screen==6) page.press(Key::Down);
+                        else if(screen>=3) page.press(Key::Up);
                         else if(screen) {page.press(Key::Down);page.press(Key::Down);}
                         page.press(Key::Confirm);
                         if(!screen) page.press(Key::Right);
                         if(screen==2) {page.press(Key::Confirm);page.press(Key::Down);}
                         if(screen==4) page.press(Key::Right);
                         if(screen==5) page.press(Key::Left);
+                        if(screen==6) {page.press(Key::Up);page.press(Key::Up);page.press(Key::Right);}
                         page.advance(1);
                         art.draw(renderer,page);
                         SDL_RenderPresent(renderer);
@@ -615,14 +620,14 @@ struct Probe final : Output {
                 display.speed=2;
             } else if(action==Action::Remap) {
                 key(SDLK_F1);key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);
-                for(int i=0;i<7;++i) key(SDLK_UP);
+                for(int i=0;i<8;++i) key(SDLK_UP);
                 key(SDLK_RETURN);
                 key(SDLK_F2);key(SDLK_o);
                 key(SDLK_RIGHT);key(SDLK_RETURN);
                 button(SDL_CONTROLLER_BUTTON_Y);
                 // Y belongs to the interface shortcut. Accept the swap.
                 key(SDLK_RIGHT);key(SDLK_RETURN);
-                for(int i=0;i<6;++i) key(SDLK_DOWN);
+                for(int i=0;i<7;++i) key(SDLK_DOWN);
                 key(SDLK_RETURN);key(SDLK_ESCAPE);
             } else if(action==Action::Shortcuts) {
                 key(SDLK_F2);key(SDLK_F3);key(SDLK_F4);
@@ -1158,11 +1163,11 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
         opening.type=SDL_KEYUP;
         CHECK(SDL_PushEvent(&opening)==1);
         key(SDLK_w);
-        for(int i=0;i<6;++i) key(SDLK_UP);
+        for(int i=0;i<7;++i) key(SDLK_UP);
         key(SDLK_RETURN);
         key(SDLK_q,KMOD_LSHIFT); // modified letters stay unavailable
         key(SDLK_RSHIFT,KMOD_RSHIFT);
-        for(int i=0;i<4;++i) key(SDLK_DOWN);
+        for(int i=0;i<5;++i) key(SDLK_DOWN);
         key(SDLK_RETURN); // apply, then return to Game
         key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
         key(SDLK_DOWN);key(SDLK_RIGHT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);

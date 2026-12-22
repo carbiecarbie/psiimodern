@@ -48,18 +48,10 @@ Display::Display(bool measure):test(measure) {
         window=SDL_CreateWindow("PSIIModern",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
                                 test?320:960,test?224:672,test?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
         check(window);
-        renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
-        if(!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
-        check(renderer);
         // The UI works in output pixels. Only the game image is integer scaled.
         SDL_SetWindowMinimumSize(window,320,224);
-        texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,224);
-        check(texture);
-        SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest);
-        if(!test) {
-            open_controller();
-            artwork=std::make_unique<app::Artwork>(renderer);
-        }
+        if(!build(app::Backend::Standard,!test)) check(build(app::Backend::Software,!test));
+        if(!test) open_controller();
         SDL_AudioSpec spec{},got{};
         spec.freq=Mixer::rate;spec.format=AUDIO_S16SYS;spec.channels=2;
         spec.samples=512;spec.userdata=this;spec.callback=callback;
@@ -80,11 +72,153 @@ void Display::close() {
         if(underruns.load() || (test && playing)) report_delivery();
     }
     if(controller) SDL_GameControllerClose(controller);
-    artwork.reset();
-    if(texture) SDL_DestroyTexture(texture);
-    if(renderer) SDL_DestroyRenderer(renderer);
+    teardown();
     if(window) SDL_DestroyWindow(window);
     SDL_Quit();
+}
+
+// Everything that belongs to one renderer, together or not at all.
+bool Display::build(app::Backend kind,bool art) {
+    renderer=app::create_renderer(window,kind);
+    try {
+        check(renderer);
+        texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,224);
+        check(texture);
+        SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest);
+        // Pause, map and bags draw the last picture again without the game.
+        check(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)==0);
+        if(art) artwork=std::make_unique<app::Artwork>(renderer);
+        if(kind==app::Backend::Shaders) {
+            shaders=std::make_unique<app::ShaderPass>(renderer);
+            layer=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,224);
+            check(layer && !SDL_SetTextureBlendMode(layer,SDL_BLENDMODE_BLEND));
+            SDL_SetTextureScaleMode(layer,SDL_ScaleModeNearest);
+        }
+    } catch(const std::exception& e) {
+        const std::string reason=e.what();
+        teardown();
+        SDL_SetError("%s",reason.c_str());
+        std::cerr<<"Cannot prepare the "<<(kind==app::Backend::Shaders?"shader":
+                    kind==app::Backend::Standard?"standard":"software")<<" renderer: "<<reason<<'\n';
+        return false;
+    }
+    // The map relies on the blend mode left by the last screen or panel.
+    SDL_SetRenderDrawBlendMode(renderer,blend);
+    // Resets reported by the previous renderer no longer concern anyone.
+    SDL_FlushEvents(SDL_RENDER_TARGETS_RESET,SDL_RENDER_DEVICE_RESET);
+    backend=kind;
+    return true;
+}
+// The first picture of a new renderer can take 100 ms, longer than the
+// sound queue lasts. Show the last one again before play continues, and
+// send it through the pass so its shaders are ready too.
+bool Display::replace(app::Backend kind,bool art) {
+    if(!build(kind,art)) return false;
+    const auto dest=viewport();
+    SDL_SetRenderDrawColor(renderer,0,0,0,255);
+    if(dest && !SDL_RenderClear(renderer) && (!shaders || (shaders->draw(pixels,*dest) &&
+           shaders->draw(app::rehearsal(),*dest,1,!settings.battle_light) && !SDL_RenderClear(renderer))) &&
+       !SDL_RenderCopy(renderer,texture,nullptr,&*dest) && !SDL_RenderFlush(renderer)) {
+        SDL_RenderPresent(renderer);
+        if(!shaders) return true;
+        // OpenGL can leave work for the picture after that. Reading a pixel
+        // back waits for it here, where a delay is harmless. Direct3D 9 has
+        // no such delay, and SDL cannot read from it after a lost device.
+        std::uint32_t pixel;
+        const SDL_Rect corner{0,0,1,1};
+        if(!shaders->lost() && !SDL_RenderClear(renderer) &&
+           !SDL_RenderReadPixels(renderer,&corner,SDL_PIXELFORMAT_ARGB8888,&pixel,4)) return true;
+    }
+    std::cerr<<"Cannot draw with the new renderer: "<<SDL_GetError()<<'\n';
+    teardown();
+    return false;
+}
+// Destroying the renderer also frees its textures. Let their owners go
+// first, while the drawing context is still valid.
+void Display::teardown() {
+    shaders.reset();
+    artwork.reset();
+    for(auto* t:{&texture,&layer}) {
+        if(*t) SDL_DestroyTexture(*t);
+        *t=nullptr;
+    }
+    if(renderer) {
+        SDL_GetRenderDrawBlendMode(renderer,&blend);
+        SDL_DestroyRenderer(renderer);
+    }
+    renderer=nullptr;
+}
+// Changing renderer can take longer than the sound queue lasts, so play
+// waits. flush() resumes it, as after a change of display mode. True only
+// when the requested kind is ready.
+bool Display::rebuild(bool with_shaders) {
+    const bool art=artwork!=nullptr;
+    const bool active=SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS;
+    if(running) stop_audio();
+    teardown();
+    skip_upload=0;
+    const bool ready=with_shaders && replace(app::Backend::Shaders,art);
+    if(!ready && !replace(app::Backend::Standard,art) && !replace(app::Backend::Software,art))
+        return no_display();
+    if(active) SDL_RaiseWindow(window);
+    if(skipped && running) upload(running->live_video(),false);
+    return ready==with_shaders;
+}
+// Nothing can draw. Leave through the ordinary exit, which stores the
+// settings. The cartridge save is already on disk.
+bool Display::no_display() {
+    teardown();
+    error("Não foi possível recuperar a imagem. O jogo será fechado. Seu último save está guardado.",
+          "Cannot recover the display. The game will close. Your last save is safe.");
+    quit=true;
+    return false;
+}
+// Step down after a drawing failure. The usual renderer gets two chances
+// to come back. If it fails again soon, SDL's software drawing takes over.
+bool Display::recover() {
+    // A terminal or a message box can block for longer than the queue lasts.
+    if(running) stop_audio();
+    std::cerr<<"Display failure: "<<SDL_GetError()<<'\n';
+    if(backend==app::Backend::Software) return no_display();
+    if(presented-recovered_at>600) recoveries=0;
+    recovered_at=presented;
+    if(++recoveries<3) {rebuild(false);return renderer!=nullptr;}
+    const bool art=artwork!=nullptr;
+    teardown();
+    skip_upload=0;
+    return replace(app::Backend::Software,art) || no_display();
+}
+void Display::show() {
+    SDL_RenderPresent(renderer);
+    ++presented;
+    // Present reports nothing. Ask the driver itself.
+    if(shaders && shaders->lost()) {
+        SDL_SetError("Graphics driver reset");
+        recover();
+    }
+    drawable();
+}
+// After a lost device SDL's textures are empty shells, and Direct3D 11
+// crashes on them. Presenting or resizing the window can lose it. Every
+// screen asks here before it draws, whatever else waits in the queue.
+bool Display::drawable() {
+    SDL_Event e;
+    while(renderer && SDL_PeepEvents(&e,1,SDL_GETEVENT,SDL_RENDER_TARGETS_RESET,SDL_RENDER_DEVICE_RESET)>0)
+        renderer_event(e);
+    return renderer!=nullptr;
+}
+bool Display::renderer_event(const SDL_Event& e) {
+    if(e.type!=SDL_RENDER_DEVICE_RESET && e.type!=SDL_RENDER_TARGETS_RESET) return false;
+    if(!renderer) return true;
+    if(e.type==SDL_RENDER_DEVICE_RESET) {
+        SDL_SetError("Graphics device reset");
+        recover();
+    } else if(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)) {
+        // The textures survive this one. Send the picture again in case its
+        // contents did not, for the screens that reuse it.
+        recover();
+    }
+    return true;
 }
 Display::~Display() {close();}
 
@@ -192,11 +326,19 @@ void Display::present(const Video& v,std::span<const Stereo> samples,unsigned ra
     enqueue(samples,rate);
     if(maps && running)
         if(auto* book=maps->active()) trail.sample(*running,*book);
+    if(settings.battle_3d && shaders && running && text && !battle) battle=std::make_unique<Battle>();
+    if(battle) {
+        // Every frame, even one that will not be drawn. A blow is short.
+        battle->reader.observe(running->state());
+        ++battle->frames;
+        battle->rate=rate;
+    }
     if(skip_upload && rate>1) { --skip_upload;skipped=true;return; }
     skip_upload=rate-1;
     upload(v);
 }
 void Display::upload(const Video& v,bool settled) {
+    if(!drawable()) return;
     skipped=false;
     for(unsigned y=0;y<224;y++) for(unsigned x=0;x<320;x++) {
         const unsigned src=x*v.columns()/320;
@@ -213,14 +355,104 @@ void Display::upload(const Video& v,bool settled) {
     if(text && running && text->translation() && !(enhanced && !running->state().byte(0xf600)))
         text->paint(*running,pixels,color(v.palette[1]),color(v.palette[11]));
     const auto* panes=enhanced?&windows.compose(running->state(),*text,-1,pixels):nullptr;
-    check(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)==0);
+    // In a pause the state may be halfway through a change. Keep the last scene.
+    if(battle && settled) stage_battle(panes,text && text->translation() && !enhanced);
+    while(!draw(v,settled,panes)) if(!recover()) return;
+    show();
+}
+// Take the finished frame apart and direct it. Whatever the reader does not
+// recognize stays with the original picture.
+void Display::stage_battle(const app::WindowList* panes,bool translated) {
+    auto& b=*battle;
+    const auto& s=running->state();
+    const bool wanted=settings.battle_3d && shaders;
+    const auto frames=std::max(1u,std::exchange(b.frames,0u));
+    b.staged=false;
+    if(!b.reader.read(s,text->cartridge(),b.picture)) {
+        b.director.reset();
+        // A battle that starts later opens in the chosen view. Only a
+        // change of mind during one turns the picture into the other.
+        if(!app::BattleReader::recognizes(s)) {
+            b.depth=wanted;
+            if(!wanted) battle.reset();
+        }
+        return;
+    }
+    const float seconds=float(frames)/(60*b.rate);
+    b.depth=std::clamp(b.depth+(wanted?seconds:-seconds)/.7f,0.f,1.f);
+    if(b.depth==0) {
+        b.director.reset();
+        if(!wanted) battle.reset();
+        return;
+    }
+    b.director.update(b.picture,frames,seconds,settings.reduce_flashes);
+    if(translated)
+        text->paint(*running,b.picture.interface,color(s.video.palette[1]),color(s.video.palette[11]));
+    b.windowed=panes;
+    if(panes) app::GameWindows::over_scene(*panes,b.panes,b.picture.interface);
+    b.staged=true;
+}
+bool Display::draw_battle(const SDL_Rect& dest) {
+    auto& b=*battle;
+    const float k=b.depth*b.depth*(3-2*b.depth);
+    auto rest=[&](float end) {const float t=std::min(1.f,k/end);return Uint8(255*(1-t*t*(3-2*t))+.5f);};
+    if(!shaders->draw(b.director.stage(),dest,k,!settings.battle_light)) return false;
+    ++staged_frames;
+    // Start from the original picture and its black borders.
+    if(const auto a=rest(.12f)) {
+        SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
+        SDL_SetTextureAlphaMod(texture,a);
+        const bool copied=!SDL_RenderCopy(renderer,texture,nullptr,&dest);
+        SDL_SetTextureAlphaMod(texture,255);
+        SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE);
+        if(!copied) return false;
+    }
+    if(const auto a=rest(.5f)) {
+        int w{},h{};
+        if(SDL_GetRendererOutputSize(renderer,&w,&h)) return false;
+        SDL_BlendMode old{};
+        SDL_GetRenderDrawBlendMode(renderer,&old);
+        SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer,0,0,0,a);
+        const int right=dest.x+dest.w,low=dest.y+dest.h;
+        const SDL_Rect bars[]{{0,0,w,dest.y},{0,low,w,h-low},{0,dest.y,dest.x,dest.h},{right,dest.y,w-right,dest.h}};
+        for(auto& bar:bars) if(bar.w>0 && bar.h>0 && SDL_RenderFillRect(renderer,&bar)) return false;
+        SDL_SetRenderDrawBlendMode(renderer,old);
+    }
+    return !SDL_UpdateTexture(layer,nullptr,b.picture.interface.data(),320*4) &&
+           !SDL_RenderCopy(renderer,layer,nullptr,&dest);
+}
+// Ask for the 3D view. The first time this changes the renderer, which holds
+// play for a moment. Without OpenGL 3.3 the original view stays.
+bool Display::choose_battle(bool on) {
+    if(!on || shaders) return on;
+    if(rebuild(true)) return true;
+    if(!quit) error("As batalhas em 3D precisam de OpenGL 3.3, que não está disponível neste computador. A visão original continua.",
+                    "3D battles need OpenGL 3.3, which is not available on this computer. The original view stays.");
+    return false;
+}
+// The largest whole multiple of the original picture, centered.
+std::optional<SDL_Rect> Display::viewport() const {
     int width{},height{};
-    check(SDL_GetRendererOutputSize(renderer,&width,&height)==0);
+    if(SDL_GetRendererOutputSize(renderer,&width,&height)) return {};
     int n=std::max(1,std::min(width/320,height/224));
-    SDL_Rect dest{(width-320*n)/2,(height-224*n)/2,320*n,224*n};
+    return SDL_Rect{(width-320*n)/2,(height-224*n)/2,320*n,224*n};
+}
+bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
+    if(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)) return false;
+    const auto place=viewport();
+    if(!place) return false;
+    const auto dest=*place;
+    const int n=dest.w/320;
     SDL_SetRenderDrawColor(renderer,0,0,0,255);
-    check(SDL_RenderClear(renderer)==0);
-    check(SDL_RenderCopy(renderer,texture,nullptr,&dest)==0);
+    if(SDL_RenderClear(renderer)) return false;
+    if(shaders && battle && battle->staged) {
+        if(!draw_battle(dest)) return false;
+        panes=battle->windowed?&battle->panes:nullptr;
+    } else if(shaders && shaded) {
+        if(!shaders->draw(pixels,dest)) return false;
+        ++shaded_frames;
+    } else if(SDL_RenderCopy(renderer,texture,nullptr,&dest)) return false;
     if(panes) artwork->windows(renderer,texture,dest,*panes);
     if(running && !held && !test && v.display()) {
         const auto now=Clock::now();
@@ -229,6 +461,8 @@ void Display::upload(const Video& v,bool settled) {
             app::WindowDraw note[]{
                 {app::WindowDraw::Panel,4,4,101,18},
                 {app::WindowDraw::Text,54,13,91,11,0x8effee,
+                 battle_notice?(settings.battle_3d?(pt?"Batalhas em 3D":"3D battles"):
+                                                   (pt?"Batalhas originais":"Original battles")):
                  settings.enhanced?(pt?"Interface nova":"Enhanced"):(pt?"Interface original":"Original"),1}};
             artwork->windows(renderer,texture,dest,note);
         }
@@ -256,17 +490,16 @@ void Display::upload(const Video& v,bool settled) {
             }
             SDL_Rect box{dest.x+badge_x*n,dest.y+badge_y*n,20*n,8*n};
             SDL_SetRenderDrawColor(renderer,0,0,0,255);
-            check(SDL_RenderFillRect(renderer,&box)==0);
+            if(SDL_RenderFillRect(renderer,&box)) return false;
             SDL_SetRenderDrawColor(renderer,255,255,255,255);
             for(int i=0;i<2;++i) for(int y=0;y<7;++y) for(int x=0;x<5;++x)
                 if(glyphs[i?3:speed/2][y]&(16>>x)) {
                     SDL_Rect dot{box.x+(3+8*i+x)*n,box.y+y*n,n,n};
-                    check(SDL_RenderFillRect(renderer,&dot)==0);
+                    if(SDL_RenderFillRect(renderer,&dot)) return false;
                 }
         }
     }
-    SDL_RenderPresent(renderer);
-    ++presented;
+    return true;
 }
 void Display::title(Options options) {
     if(!options.valid()) throw std::logic_error("Invalid window settings");
@@ -285,6 +518,11 @@ void Display::title(Options options) {
 }
 void Display::hold() {
     if(held) return;
+    stop_audio();
+    if(skipped && running) upload(running->live_video(),false);
+}
+void Display::stop_audio() {
+    if(held) return;
     if(playing) {
         SDL_PauseAudioDevice(audio,1);
         previous_callback={};
@@ -293,7 +531,6 @@ void Display::hold() {
         ++holds;
     }
     held=true;
-    if(skipped && running) upload(running->live_video(),false);
 }
 void Display::resume() {
     if(held && playing && !quit) {

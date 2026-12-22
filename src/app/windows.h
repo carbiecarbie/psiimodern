@@ -28,6 +28,9 @@ public:
     static Role role(unsigned id);
     static void dialogue(WindowList&,Box,const pt::Page&,unsigned visible);
     static bool can_inspect(const ConsoleState&);
+    // The same battle windows over the 3D view. The parts that covered the
+    // old windows remove those from the interface layer instead.
+    static void over_scene(const WindowList&,WindowList& result,std::span<std::uint32_t,320*224> interface);
     const WindowList& compose(const ConsoleState&,const GameText&,int bags=-1,
                               std::span<std::uint32_t> pixels={});
 private:

@@ -248,7 +248,7 @@ void Canvas::controls() {
     const Text actions[]{t("Cima","Up"),t("Baixo","Down"),t("Esquerda","Left"),t("Direita","Right"),
         t("Botão A","Button A"),t("Botão B","Button B"),t("Botão C","Button C"),"Start",
         t("Abrir opções","Open options"),t("Velocidade","Speed"),t("Abrir mapa","Open map"),
-        t("Trocar interface","Switch interface"),t("Ver bolsas","View bags"),t("Restaurar padrões","Restore defaults"),t("Aplicar alterações","Apply changes"),t("Movimento","Movement")};
+        t("Trocar interface","Switch interface"),t("Ver bolsas","View bags"),t("Batalha 3D","3D battles"),t("Restaurar padrões","Restore defaults"),t("Aplicar alterações","Apply changes"),t("Movimento","Movement")};
     const Text pads[]{"A","B","X","Y","Back","Guide","Start","L3","R3","LB","RB",
         t("Direcional cima","D-pad up"),t("Direcional baixo","D-pad down"),
         t("Direcional esq.","D-pad left"),t("Direcional dir.","D-pad right")};
@@ -351,6 +351,7 @@ void Canvas::controls() {
         if(row==Menu::ApplyDevice) command=t("Aplicar","Apply");
         if(row==Menu::RestoreDevice) command=t("Restaurar","Restore");
         help=row==WindowsKey?t("Alterna a interface durante o jogo.","Switch game windows during play."):
+             row==BattleKey?t("Alterna entre a batalha original e a 3D.","Switch between original and 3D battles."):
              row==BagsKey?t("Na interface nova, consulte as bolsas.","Inspect bags in Enhanced."):
              row==9?t("Um toque alterna entre 1×, 2× e 4×.","Press once to cycle through 1×, 2× and 4×."):
              row==Menu::Movement?t("O analógico esquerdo também move o grupo.","The left stick also moves the party."):
@@ -390,12 +391,15 @@ void Canvas::options() {
     const Text modes[]{t("Janela","Windowed"),t("Tela cheia","Fullscreen")};
     const Text change=t("Mudar","Change"),apply=t("Aplicar","Apply"),back=t("Voltar","Back");
     const Text enter=m.pad?"A":"Enter",esc=m.pad?"B":"Esc";
-    const unsigned pending=edition?unsigned(m.draft_edition!=m.edition):video?unsigned(m.preview!=m.fullscreen)+unsigned(m.preview_flashes!=m.reduce_flashes)+unsigned(m.preview_enhanced!=m.enhanced):m.differences(m.applied);
+    const unsigned pending=edition?unsigned(m.draft_edition!=m.edition):video?unsigned(m.preview!=m.fullscreen)+unsigned(m.preview_flashes!=m.reduce_flashes)+unsigned(m.preview_enhanced!=m.enhanced)+
+                           unsigned(m.preview_battle!=m.battle_3d)+unsigned(m.preview_light!=m.battle_light):m.differences(m.applied);
     auto shortcut=[&](unsigned index) {
         const auto key=SDL_GetScancodeName(SDL_Scancode(m.bindings.keyboard[index]));
         auto code=m.bindings.controller[index];
         const char* button=code==SDL_CONTROLLER_BUTTON_LEFTSHOULDER?"LB / L1":
                            code==SDL_CONTROLLER_BUTTON_RIGHTSHOULDER?"RB / R1":
+                           code==SDL_CONTROLLER_BUTTON_LEFTSTICK?"L3":
+                           code==SDL_CONTROLLER_BUTTON_RIGHTSTICK?"R3":
                            SDL_GameControllerGetStringForButton(SDL_GameControllerButton(code));
         return std::string(*key?key:"?")+"  /  "+(button?button:"?");
     };
@@ -408,7 +412,7 @@ void Canvas::options() {
     else if(pending) badge=std::to_string(pending)+std::string(pending==1?t(" alteração pendente"," pending change"):
                                                                     t(" alterações pendentes"," pending changes"));
     else if(edition) badge=m.edition==Edition::NewPortuguese?"PT-BR · JP":m.edition==Edition::TecToy?"TecToy":"US / Europe";
-    else if(video) badge=m.row.selected()==2?shortcut(WindowsKey):"Alt + Enter";
+    else if(video) badge=m.row.selected()==2?shortcut(WindowsKey):m.row.selected()>2?shortcut(BattleKey):"Alt + Enter";
     else badge=shortcut(m.row.selected()==4?10:9);
     if(small) {
         panel(5,15,310,159);
@@ -467,39 +471,45 @@ void Canvas::options() {
         }
     } else if(video && (!small || !categories)) {
         const Text titles[]{t("Modo de exibição","Display mode"),t("Reduzir flashes","Reduce flashes"),
-                            t("Interface do jogo","Game windows")};
+                            t("Interface do jogo","Game windows"),t("Visão das batalhas","Battle view"),
+                            t("Qualidade do 3D","3D quality")};
         const Text windows[]{t("Original","Original"),t("Nova","Enhanced")};
         const Text flashes[]{t("Desligado","Off"),t("Ligado","On")};
-        const bool choices[]{m.preview,m.preview_flashes,m.preview_enhanced};
-        const bool saved[]{m.fullscreen,m.reduce_flashes,m.enhanced};
+        const Text views[]{t("Original","Original"),"3D"};
+        const Text qualities[]{t("Alta","High"),t("Leve","Light")};
+        const Text* const lists[]{modes,flashes,windows,views,qualities};
+        const bool choices[]{m.preview,m.preview_flashes,m.preview_enhanced,m.preview_battle,m.preview_light};
+        const bool saved[]{m.fullscreen,m.reduce_flashes,m.enhanced,m.battle_3d,m.battle_light};
+        const int top=small?43:62,step=small?25:29;
         if(!categories) {
-            help=row==2?t("Troque sem sair da janela atual.","Switch in place while playing."):
-                 row?t("Suaviza o aviso visual de dano.","Soften damage flashes."):
-                     t("Alt + Enter alterna durante o jogo.","Alt + Enter toggles fullscreen during play.");
-            detail=row==2?t("Veja os atalhos em Controles.","See shortcuts under Controls."):
-                   row?t("O dano, o som e o ritmo continuam iguais.","Damage, sound and timing stay the same."):
-                       t("A imagem do jogo permanece em 320 × 224 pixels.","The game picture stays at 320 × 224 pixels.");
-            select(small?12:210,(small?51:66)+(small?40:54)*m.row.position(),small?296:544,small?34:49);
+            const Text helps[]{t("Alt + Enter alterna durante o jogo.","Alt + Enter toggles fullscreen during play."),
+                t("Suaviza golpes e pisos perigosos.","Soften hits and hazardous floors."),
+                t("Troque sem sair da janela atual.","Switch in place while playing."),
+                t("As batalhas originais, vistas em 3D.","The original battles, seen in 3D."),
+                t("Leve pede menos da placa de vídeo.","Light asks less of the graphics card.")};
+            const Text details[]{t("A imagem do jogo permanece em 320 × 224 pixels.","The game picture stays at 320 × 224 pixels."),
+                t("O dano, o som e o ritmo continuam iguais.","Damage, sound and timing stay the same."),
+                t("Veja os atalhos em Controles.","See shortcuts under Controls."),
+                t("Regras, ritmo e som não mudam.","Rules, pace and sound do not change."),
+                t("Sem reflexos, brilho e bordas suaves.","No reflections, glow or smooth edges.")};
+            help=helps[row];
+            detail=details[row];
+            select(small?12:210,top+step*m.row.position(),small?296:544,small?23:28);
         }
-        for(unsigned j=0;j<3;++j) {
+        for(unsigned j=0;j<5;++j) {
             bool active=!categories && j==row;
-            double y=small?51+40*j:66+54*j;
+            double y=top+step*int(j);
             lamp(small?19:219,y,active);
-            auto end=text(titles[j],small?42:244,small?y:y-10,small?18:21,active?cyan:white,small?148:240);
-            if(choices[j]!=saved[j]) jewel(end+10,small?y:y-10);
-            const auto list=j==2?windows:j?flashes:modes;
+            auto end=text(titles[j],small?42:244,y,small?18:20,active?cyan:white,small?148:226);
+            if(choices[j]!=saved[j]) jewel(end+10,y);
+            const auto list=lists[j];
             if(small) {
                 if(active) {text("<",201,y,18,white,12);text(">",293,y,18,white,12);}
                 text(list[choices[j]],252,y,18,active?cyan:white,77,1);
-            } else {
-                text(j==2?t("Texto e menus da partida.","In-game text and menus."):
-                     j?t("Golpes e pisos perigosos.","Hits and hazardous floors."):
-                       t("Escolha onde exibir o jogo.","Choose where to play."),244,y+12,17,ice,240);
-                for(unsigned k=0;k<2;++k) {
-                    int x=498+k*122;
-                    pill(x,y,118,list[k],choices[j]==k);
-                    if(choices[j]!=saved[j] && k==saved[j]) line(x+4,y+16,x+114,y+16,white,2);
-                }
+            } else for(unsigned k=0;k<2;++k) {
+                int x=498+k*122;
+                pill(x,y,118,list[k],choices[j]==k);
+                if(choices[j]!=saved[j] && k==saved[j]) line(x+4,y+11,x+114,y+11,white,2);
             }
         }
         if(!small) {
@@ -511,8 +521,10 @@ void Canvas::options() {
                 SDL_Rect sky{110,0,640,448};
                 SDL_RenderCopy(r,art,&sky,&preview);
             }
-            text(t("PRÉVIA","PREVIEW"),438,232,17,cyan,250);
-            text(t("Imagem inteira, sem distorções.","Full picture, no stretching."),438,257,19,ice,290);
+            const bool battles=!categories && row>2;
+            text(battles?"3D":t("PRÉVIA","PREVIEW"),438,232,17,cyan,250);
+            text(battles?t("A cena ocupa a janela inteira.","The scene fills the whole window."):
+                         t("Imagem inteira, sem distorções.","Full picture, no stretching."),438,257,19,ice,290);
         }
     } else if(!video && (!small || !categories)) {
         const int top=small?40:66,step=small?20:37;

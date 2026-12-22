@@ -253,6 +253,32 @@ bool GameWindows::can_inspect(const ConsoleState& s) {
     return (id && id<=30 && role(id)!=Role::Message) || id==58;
 }
 
+void GameWindows::over_scene(const WindowList& list,WindowList& result,
+                             std::span<std::uint32_t,320*224> interface) {
+    result.clear();
+    for(auto& d:list) {
+        const bool cover=d.kind==WindowDraw::Backing && d.color==Frame::navy;
+        if(cover || d.kind==WindowDraw::Panel)
+            for(int y=std::max(0,int(d.y));y<std::min(224.,d.y+d.h);++y)
+                for(int x=std::max(0,int(d.x));x<std::min(320.,d.x+d.w);++x) interface[320*y+x]=0;
+        if(cover) {
+            // It also hid a window waiting behind it. One that sticks out stays.
+            std::erase_if(result,[&](const WindowDraw& p) {
+                const bool panel=p.kind==WindowDraw::Panel;
+                return p.x>=d.x && p.y>=d.y && p.x+(panel?p.w:0)<=d.x+d.w && p.y+(panel?p.h:0)<=d.y+d.h;
+            });
+            continue;
+        }
+        if(d.kind!=WindowDraw::Dim) {result.push_back(d);continue;}
+        // Fade the windows, not the strip of scenery between them.
+        for(std::size_t i=0,n=result.size();i<n;++i) {
+            const auto p=result[i];
+            if(p.kind==WindowDraw::Panel && p.y<d.y+d.h && p.y+p.h>d.y)
+                result.push_back({WindowDraw::Dim,p.x,p.y,p.w,p.h,d.color,{}});
+        }
+    }
+}
+
 const WindowList& GameWindows::compose(const ConsoleState& s,const GameText& game,int bags,
                                         std::span<std::uint32_t> pixels) {
     list.clear();

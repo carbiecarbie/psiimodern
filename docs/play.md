@@ -50,6 +50,24 @@ Switch even while reading a message or choosing a target. The bright row is the 
 
 Open the bags while walking or choosing from a field menu. The game waits while you look. Use the directions to change pages if needed. Press **I** or **R3** again to resume, or **V** or **Y** to return in Original. Remap either shortcut under **Options → Controls**. In the launcher, **Y** still changes the app language.
 
+## Battles in 3D in the development build
+
+This option is also newer than 1.0.0. Every battle can be seen in 3D, built live from the pictures in your cartridge. The figures gain thickness, light and reflections, the grid runs to the edges of the window and a camera follows the action. The battle itself is the original one. Orders, damage, luck, pace and sound are the same in both views.
+
+| During play | Keyboard | Controller |
+| --- | --- | --- |
+| Switch between the original and 3D battles | B | L3 (click the left stick) |
+
+Press it in the middle of a fight and one picture turns into the other. The first time in a session, play stops for a moment while the 3D view gets ready. The camera rests while you choose and moves during attacks. At 2× and 4× it moves less. Both kinds of [game windows](#in-game-windows-in-the-development-build) work with it.
+
+To set your preference before playing, open **Options → Display → Battle view**. New profiles start with **Original**, and F5 leaves the choice alone. You can remap the shortcut under **Options → Controls**. If you already use B or the left stick's button for something else, your choice stays and the new shortcut gets a free key.
+
+- **3D quality.** **High** is the default. **Light** drops the reflections, the glow and the smooth edges for less capable graphics cards.
+- **Reduce flashes** also removes the red flash and the camera shake from the 3D view.
+- **Requirements.** 3D needs a graphics card and driver with OpenGL 3.3. If yours has none, the player says so and keeps the original battles, which have no such need. The view was tested on one NVIDIA card. No modest computer has been tested yet.
+
+[How a flat battle becomes a 3D one](how-it-works/battles-in-3d.md)
+
 ## Languages
 
 The launcher follows your Windows display language for Brazilian Portuguese and otherwise starts in English. **L** or controller **Y** switches the launcher language. The game itself starts in English.
@@ -86,7 +104,7 @@ The shortcuts take effect outside the app menus. Faster play also speeds up dial
 
 Story battles still happen even if you turn random encounters off. The game decides both rewards when the victory wait begins. F5 keeps what you’ve earned and leaves display and map settings alone.
 
-Under **Display**, you can switch to fullscreen and turn on **Reduce flashes**. This softens damage flashes in battle and on dangerous floors. Other flashing effects remain. The picture scales in whole steps, so you may see borders.
+Under **Display**, you can switch to fullscreen and turn on **Reduce flashes**. This softens damage flashes in battle and on dangerous floors. Other flashing effects remain. In [3D battles](#battles-in-3d-in-the-development-build) it also stops the camera from shaking. The picture scales in whole steps, so you may see borders.
 
 [Compare the three speeds in one battle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (16-second MP4).
 
@@ -143,6 +161,8 @@ Run `Get-FileHash -Algorithm SHA1 -LiteralPath "C:\Games\your-file.bin"` with yo
 **Windows says a DLL is missing.** Extract the entire Windows ZIP again. Keep the executable alongside all four DLLs. The source archive is for building the program.
 
 **The menus changed language but the story didn’t.** Choose a [text edition](#languages) separately. If you moved the translation file, point the game to its new location when prompted.
+
+**Battles don’t change to 3D.** Update the graphics driver and try the shortcut again. The console window shows the reason. The rest of the game works without it.
 
 **F1 doesn’t open Options.** Wait until you can move freely, outside battles, dialogue and transitions. If you changed the binding, double-click the executable and open **Options → Controls**. Select the device, choose **Restore defaults**, then **Apply changes**.
 

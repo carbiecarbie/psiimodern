@@ -229,7 +229,38 @@ void shop_windows(const Snapshot& start,const GameText& game) {
 }
 }
 
+// Over a 3D battle the plain strips behind the windows go away.
+void scene_windows() {
+    using D=WindowDraw;
+    const unsigned navy=0x03132b;
+    const WindowList list{
+        {D::Panel,200,40,60,20},{D::Text,205,50,50,8,0,"behind"},  // about to be covered
+        {D::Panel,20,60,60,40},{D::Text,24,90,50,8,0,"below"},     // sticks out
+        {D::Backing,0,0,320,72,navy},
+        {D::Panel,4,4,100,30},{D::Text,8,14,80,8,0,"front"},
+        {D::Backing,0,100,40,4,0x304872},                          // part of a drawing
+        {D::Dim,0,0,320,72,0x112233}};
+    WindowList result;
+    auto interface=std::make_unique<std::array<std::uint32_t,320*224>>();
+    interface->fill(0xffabcdefu);
+    GameWindows::over_scene(list,result,*interface);
+    std::string words;
+    unsigned panels{},dims{},backings{};
+    for(auto& d:result) {
+        words+=d.value;
+        panels+=d.kind==D::Panel;
+        backings+=d.kind==D::Backing;
+        if(d.kind!=D::Dim) continue;
+        ++dims;
+        CHECK((d.x==20 && d.y==60 && d.w==60 && d.h==40) || (d.x==4 && d.y==4 && d.w==100 && d.h==30));
+    }
+    CHECK(words=="belowfront" && panels==2 && backings==1 && dims==2);
+    auto at=[&](int x,int y) {return (*interface)[320*y+x];};
+    CHECK(!at(0,0) && !at(319,71) && !at(20,99) && at(19,99) && at(80,99) && at(0,100) && at(319,72));
+}
+
 void window_profiles(const std::filesystem::path& root) {
+    scene_windows();
     message_layout();
     const auto dir=root/"windows";
     std::filesystem::create_directory(dir);
@@ -267,28 +298,74 @@ void window_profiles(const std::filesystem::path& root) {
         auto s=read_settings(dir);
         CHECK(s.enhanced && s.bindings.keyboard==Bindings{}.keyboard && s.bindings.controller[WindowsKey]==13);
     }
+    // Profiles from before 3D battles keep all 13 of their own controls,
+    // even one that already uses B or the left stick's button.
+    for(bool taken:{false,true}) {
+        std::ofstream(path,std::ios::binary)<<"psiimodern-launcher 1\nen\nwindow\n\nenhanced\ncontrols 5\n"
+            <<(taken?"keys 82 81 80 79 4 22 7 40 58 43 5 25 12\npad 11 12 13 14 2 0 7 6 4 10 9 3 8\n"
+                    :"keys 82 81 80 79 4 22 7 40 58 43 10 25 12\npad 11 12 13 14 1 0 2 6 4 10 9 3 8\n");
+        auto old=read_settings(dir);
+        CHECK(old.enhanced && !old.battle_3d && !old.battle_light);
+        CHECK(old.bindings.keyboard[MapKey]==(taken?5:10) && old.bindings.controller[6]==(taken?7:2));
+        CHECK(old.bindings.keyboard[BattleKey]==(taken?int(SDL_SCANCODE_Z):int(SDL_SCANCODE_B)));
+        CHECK(old.bindings.controller[BattleKey]==(taken?1:7));
+        CHECK(write_settings(dir,old) && read_settings(dir)==old);
+    }
+    // Only what differs from the defaults is stored.
+    auto stored=[&] {
+        std::ifstream in(path,std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in),{});
+    };
+    for(bool on:{false,true}) for(bool light:{false,true}) {
+        Settings s;
+        s.battle_3d=on;
+        s.battle_light=light;
+        CHECK(write_settings(dir,s) && read_settings(dir)==s);
+        CHECK((stored().find("battle-3d\n")!=std::string::npos)==on);
+        CHECK((stored().find("battle-light\n")!=std::string::npos)==light);
+        CHECK(stored().find("controls")==std::string::npos);
+    }
     Menu menu;
     menu.open(Page::Categories);
     menu.press(Key::Down);menu.press(Key::Confirm);
     CHECK(menu.page==Page::Video);
     menu.press(Key::Up);menu.press(Key::Right);
+    CHECK(menu.preview_light && !menu.battle_light && !menu.preview_battle);
+    menu.press(Key::Up);menu.press(Key::Left);
+    CHECK(menu.preview_battle && !menu.battle_3d && !menu.preview_enhanced);
+    CHECK(menu.press(Key::Confirm)==Intent::ApplyVideo);
+    menu.applied_page();
+    CHECK(menu.battle_3d && menu.battle_light && !menu.enhanced);
+    menu.open(Page::Rules);
+    menu.press(Key::Up);menu.press(Key::Confirm);menu.press(Key::Right);menu.press(Key::Confirm);
+    CHECK(menu.page==Page::Rules && menu.press(Key::Confirm)==Intent::ApplyRules);
+    menu.applied_page();
+    CHECK(menu.battle_3d && menu.battle_light); // original rules, same view
+    menu={};
+    menu.open(Page::Categories);
+    menu.press(Key::Down);menu.press(Key::Confirm);
+    for(int i=0;i<3;++i) menu.press(Key::Up);
+    menu.press(Key::Right);
     CHECK(menu.preview_enhanced && !menu.enhanced && !menu.preview_flashes && !menu.preview);
     menu.press(Key::Back);
     CHECK(!menu.preview_enhanced);
-    menu.press(Key::Confirm);menu.press(Key::Up);menu.press(Key::Left);
+    menu.press(Key::Confirm);
+    for(int i=0;i<3;++i) menu.press(Key::Up);
+    menu.press(Key::Left);
     CHECK(menu.press(Key::Confirm)==Intent::ApplyVideo);
     menu.applied_page();
     CHECK(menu.enhanced && !menu.fullscreen && !menu.reduce_flashes);
     menu.press(Key::Down);menu.press(Key::Confirm);
     CHECK(menu.page==Page::Controls);
-    for(int i=0;i<4;++i) menu.press(Key::Up);
+    for(int i=0;i<5;++i) menu.press(Key::Up);
     CHECK(menu.action(menu.row.selected())==WindowsKey);
     menu.press(Key::Confirm);
     menu.capture(SDL_SCANCODE_I);
     CHECK(menu.conflict==BagsKey);
     menu.press(Key::Right);menu.press(Key::Confirm);
     CHECK(menu.edited.keyboard[WindowsKey]==SDL_SCANCODE_I && menu.edited.keyboard[BagsKey]==SDL_SCANCODE_V);
-    menu.press(Key::Down);menu.press(Key::Down);menu.press(Key::Confirm);
+    for(int i=0;i<3;++i) menu.press(Key::Down);
+    menu.press(Key::Confirm);
     CHECK(menu.edited==Bindings{});
     std::cout<<"Enhanced controls, drafts, legacy conflicts and window families passed\n";
 }

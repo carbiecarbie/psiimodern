@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "console/machine.h"
+#include "app/graphics.h"
+#include "app/battle_stage.h"
 #include "app/r4.h"
 #include "app/windows.h"
 #include "app/dungeon.h"
@@ -33,10 +35,45 @@ class Display {
     std::optional<app::Bindings> pending_controls;
     void block_held(bool include_keyboard=true);
     std::unique_ptr<app::Artwork> artwork;
+    app::Backend backend{};
+    std::unique_ptr<app::ShaderPass> shaders;
+    // Choosing the live view only sets shaded. The renderer stays put.
+    bool shaded{};
+    std::uint64_t shaded_frames{};
+    // Battles in 3D. Null while nobody asked for them.
+    struct Battle {
+        app::BattleReader reader;
+        app::BattlePicture picture;
+        app::Director director;
+        app::WindowList panes;
+        bool windowed{},staged{};   // staged: the picture on screen is this one
+        float depth{};              // 0 the original picture, 1 the 3D one
+        unsigned frames{},rate=1;
+    };
+    std::unique_ptr<Battle> battle;
+    SDL_Texture* layer{};           // the game's own windows, above the 3D scene
+    std::uint64_t staged_frames{};
+    void stage_battle(const app::WindowList* panes,bool translated);
+    bool draw_battle(const SDL_Rect& dest);
+    bool choose_battle(bool on);
+    SDL_BlendMode blend=SDL_BLENDMODE_NONE;
+    unsigned recoveries{};
+    std::uint64_t recovered_at{};
+    bool build(app::Backend,bool art);
+    bool replace(app::Backend,bool art);
+    std::optional<SDL_Rect> viewport() const;
+    void teardown();
+    bool rebuild(bool with_shaders);
+    bool recover();
+    bool no_display();
+    void show();
+    bool renderer_event(const SDL_Event&);
+    bool drawable();
     app::Settings settings;
     app::GameWindows windows;
     bool windows_changed{};
     Clock::time_point window_notice{};
+    bool battle_notice{};
     void open_bags(const Machine&);
     GameText* text{};
     MapStore* maps{};
@@ -47,6 +84,7 @@ class Display {
     bool choose_text(app::Settings&,GameText*,bool startup=false);
     app::Language language=app::Language::English;
     void hold();
+    void stop_audio();
     void resume();
     bool fullscreen(bool on);
     bool event(const SDL_Event&);
@@ -107,6 +145,7 @@ class Display {
     friend struct DeliveryProof;
     unsigned device_frames{},skip_upload{};
     void upload(const Video&,bool settled=true);
+    bool draw(const Video&,bool settled,const app::WindowList* panes);
     std::array<std::uint32_t,320*224> pixels{};
     std::uint64_t presented{};
     void open_controller();

@@ -100,6 +100,8 @@ void Display::configure(const Settings& value) {
     speed=settings.speed;
     language=settings.language.value_or(system_language());
     if(!fullscreen(settings.fullscreen)) settings.fullscreen=false;
+    // Without OpenGL the choice stays in the profile and battles stay flat.
+    if(settings.battle_3d && !shaders && !test) rebuild(true);
 }
 bool Display::from_controller(const SDL_Event& e) const {
     return controller && e.cbutton.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
@@ -141,6 +143,7 @@ void Display::block_held(bool include_keyboard) {
 }
 
 bool Display::event(const SDL_Event& e) {
+    if(renderer_event(e)) return false;
     if(e.type==SDL_QUIT) quit=true;
     if(e.type==SDL_WINDOWEVENT) {
         if(e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) focused=false;
@@ -245,8 +248,9 @@ void Display::draw_menu(Menu& menu,Clock::time_point& last) {
     const auto now=Clock::now();
     menu.advance(std::chrono::duration<double>(now-last).count());
     last=now;
+    if(!drawable()) return;
     artwork->draw(renderer,menu,menu.paused?texture:nullptr);
-    SDL_RenderPresent(renderer);
+    show();
     // Keep the next SDL_PollEvent batch fresh. Waiting with a null event
     // leaves a poll sentinel ahead of input that arrives during the wait.
     const auto deadline=now+std::chrono::milliseconds(8);
@@ -339,6 +343,7 @@ void Display::open_bags(const Machine& machine) {
     };
     while(!quit && !reset) {
         flip(navigate());
+        if(!drawable()) break;
         int w{},h{};
         SDL_GetRendererOutputSize(renderer,&w,&h);
         int scale=std::max(1,std::min(w/320,h/224));
@@ -347,7 +352,7 @@ void Display::open_bags(const Machine& machine) {
         SDL_RenderClear(renderer);
         SDL_RenderCopy(renderer,texture,nullptr,&dest);
         artwork->windows(renderer,texture,dest,windows.compose(state,*text,page));
-        SDL_RenderPresent(renderer);
+        show();
         SDL_Event e;
         if(!SDL_WaitEventTimeout(&e,12) || !event(e)) continue;
         if(!pad && e.key.keysym.sym==SDLK_F12) {reset=true;break;}
@@ -391,8 +396,9 @@ void Display::open_map(const Machine& machine) {
     while(!quit && !reset) {
         move(navigate());
         menu.pad=pad;
+        if(!drawable()) break;
         artwork->map(renderer,menu,view,state);
-        SDL_RenderPresent(renderer);
+        show();
         SDL_Event e;
         if(!SDL_WaitEventTimeout(&e,12)) continue;
         // Holding a direction pans. Keep all other actions edge-triggered.
@@ -439,6 +445,8 @@ void Display::pause(Options& selection) {
     menu.fullscreen=settings.fullscreen;
     menu.reduce_flashes=settings.reduce_flashes;
     menu.enhanced=settings.enhanced;
+    menu.battle_3d=settings.battle_3d;
+    menu.battle_light=settings.battle_light;
     menu.transparent=settings.transparent;
     menu.mapping=settings.mapping;
     menu.open(Page::Categories);
@@ -472,9 +480,14 @@ void Display::pause(Options& selection) {
                     break;
                 case Intent::ApplyVideo:
                     if(fullscreen(menu.preview)) {
+                        settings.battle_light=menu.preview_light;
+                        menu.preview_battle=choose_battle(menu.preview_battle);
+                        settings.battle_3d=menu.preview_battle;
+                        if(quit) return;
                         display_changed|=settings.fullscreen!=menu.preview;
                         display_changed|=settings.reduce_flashes!=menu.preview_flashes;
                         display_changed|=settings.enhanced!=menu.preview_enhanced;
+                        display_changed|=menu.battle_3d!=menu.preview_battle || menu.battle_light!=menu.preview_light;
                         settings.enhanced=menu.preview_enhanced;
                         settings.reduce_flashes=menu.preview_flashes;
                         settings.fullscreen=menu.preview;
@@ -491,7 +504,7 @@ void Display::pause(Options& selection) {
 std::uint8_t Display::poll(Options& options,const Machine* machine) {
     SDL_Event e;
     while(SDL_PollEvent(&e)) {
-        if(test) {if(e.type==SDL_QUIT) quit=true;continue;}
+        if(test) {if(e.type==SDL_QUIT) quit=true;else renderer_event(e);continue;}
         if(!event(e)) continue;
         if(!pad) {
             auto k=e.key.keysym;
@@ -528,6 +541,16 @@ std::uint8_t Display::poll(Options& options,const Machine* machine) {
         if(pressed(WindowsKey) && !reset && machine) {
             settings.enhanced=!settings.enhanced;
             windows_changed=true;
+            battle_notice=false;
+            if(app::free_exploration(*machine))
+                window_notice=Clock::now()+std::chrono::milliseconds(1500);
+            skip_upload=0;
+            continue;
+        }
+        if(pressed(BattleKey) && !reset && machine && artwork) {
+            settings.battle_3d=choose_battle(!(settings.battle_3d && shaders));
+            windows_changed=true;
+            battle_notice=true;
             if(app::free_exploration(*machine))
                 window_notice=Clock::now()+std::chrono::milliseconds(1500);
             skip_upload=0;
@@ -565,6 +588,8 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
         menu.fullscreen=settings.fullscreen;
         menu.reduce_flashes=settings.reduce_flashes;
         menu.enhanced=settings.enhanced;
+        menu.battle_3d=settings.battle_3d;
+        menu.battle_light=settings.battle_light;
         menu.transparent=settings.transparent;
         menu.mapping=settings.mapping;
         if(!settings.path.empty())
@@ -671,6 +696,9 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                 if(action==Intent::ApplyVideo) {
                     next.reduce_flashes=menu.preview_flashes;
                     next.enhanced=menu.preview_enhanced;
+                    next.battle_light=menu.preview_light;
+                    next.battle_3d=menu.preview_battle=choose_battle(menu.preview_battle);
+                    if(quit) break;
                 }
                 next.fullscreen=action==Intent::Toggle?!settings.fullscreen:menu.preview;
                 if(!fullscreen(next.fullscreen)) break;

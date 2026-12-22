@@ -32,6 +32,7 @@ O jogo começa com as regras originais. Abra **Opções** antes de jogar ou aper
 - **Mapa dos labirintos.** Ative o mapa antes de entrar. Abra com **M** para marcar uma bifurcação ou procurar o caminho de volta à entrada.
 - **Velocidade.** Use **Tab** para alternar entre 1×, 2× e 4×. A música continua no ritmo de sempre.
 - **Batalhas.** Escolha a frequência dos encontros aleatórios e quanto quer ganhar de experiência e mesetas. As batalhas da história continuam acontecendo.
+- **Batalhas em 3D, na versão em desenvolvimento.** Aperte **B** ou clique no analógico esquerdo durante uma luta. As regras e o ritmo [continuam iguais](docs/play.pt-BR.md#batalhas-em-3d-na-versão-em-desenvolvimento).
 - **Tradução da TecToy.** Se você tem a ROM brasileira, também pode [usar o texto dessa edição](docs/play.pt-BR.md#idiomas).
 
 [Consultar controles, partidas salvas e demais opções](docs/play.pt-BR.md) · [Baixar o trailer (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Trailer-PT-BR.mp4)

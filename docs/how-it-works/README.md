@@ -21,6 +21,7 @@ Why does the same walk sometimes lead to a different battle? Why can a button pr
 ## What you see and hear
 
 - [How the game builds a picture](display.md)
+- [How a flat battle becomes a 3D one](battles-in-3d.md)
 - [How messages and windows share the screen](text-and-windows.md)
 - [How music and sound effects share the sound chips](music-and-effects.md)
 - [Frames and late frames](frames-and-late-frames.md)

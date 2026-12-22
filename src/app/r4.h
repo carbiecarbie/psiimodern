@@ -2,7 +2,9 @@
 #pragma once
 #include "app/preferences.h"
 #include "console/cartridge.h"
+#ifndef SDL_MAIN_HANDLED
 #define SDL_MAIN_HANDLED
+#endif
 #include <SDL.h>
 
 namespace psii { struct ConsoleState; class Machine; }
@@ -63,7 +65,7 @@ struct Menu {
     unsigned control_count() const {return expanded?Rows:Rows-4;}
     unsigned action(unsigned i) const {
         constexpr unsigned order[]{Movement,0,1,2,3,4,5,6,7,OptionsKey,MapKey,SpeedKey,
-                                   WindowsKey,BagsKey,RestoreDevice,ApplyDevice};
+                                   WindowsKey,BagsKey,BattleKey,RestoreDevice,ApplyDevice};
         static_assert(std::size(order)==Rows);
         return order[!expanded && i?i+4:i];
     }
@@ -71,6 +73,7 @@ struct Menu {
     bool reduce_flashes{},preview_flashes{};
     bool fullscreen{},preview{},paused{},pad{},enhanced{},preview_enhanced{};
     bool transparent{},mapping{},draft_transparent{},draft_mapping{};
+    bool battle_3d{},battle_light{},preview_battle{},preview_light{};
     Bindings bindings,edited;
     bool editing_pad{},connected{},reserved{};
     double capture_time{};

@@ -93,6 +93,8 @@ void Menu::open(Page next,int direction) {
         preview=fullscreen;
         preview_flashes=reduce_flashes;
         preview_enhanced=enhanced;
+        preview_battle=battle_3d;
+        preview_light=battle_light;
         draft_transparent=transparent;
         draft_mapping=mapping;
         draft_edition=edition;
@@ -129,7 +131,10 @@ void Menu::applied_page() {
         applied=draft;speed=draft_speed;
         transparent=draft_transparent;mapping=draft_mapping;
     }
-    if(page==Page::Video) {fullscreen=preview;reduce_flashes=preview_flashes;enhanced=preview_enhanced;}
+    if(page==Page::Video) {
+        fullscreen=preview;reduce_flashes=preview_flashes;enhanced=preview_enhanced;
+        battle_3d=preview_battle;battle_light=preview_light;
+    }
     if(page==Page::Text) edition=draft_edition;
     open(Page::Categories,-1);
 }
@@ -213,11 +218,11 @@ Intent Menu::press(Key key) {
         if(horizontal) draft_edition=Edition((int(draft_edition)+3+horizontal)%3);
         if(confirm) return Intent::ApplyText;
     } else if(page==Page::Video) {
-        row.move(vertical,3);
+        row.move(vertical,5);
         if(horizontal) {
-            if(row.selected()==2) preview_enhanced=!preview_enhanced;
-            else if(row.selected()) preview_flashes=!preview_flashes;
-            else preview=!preview;
+            bool* const choices[]{&preview,&preview_flashes,&preview_enhanced,&preview_battle,&preview_light};
+            auto& choice=*choices[row.selected()];
+            choice=!choice;
         }
         if(confirm) return Intent::ApplyVideo;
     } else {

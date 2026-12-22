@@ -160,6 +160,52 @@ struct DeliveryProof {
         display.enqueue(buffer);
         CHECK(display.activity[display.reported-1].frames==0);
     }
+    // No graphics card here. A refused change must leave a working window
+    // with the same picture, and never touch sound or input. The real
+    // renderers have their own program, graphics_checks.
+    static void renderers(Display& display) {
+        using app::Backend;
+        auto picture=[&] {
+            const auto at=display.viewport();
+            CHECK(at && at->w==960 && at->h==672);
+            CHECK(!SDL_RenderCopy(display.renderer,display.texture,nullptr,&*at));
+            std::vector<std::uint32_t> seen(at->w*at->h);
+            CHECK(!SDL_RenderReadPixels(display.renderer,&*at,SDL_PIXELFORMAT_ARGB8888,seen.data(),at->w*4));
+            for(int y=0;y<at->h;++y) for(int x=0;x<at->w;++x)
+                CHECK((seen[y*at->w+x]^display.pixels[y/3*320+x/3])<<8==0);
+        };
+        CHECK(display.backend==Backend::Software && !display.shaders);
+        for(unsigned i=0;i<display.pixels.size();++i) display.pixels[i]=0xff000000u|i*2654435761u>>8;
+        CHECK(!SDL_SetRenderDrawBlendMode(display.renderer,SDL_BLENDMODE_BLEND));
+        const auto audio=display.audio;
+        const auto* window=display.window;
+        for(int i=0;i<2;++i) {
+            CHECK(!display.rebuild(true));
+            CHECK(display.backend==Backend::Software && !display.shaders && display.artwork);
+            SDL_BlendMode mode{};
+            CHECK(!SDL_GetRenderDrawBlendMode(display.renderer,&mode) && mode==SDL_BLENDMODE_BLEND);
+            CHECK(display.audio==audio && display.window==window && !display.held && !display.holds && !display.quit);
+            picture();
+        }
+        // Spoil the texture, so only the recovery can bring it back.
+        const std::vector<std::uint32_t> noise(320*224,0xff123456);
+        CHECK(!SDL_UpdateTexture(display.texture,nullptr,noise.data(),320*4));
+        SDL_Event reset{};
+        reset.type=SDL_RENDER_TARGETS_RESET;
+        CHECK(SDL_PushEvent(&reset)==1);
+        Options options;
+        const auto* renderer=display.renderer;
+        CHECK(!display.poll(options) && display.renderer==renderer && !display.quit);
+        picture();
+        // A held change of renderer waits for flush(), as fullscreen does.
+        display.playing=true;
+        display.hold();
+        CHECK(!display.rebuild(true) && display.held && display.holds==1);
+        display.resume();
+        CHECK(!display.held);
+        display.playing=false;
+        SDL_PauseAudioDevice(display.audio,1);
+    }
 };
 }
 
@@ -292,6 +338,7 @@ void controls(const fs::path& dir) {
     Options selected;
     { Display isolated(false);DeliveryProof::boundaries(isolated); }
     { Display isolated(false);DeliveryProof::exercise(isolated); }
+    { Display isolated(false);DeliveryProof::renderers(isolated); }
     {
         Display display(false);
         SDL_VirtualJoystickDesc desc{};
@@ -433,7 +480,7 @@ void controls(const fs::path& dir) {
         app::Settings settings;
         auto running=selected;
         running.run=true;
-        settings.bindings.controller={9,10,7,8,0,1,2,3,6,4,14,13,12};
+        settings.bindings.controller={9,10,7,8,0,1,2,3,6,4,14,13,12,11};
         display.configure(settings);
         for(unsigned i=0;i<app::BindingCount;++i) {
             auto code=settings.bindings.controller[i];

@@ -50,6 +50,24 @@ Você pode alternar até no meio de uma fala ou da escolha de um alvo. A faixa c
 
 Abra as bolsas enquanto anda ou escolhe uma opção no menu de campo. O jogo espera enquanto você olha. Use as direções para mudar de página quando houver mais itens. Aperte **I** ou **R3** de novo para retomar a partida. Para voltar com a interface original, use **V** ou **Y**. Os dois atalhos podem ser alterados em **Opções → Controles**. Na tela inicial do aplicativo, **Y** continua trocando o idioma do aplicativo.
 
+## Batalhas em 3D na versão em desenvolvimento
+
+Esta opção também é posterior à 1.0.0. Todas as batalhas podem ser vistas em 3D, montadas na hora com as imagens do seu cartucho. As figuras ganham espessura, luz e reflexo, a grade vai até as bordas da janela e uma câmera acompanha a ação. A batalha continua sendo a original. Ordens, dano, sorte, ritmo e som são iguais nas duas visões.
+
+| Durante a partida | Teclado | Controle |
+| --- | --- | --- |
+| Alternar entre a batalha original e a 3D | B | L3 (clique no analógico esquerdo) |
+
+Aperte no meio de uma luta e uma imagem se transforma na outra. Na primeira vez de cada sessão, o jogo para por um instante enquanto prepara o 3D. A câmera descansa enquanto você escolhe e se move durante os ataques. Em 2× e 4× ela se move menos. As duas [interfaces do jogo](#interface-do-jogo-na-versão-em-desenvolvimento) funcionam com o 3D.
+
+Para escolher antes de jogar, abra **Opções → Imagem → Visão das batalhas**. Um perfil novo começa em **Original**, e o F5 não mexe nessa escolha. O atalho pode ser trocado em **Opções → Controles**. Se você já usa o B ou o clique do analógico esquerdo para outra função, sua escolha fica como está e o atalho novo recebe uma tecla livre.
+
+- **Qualidade do 3D.** **Alta** é o padrão. **Leve** retira os reflexos, o brilho e a suavização das bordas para pedir menos da placa de vídeo.
+- **Reduzir flashes** também retira o clarão vermelho e o tremor da câmera no 3D.
+- **Requisitos.** O 3D precisa de uma placa de vídeo e de um driver com OpenGL 3.3. Se o seu computador não tiver, o jogo avisa e mantém as batalhas originais, que não têm essa exigência. O 3D foi testado em uma placa NVIDIA. Nenhum computador modesto foi testado ainda.
+
+[Como uma batalha plana vira 3D](how-it-works/battles-in-3d.md) (em inglês)
+
 ## Idiomas
 
 Em um Windows configurado para português do Brasil, o aplicativo já abre em português. Nos demais idiomas, abre em inglês. **L** ou **Y** no controle troca o idioma do aplicativo. O jogo começa em inglês.
@@ -86,7 +104,7 @@ Os atalhos funcionam fora dos menus do aplicativo. A aceleração também afeta 
 
 Mesmo com os encontros aleatórios desligados, as batalhas da história continuam. O jogo calcula as duas recompensas no início da pausa da vitória. **F5** preserva o que você já ganhou e mantém suas escolhas de imagem e mapa.
 
-Em **Imagem**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A opção suaviza os efeitos de dano nas batalhas e em pisos perigosos. Outras cenas ainda podem piscar. A imagem aumenta em múltiplos inteiros para preservar os pixels, por isso podem aparecer bordas.
+Em **Imagem**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A opção suaviza os efeitos de dano nas batalhas e em pisos perigosos. Outras cenas ainda podem piscar. Nas [batalhas em 3D](#batalhas-em-3d-na-versão-em-desenvolvimento) ela também impede que a câmera trema. A imagem aumenta em múltiplos inteiros para preservar os pixels, por isso podem aparecer bordas.
 
 [Compare as três velocidades na mesma batalha](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (MP4, 16 segundos, legendas em português).
 
@@ -143,6 +161,8 @@ Execute `Get-FileHash -Algorithm SHA1 -LiteralPath "C:\Jogos\seu-arquivo.bin"` c
 **O Windows diz que falta uma DLL.** Extraia novamente o ZIP do Windows inteiro. Deixe as quatro DLLs ao lado do executável. O pacote de código-fonte é para quem vai compilar o programa.
 
 **Mudei o idioma, mas a história continua em inglês.** Selecione também a [tradução do jogo](#idiomas). Se mudou o arquivo de pasta, indique o novo caminho quando o jogo pedir.
+
+**As batalhas não mudam para 3D.** Atualize o driver da placa de vídeo e tente o atalho de novo. A janela de console mostra o motivo. O restante do jogo funciona sem ele.
 
 **O F1 não abre as opções.** Espere até poder andar livremente, fora de conversas, batalhas ou transições. Se esqueceu o atalho que escolheu, abra o executável com um clique duplo e entre em **Opções → Controles**. Selecione o dispositivo, escolha **Restaurar padrões** e depois **Aplicar alterações**.
 

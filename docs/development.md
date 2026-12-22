@@ -6,7 +6,7 @@ A familiar-looking screen can hide a different result. A single extra frame can 
 
 ## Checks without a ROM
 
-The [Windows workflow](../.github/workflows/ci.yml) runs 24 tests without a cartridge. It downloads the [pinned components](../tools/components.json) and prepares the reference chip sources separately from the game. It tests the processors and console model, controls, save protection, audio, video and verification tools.
+The [Windows workflow](../.github/workflows/ci.yml) runs 25 tests without a cartridge. It downloads the [pinned components](../tools/components.json) and prepares the reference chip sources separately from the game. It tests the processors and console model, controls, save protection, audio, video and verification tools.
 
 To run those checks locally, use a new build directory. The [workflow](../.github/workflows/ci.yml) gives the exact preparation commands, versions and paths used on Windows. Keep the component directory, external source trees and test outputs outside the checkout. No game files are needed in a pull request.
 

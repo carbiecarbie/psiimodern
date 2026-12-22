@@ -1,0 +1,1051 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Checks of the real renderers. They need a graphics card, so CTest never
+// runs them and never counts them as passed. Build graphics_checks by name.
+// The linker sends the SDL calls below here first. The player has no hooks.
+#include "app/display.h"
+#include "app/playback.h"
+#include "app/replay.h"
+#include "app/preferences.h"
+#include <SDL_opengl.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <algorithm>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace psii;
+using namespace psii::app;
+#define CHECK(x) do {if(!(x)) throw std::runtime_error(std::string(#x)+" at line "+std::to_string(__LINE__)+": "+SDL_GetError());} while(0)
+
+namespace {
+struct Shot {
+    int w{},h{};
+    std::vector<std::uint32_t> pixels;
+    bool operator==(const Shot&) const=default;
+    std::uint64_t digest() const {
+        std::uint64_t n=0x9e3779b97f4a7c15u^(std::uint64_t(w)<<32|unsigned(h));
+        for(auto p:pixels) {n=(n^p)*0xff51afd7ed558ccdu;n^=n>>32;}
+        return n;
+    }
+};
+// Faults and observations for the wrapped calls.
+bool capture=true;
+unsigned presents{};
+Shot last;
+std::function<void()> on_present,on_wait,before_present;
+std::function<const char*(const char* hint,Uint32 flags)> refuse; // "" passes, other text is the error
+std::string missing_function;
+GLenum reset_code=GL_NO_ERROR;
+bool faking{},has_reset_status{},substitute{};
+std::vector<std::string> notices;
+GLenum APIENTRY report_reset() {return reset_code;}
+}
+
+extern "C" {
+void __real_SDL_RenderPresent(SDL_Renderer*);
+void __wrap_SDL_RenderPresent(SDL_Renderer* r) {
+    if(before_present) before_present();
+    // Reading after presentation is undefined in SDL. Read just before.
+    if(capture) {
+        CHECK(!SDL_GetRendererOutputSize(r,&last.w,&last.h));
+        last.pixels.resize(std::size_t(last.w)*last.h);
+        CHECK(!SDL_RenderReadPixels(r,nullptr,SDL_PIXELFORMAT_ARGB8888,last.pixels.data(),last.w*4));
+        // The unused byte differs between drivers and never reaches the eye.
+        for(auto& p:last.pixels) p&=0xffffff;
+    }
+    __real_SDL_RenderPresent(r);
+    ++presents;
+    if(on_present) on_present();
+}
+SDL_Renderer* __real_SDL_CreateRenderer(SDL_Window*,int,Uint32);
+SDL_Renderer* __wrap_SDL_CreateRenderer(SDL_Window* w,int index,Uint32 flags) {
+    const char* hint=SDL_GetHint(SDL_HINT_RENDER_DRIVER);
+    if(refuse) if(auto why=refuse(hint?hint:"",flags);*why) {SDL_SetError("%s",why);return nullptr;}
+    // SDL may satisfy the request with some other driver.
+    if(substitute && hint) SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,"direct3d11",SDL_HINT_OVERRIDE);
+    return __real_SDL_CreateRenderer(w,index,flags);
+}
+void* __real_SDL_GL_GetProcAddress(const char*);
+void* __wrap_SDL_GL_GetProcAddress(const char* name) {
+    if(missing_function==name) return nullptr;
+    void* found=__real_SDL_GL_GetProcAddress(name);
+    // Only the fault checks replace the driver's answer, never its absence.
+    if(faking && found && !std::strncmp(name,"glGetGraphicsResetStatus",24)) {
+        has_reset_status=true;
+        return reinterpret_cast<void*>(report_reset);
+    }
+    return found;
+}
+int __real_SDL_WaitEventTimeout(SDL_Event*,int);
+int __wrap_SDL_WaitEventTimeout(SDL_Event* e,int ms) {
+    const int found=__real_SDL_WaitEventTimeout(e,ms);
+    if(on_wait) on_wait();
+    return found;
+}
+int __wrap_SDL_ShowSimpleMessageBox(Uint32,const char*,const char* text,SDL_Window*) {
+    notices.push_back(text);
+    return 0;
+}
+}
+
+namespace psii {
+// Also compiles against a player without a second renderer, to record the
+// pictures that this one has to match.
+struct DeliveryProof {
+    template<class D> static constexpr bool switches=requires(D& d) {d.rebuild(true);};
+    static void prepare(Display& d,GameText* text,int n) {
+        SDL_SetWindowSize(d.window,n*320,n*224);
+        SDL_PumpEvents();
+        if(!d.artwork) d.artwork=std::make_unique<Artwork>(d.renderer);
+        d.text=text;
+        d.speed=d.settings.speed;
+    }
+    // The renderer that really drew the last picture, after any recovery.
+    template<class D> static void drew(D& d,std::string_view name,std::uint64_t passes,std::string_view usual) {
+        CHECK(!d.quit && d.renderer);
+        if constexpr(switches<D>) {
+            CHECK(d.backend==(name=="standard"?decltype(d.backend)::Standard:decltype(d.backend)::Shaders));
+            CHECK(d.shaded_frames==passes && !d.recoveries);
+        }
+        CHECK(driver(d)==(name=="standard"?usual:"opengl"));
+    }
+    static std::string driver(Display& d) {
+        SDL_RendererInfo info{};
+        CHECK(!SDL_GetRendererInfo(d.renderer,&info));
+        return info.name;
+    }
+    template<class D> static void kind(D& d,std::string_view name) {
+        if constexpr(switches<D>) {
+            if(name!="standard" && d.backend!=decltype(d.backend)::Shaders) CHECK(d.rebuild(true));
+            if(name=="standard" && d.backend!=decltype(d.backend)::Standard) CHECK(d.rebuild(false));
+            d.resume(); // flush() does this before the next picture
+            d.shaded=name=="shader";
+        } else CHECK(name=="standard");
+    }
+    template<class D> static std::uint64_t shaded(D& d) {
+        if constexpr(switches<D>) return d.shaded_frames;
+        return 0;
+    }
+    // The badge and the notice normally follow the host clock.
+    static void overlays(Display& d,unsigned frame) {
+        const auto later=Display::Clock::now()+std::chrono::hours(1);
+        constexpr unsigned speeds[]{1,2,4};
+        d.test=false;
+        d.show_speed=false;
+        d.speed=speeds[frame/7%3];
+        d.visible_until=frame%3?Display::Clock::time_point{}:later;
+        d.window_notice=frame%5?Display::Clock::time_point{}:later;
+        d.language=frame/50%2?Language::English:Language::Portuguese;
+    }
+    static void picture(Display& d,const Video& v) {d.upload(v);}
+    // Where letters and shading are drawn over the game's own pixels.
+    static std::vector<SDL_Rect> soft(Display& d,const ConsoleState& s,bool notice) {
+        std::vector<SDL_Rect> out;
+        int w{},h{};
+        CHECK(!SDL_GetRendererOutputSize(d.renderer,&w,&h));
+        const int n=std::max(1,std::min(w/320,h/224)),left=(w-320*n)/2,top=(h-224*n)/2;
+        auto add=[&](double x,double y,double dx,double dy) {
+            out.push_back({left+int((x-1)*n),top+int((y-1)*n),int((dx+2)*n),int((dy+2)*n)});
+        };
+        if(notice) add(4,4,101,18);
+        if(d.settings.enhanced && d.text && s.video.display() && s.video.wide())
+            for(auto& p:d.windows.compose(s,*d.text,-1,d.pixels)) switch(p.kind) {
+                case WindowDraw::Panel: case WindowDraw::Shade: case WindowDraw::Dim:
+                case WindowDraw::Highlight: case WindowDraw::Previous: add(p.x,p.y,p.w,p.h);break;
+                default: break;
+            }
+        return out;
+    }
+    static bool panes(Display& d,const ConsoleState& s) {
+        return d.settings.enhanced && d.text && !d.windows.compose(s,*d.text,-1,d.pixels).empty();
+    }
+    static void menu(Display& d,const Menu& m) {
+        d.artwork->draw(d.renderer,m,m.paused?d.texture:nullptr);
+        SDL_RenderPresent(d.renderer);
+    }
+    static void map(Display& d,const Menu& m,const Atlas& a,const ConsoleState& s) {
+        d.artwork->map(d.renderer,m,a,s);
+        SDL_RenderPresent(d.renderer);
+    }
+#ifndef PSII_GRAPHICS_BASE
+    static void live(char**);
+    static void faults(char**);
+    static void desktop(char**);
+    static void battle(char**);
+#endif
+};
+}
+using Proof=DeliveryProof;
+
+namespace {
+struct Player : Output {
+    Replay tape;
+    std::function<void(const Machine&,unsigned)> each;
+    unsigned frames{};
+    std::uint8_t frame(const Machine& m,unsigned) override {
+        ++frames;
+        if(each) each(m,frames);
+        return tape.at(frames);
+    }
+    Options settings(Options) override {return tape.options_at(frames);}
+};
+struct Game {
+    GameText text;
+    Player player;
+    std::unique_ptr<Machine> machine;
+    Game(const char* rom,const char* tape,const char* save,const char* pack):text(Cartridge::load(rom)) {
+        const auto edition=std::string_view(pack)=="-"?Edition::Original:Edition::NewPortuguese;
+        const auto image=std::string_view(save)=="-"?blank_save():Replay::initial(save);
+        player.tape=Replay::load(tape,image,text.cartridge().id());
+        // A long campaign needs only its beginning.
+        if(auto n=std::getenv("PSII_GRAPHICS_FRAMES")) player.tape.limit=std::min<unsigned>(player.tape.limit,std::stoi(n));
+        if(edition!=Edition::Original) text.prepare(edition,pack);
+        text.start(edition);
+        start(player,image);
+    }
+    void start(Output& output,const Image& image) {
+        machine=std::make_unique<Machine>(text.cartridge(),image,output);
+        machine->options(player.tape.options_at(0));
+        machine->buttons(player.tape.at(0));
+    }
+    void step() {
+        if(text.translation()) text.before(*machine);
+        machine->step();
+    }
+    void to(unsigned frame) {while(player.frames<frame) step();}
+};
+
+using Draw=std::function<void()>;
+// The Display settings shrink the picture into a preview.
+std::vector<SDL_Rect> preview(const Menu& m) {
+    const double scale=std::min(last.w/796.,last.h/448.);
+    if(!m.video() || !m.paused || scale*16*.6<9) return {};
+    const double left=(last.w-796*scale)/2,top=(last.h-448*scale)/2;
+    return {{int(left+259*scale),int(top+214*scale),int(130*scale)+2,int(91*scale)+2}};
+}
+void screens(Display& d,const std::function<void(const Draw&,const std::vector<SDL_Rect>&)>& keep) {
+    for(auto language:{Language::Portuguese,Language::English}) for(bool paused:{false,true}) {
+        for(auto page:{Page::Setup,Page::Rejected,Page::Start,Page::Categories,Page::Rules,
+                       Page::Video,Page::Text,Page::Controls,Page::Restore}) {
+            Menu m;
+            m.language=language;
+            m.paused=paused;
+            m.enhanced=paused;
+            m.open(page);
+            m.advance(1);
+            for(int i=0;i<4;++i) {
+                const auto draw=[&]{Proof::menu(d,m);};
+                draw();
+                keep(draw,preview(m));
+                m.press(i==1?Key::Right:Key::Down);
+                m.advance(1);
+            }
+        }
+    }
+    auto state=std::make_unique<ConsoleState>();
+    Discoveries trip;
+    for(unsigned i=0;i<20;++i) trip.trail.push_back({{37,8+i,10},i?Arrival::Walk:Arrival::Entry});
+    for(unsigned i=1;i<8;++i) trip.trail.push_back({{37,27,10+i},Arrival::Walk});
+    trip.marks={{37,15,10}};trip.hazards={{37,23,10}};trip.chests={{{37,18,9},2}};
+    Atlas view(trip,{37,27,17},*state);
+    FloorPlan room{40,30,Bytes(300)};
+    for(unsigned x=0;x<20;++x) room.blocks[3*20+x]=1;
+    room.contact[1]=15;
+    view.survey(37,room);
+    Menu m;
+    for(auto mode:{Atlas::Overview,Atlas::History,Atlas::Return}) for(unsigned zoom:{1,2,4}) {
+        view.mode=mode;
+        view.zoom=zoom;
+        view.cursor={37,18,13};
+        const auto draw=[&]{Proof::map(d,m,view,*state);};
+        draw();
+        keep(draw,{});
+    }
+}
+
+// Largest change of any color channel, and how many pixels changed.
+std::pair<int,unsigned> distance(const Shot& a,const Shot& b,
+                                 const std::function<void(int x,int y,int step)>& each={}) {
+    CHECK(a.w==b.w && a.h==b.h);
+    int most{};
+    unsigned count{};
+    for(std::size_t i=0;i<a.pixels.size();++i) if(a.pixels[i]!=b.pixels[i]) {
+        ++count;
+        int step{};
+        for(int bit:{0,8,16})
+            step=std::max(step,std::abs(int(a.pixels[i]>>bit&255)-int(b.pixels[i]>>bit&255)));
+        most=std::max(most,step);
+        if(each) each(i%a.w,i/a.w,step);
+    }
+    return {most,count};
+}
+
+// One line per finished picture, comparable between builds and renderers.
+// "both" draws the listed pictures again after a change of renderer.
+void record(char** a) {
+    Game game(a[0],a[1],a[2],a[3]);
+    const std::string kind=a[4],out=a[6];
+    const int size=std::stoi(a[5]);
+    CHECK(!std::filesystem::exists(out));
+    std::ofstream list(out,std::ios::binary);
+    Display d(true);
+    Settings settings;
+    settings.enhanced=true;
+    settings.transparent=true;
+    if(game.text.translation()) settings.edition=Edition::NewPortuguese;
+    d.configure(settings);
+    Proof::prepare(d,&game.text,size);
+    d.bind(*game.machine);
+    const bool both=kind=="both";
+    Proof::kind(d,both?"standard":kind);
+    std::set<unsigned> windows;
+    unsigned panels{},drawn{};
+    std::set<unsigned> wanted;
+    if(auto text=std::getenv("PSII_GRAPHICS_SHOTS")) {
+        std::istringstream numbers(text);
+        for(unsigned n;numbers>>n;) wanted.insert(n);
+    }
+    auto keep=[&] {
+        list<<std::hex<<last.digest()<<std::dec<<' '<<last.w<<'x'<<last.h<<'\n';
+        if(!wanted.contains(++drawn) || both) return;
+        auto* s=SDL_CreateRGBSurfaceWithFormatFrom(last.pixels.data(),last.w,last.h,32,last.w*4,SDL_PIXELFORMAT_ARGB8888);
+        CHECK(s && !SDL_SaveBMP(s,(out+"-"+std::to_string(drawn)+".bmp").c_str()));
+        SDL_FreeSurface(s);
+    };
+    unsigned compared{},rounded{},shifted{};
+    std::uint64_t passes{};
+    // Card rounding may move smoothed letters and shading by two levels in
+    // 255. In a menu, the shrunken preview may break nearest-pixel ties on a
+    // few rows, and a bar's edge that falls between pixels may take the row
+    // beside it. The game's own pixels may not change at all.
+    const auto usual_driver=Proof::driver(d);
+    auto again=[&](const std::function<void()>& draw,bool game_picture,const std::vector<SDL_Rect>& areas) {
+        if(!both) return;
+        auto inside=[&](int x,int y) {
+            const SDL_Point p{x,y};
+            return std::any_of(areas.begin(),areas.end(),[&](auto& r){return SDL_PointInRect(&p,&r);});
+        };
+        const auto usual=last;
+        Proof::kind(d,"shader");
+        draw();
+        passes+=game_picture;
+        Proof::drew(d,"shader",passes,usual_driver);
+        std::set<int> edges,ties;
+        const auto [most,count]=distance(usual,last,[&](int x,int y,int step) {
+            const bool within=inside(x,y);
+            if(game_picture && (step>2 || !within))
+                throw std::runtime_error("Picture "+std::to_string(drawn)+" differs by "+
+                    std::to_string(step)+" at "+std::to_string(x)+","+std::to_string(y));
+            if(step>2) (within?ties:edges).insert(y);
+        });
+        CHECK(edges.size()<=2 && ties.size()<=4);
+        ++compared;
+        if(most>2) {
+            ++shifted;
+            std::cout<<"  picture "<<drawn<<": "<<count<<" pixels by up to "<<most<<'\n';
+        } else rounded+=count!=0;
+        Proof::kind(d,"standard");
+        draw();
+        Proof::drew(d,"standard",passes,usual_driver);
+        CHECK(last==usual);
+    };
+    game.player.each=[&](const Machine& m,unsigned frame) {
+        Proof::overlays(d,frame);
+        Proof::picture(d,m.state().video);
+        passes+=kind=="shader";
+        Proof::drew(d,both?"standard":kind,passes,usual_driver);
+        if(wanted.contains(frame)) again([&]{Proof::picture(d,m.state().video);},true,Proof::soft(d,m.state(),frame%5==0));
+        if(Proof::panes(d,m.state())) {++panels;windows.insert(m.state().word(0xde54));}
+        keep();
+    };
+    game.to(game.player.tape.limit);
+    screens(d,[&](const Draw& draw,const std::vector<SDL_Rect>& areas) {
+        keep();
+        again(draw,false,areas);
+        Proof::drew(d,both?"standard":kind,passes,usual_driver);
+    });
+    list.close();
+    CHECK(list && last.w==size*320 && last.h==size*224);
+    std::cout<<kind<<" on "<<Proof::driver(d)<<": "<<drawn<<" pictures, "<<panels<<" with panels, "
+             <<windows.size()<<" window kinds:";
+    for(auto n:windows) std::cout<<' '<<n;
+    std::cout<<", "<<Proof::shaded(d)<<" through the shader pass\n";
+    if(both) std::cout<<compared<<" pictures drawn by both renderers: "<<rounded<<" only round smoothed colors, "
+                      <<shifted<<" menu pages have a shifted row\n";
+}
+
+}
+
+
+#ifndef PSII_GRAPHICS_BASE
+// Play against a real audio device, silenced after the queue. Change
+// renderer at set moments and require every sample and picture.
+void DeliveryProof::live(char** a) {
+    Game game(a[0],a[1],a[2],a[3]);
+    const unsigned rate=std::stoi(a[4]),limit=std::min(game.player.tape.limit,1600u*rate);
+    capture=false;
+    Display d(true);
+    Settings settings;
+    settings.enhanced=true;
+    settings.speed=rate;
+    d.configure(settings);
+    prepare(d,&game.text,3);
+    d.bind(*game.machine);
+    Playback sound;
+    struct Tee : Output {
+        Game& game;Playback& sound;Display& d;unsigned limit,rate;
+        std::vector<Stereo> pending;
+        std::uint64_t samples{};
+        std::vector<double> cost[2];
+        std::vector<std::pair<unsigned,double>> slow;
+        Tee(Game& g,Playback& p,Display& v,unsigned l,unsigned r):game(g),sound(p),d(v),limit(l),rate(r) {}
+        void sample(Stereo s) override {if(!sound.active()) pending.push_back(s);}
+        void discard() override {pending.clear();}
+        Options settings(Options) override {return game.player.tape.options_at(game.player.frames);}
+        std::uint8_t frame(const Machine& m,unsigned) override {
+            const auto n=++game.player.frames;
+            sound.frame(m.time(),pending);
+            if(n==limit) sound.drain(pending);
+            samples+=pending.size();
+            const auto shown=d.presented,through=d.shaded_frames;
+            const auto paced=d.paced;
+            const auto start=Display::Clock::now();
+            d.present(m.state().video,pending,sound.rate());
+            const std::chrono::duration<double,std::milli> took=Display::Clock::now()-start-(d.paced-paced);
+            if(d.presented!=shown) cost[d.shaded_frames!=through].push_back(took.count());
+            if(took.count()>8) slow.emplace_back(n,took.count());
+            pending.clear();
+            sound.select(m.time(),rate);
+            return game.player.tape.at(n);
+        }
+    } tee(game,sound,d,limit,rate);
+    auto image=std::string_view(a[2])=="-"?blank_save():Replay::initial(a[2]);
+    game.start(tee,image);
+    d.bind(*game.machine);
+    sound.select(0,rate);
+    game.machine->pipeline(nullptr,d.sound_config());
+    const auto start=Display::Clock::now();
+    unsigned step{};
+    std::uint64_t expected{};
+    auto change=[&](const char* what,auto action) {
+        const auto t=Display::Clock::now();
+        action();
+        const std::chrono::duration<double,std::milli> took=Display::Clock::now()-t;
+        std::cout<<"  frame "<<game.player.frames<<": "<<what<<' '<<took.count()<<" ms\n";
+        CHECK(d.held);
+        d.resume();
+    };
+    while(game.player.frames<limit) {
+        if(sound.requested!=1 || sound.active()) sound.before(*game.machine,tee.pending);
+        game.step();
+        const auto n=game.player.frames;
+        if(step<7 && n>=(step+1)*limit/9) {
+            const auto before=d.shaded_frames;
+            switch(step++) {
+                case 0: change("to OpenGL",[&]{CHECK(d.rebuild(true));});d.shaded=true;break;
+                case 1: CHECK(before);d.shaded=false;expected=before;break;
+                case 2: CHECK(before==expected);d.shaded=true;break;
+                case 3: change("back",[&]{CHECK(d.rebuild(false));});break;
+                case 4: change("to OpenGL",[&]{CHECK(d.rebuild(true));});break;
+                case 5: change("lost context",[&]{SDL_SetError("test");CHECK(d.recover());});
+                        CHECK(d.backend==Backend::Standard);break;
+                case 6: change("to OpenGL",[&]{CHECK(d.rebuild(true));});break;
+            }
+        }
+    }
+    auto final=std::make_unique<Snapshot>();
+    game.machine->checkpoint(*final);
+    const auto seconds=std::chrono::duration<double>(Display::Clock::now()-start).count();
+    CHECK(step==7 && d.holds==5);
+    for(auto [n,ms]:tee.slow) std::cout<<"  slow picture "<<n<<": "<<ms<<" ms\n";
+    // SDL's dummy device keeps poor time. Judge the pace on a real one only.
+    if(std::string_view(SDL_GetCurrentAudioDriver())!="dummy") d.finish(game.player.frames,tee.samples,seconds,rate>1);
+    d.end_play();
+    for(int i=0;i<500 && d.consumed.load()!=d.written.load();++i) SDL_Delay(1);
+    CHECK(d.consumed.load()==tee.samples && !d.underruns.load());
+    CHECK(tee.samples==sound.expected_samples() || rate==1);
+    std::cout<<tee.samples<<" samples, no gap, queue minimum "<<d.low_water<<'\n';
+    for(int i=0;i<2;++i) {
+        auto& c=tee.cost[i];
+        CHECK(c.size()>50);
+        std::sort(c.begin(),c.end());
+        std::cout<<(i?"Shader pass ":"SDL copy ")<<c.size()<<" frames, p50 "<<c[c.size()/2]<<" p99 "
+                 <<c[c.size()*99/100]<<" max "<<c.back()<<" ms on the player's thread\n";
+    }
+    // A change may show one skipped picture again outside present().
+    CHECK(d.shaded_frames>=tee.cost[1].size() && d.shaded_frames<=tee.cost[1].size()+5);
+}
+
+namespace {
+void push(Uint32 type) {
+    SDL_Event e{};
+    e.type=type;
+    CHECK(SDL_PushEvent(&e)==1);
+}
+void push_key(SDL_Keycode sym) {
+    SDL_Event e{};
+    e.type=SDL_KEYDOWN;
+    e.key.keysym.sym=sym;
+    e.key.keysym.scancode=SDL_GetScancodeFromKey(sym);
+    CHECK(SDL_PushEvent(&e)==1);
+    e.type=SDL_KEYUP;
+    CHECK(SDL_PushEvent(&e)==1);
+}
+}
+
+void DeliveryProof::faults(char** a) {
+    Game game(a[0],a[1],a[2],a[3]);
+    const std::filesystem::path dir=a[4];
+    CHECK(std::filesystem::create_directory(dir));
+    faking=true;
+    CHECK(!SDL_setenv("SDL_AUDIODRIVER","dummy",1));
+    Display d(true);
+    Settings settings;
+    settings.enhanced=true;
+    d.configure(settings);
+    prepare(d,&game.text,3);
+    game.to(game.player.tape.limit*2/3);
+    game.machine->synchronize();
+    const auto& state=game.machine->state();
+    MapStore maps;
+    maps.open(dir,blank_save(),false);
+    d.bind(*game.machine,&maps);
+    maps.enable(true);
+    CHECK(maps.active());
+    d.test=false;
+    d.playing=true;
+    d.show_speed=false;
+    auto show=[&] {d.upload(state.video);return last;};
+    Options options;
+    auto pump=[&] {(void)d.poll(options,nullptr);};
+    // Lost contents: only the recovery may bring the picture back.
+    const std::vector<std::uint32_t> noise(320*224,0xff123456);
+    auto spoil=[&] {CHECK(!SDL_UpdateTexture(d.texture,nullptr,noise.data(),320*4));};
+    auto texture=[&] {
+        std::vector<std::uint32_t> seen(320*224);
+        const SDL_Rect all{0,0,320,224};
+        CHECK(!SDL_RenderCopy(d.renderer,d.texture,nullptr,&all));
+        CHECK(!SDL_RenderReadPixels(d.renderer,&all,SDL_PIXELFORMAT_ARGB8888,seen.data(),320*4));
+        return std::equal(seen.begin(),seen.end(),d.pixels.begin(),
+                          [](auto x,auto y) {return !((x^y)&0xffffff);});
+    };
+    unsigned done{};
+    auto pass=[&](const char* name) {
+        refuse={};missing_function.clear();reset_code=GL_NO_ERROR;substitute=false;on_present={};
+        notices.clear();
+        d.resume();
+        d.quit=false;
+        d.recoveries=0;
+        d.shaded=false;
+        if(!d.renderer || d.backend!=decltype(d.backend)::Standard) CHECK(d.rebuild(false));
+        d.resume();
+        // Rebuilding from nothing has no panels to keep.
+        if(!d.artwork) d.artwork=std::make_unique<Artwork>(d.renderer);
+        ++done;
+        std::cout<<"  "<<name<<'\n';
+    };
+    CHECK(d.backend==Backend::Standard);
+    const auto usual=driver(d);
+    CHECK(usual!="opengl" && usual!="software");
+    const auto expected=show();
+    // OpenGL may round smoothed letters by one level. The usual renderer may not.
+    auto right=[&] {
+        show();
+        return d.backend==Backend::Shaders?distance(last,expected).first<=1:last==expected;
+    };
+    CHECK(std::set<std::uint32_t>(expected.pixels.begin(),expected.pixels.end()).size()>8);
+
+    for(bool gl:{false,true}) {
+        if(gl) {CHECK(d.rebuild(true));d.shaded=true;CHECK(has_reset_status);d.resume();}
+        const auto kind=d.backend;
+        spoil();
+        CHECK(!texture());
+        push(SDL_RENDER_TARGETS_RESET);pump();
+        CHECK(texture() && d.backend==kind && !d.held && right());
+        push(SDL_RENDER_DEVICE_RESET);pump();
+        CHECK(d.backend==Backend::Standard && driver(d)==usual && d.held && right());
+        pass(gl?"reset events with OpenGL":"reset events with the usual renderer");
+    }
+    CHECK(d.rebuild(true));d.shaded=true;d.resume();
+    CHECK(right());
+    reset_code=GL_GUILTY_CONTEXT_RESET;
+    CHECK(right() && d.backend==Backend::Standard && d.held);
+    pass("context lost before the pass");
+    CHECK(d.rebuild(true));d.resume();
+    on_present=[&] {reset_code=GL_UNKNOWN_CONTEXT_RESET;on_present={};};
+    show(); // ends with the plain picture that settles the new renderer
+    CHECK(d.backend==Backend::Standard && d.held);
+    CHECK(right());
+    pass("context lost while presenting, pass off");
+    for(auto name:{"glCreateShader","glBlitFramebuffer","glTexSubImage2D"}) {
+        missing_function=name;
+        CHECK(!d.rebuild(true) && d.backend==Backend::Standard && right());
+    }
+    pass("missing OpenGL function");
+    refuse=[](const char* hint,Uint32) {return *hint?"refused":"";};
+    CHECK(!d.rebuild(true) && d.backend==Backend::Standard && right());
+    pass("no OpenGL renderer");
+    substitute=true;
+    CHECK(!d.rebuild(true) && d.backend==Backend::Standard && driver(d)==usual && right());
+    pass("another driver in place of OpenGL");
+    refuse=[](const char*,Uint32 flags) {return flags&SDL_RENDERER_SOFTWARE?"":"refused";};
+    CHECK(!d.rebuild(true) && d.backend==Backend::Software && driver(d)=="software");
+    CHECK(show().w==expected.w && last.h==expected.h && !d.quit);
+    const auto plain=last;
+    pass("only software left");
+    for(int i=0;i<3;++i) {
+        CHECK(d.backend==Backend::Standard);
+        push(SDL_RENDER_DEVICE_RESET);pump();
+        d.resume();
+        show();
+    }
+    CHECK(d.backend==Backend::Software && last==plain && !d.quit);
+    pass("three failures in a row");
+    // The usual renderer starts but never draws, and software is refused.
+    refuse=[](const char*,Uint32 flags) {return flags&SDL_RENDERER_SOFTWARE?"refused":"";};
+    for(int i=0;i<3;++i) {push(SDL_RENDER_DEVICE_RESET);pump();}
+    CHECK(d.quit && !d.renderer && !d.artwork && notices.size()==1 && d.held);
+    show();
+    pass("three failures without software");
+    CHECK(!SDL_setenv("SDL_RENDER_DRIVER","direct3d11",1));
+    d.teardown();
+    CHECK(d.replace(Backend::Software,true) && driver(d)=="software");
+    CHECK(!SDL_setenv("SDL_RENDER_DRIVER","",1));
+    pass("software in spite of an environment choice");
+    for(int i=0;i<5;++i) {
+        push(SDL_RENDER_DEVICE_RESET);pump();
+        CHECK(d.backend==Backend::Standard);
+        d.resume();
+        d.presented+=700;
+    }
+    pass("failures far apart");
+
+    // Every host screen has its own event loop.
+    struct Screen {const char* name;std::function<void()> open;bool still;SDL_Keycode leave;};
+    const Screen loops[]{
+        {"pause",[&]{d.pause(options);},false,SDLK_ESCAPE},
+        {"bags",[&]{d.open_bags(*game.machine);},true,SDLK_ESCAPE},
+        {"map",[&]{d.open_map(*game.machine);},true,SDLK_ESCAPE},
+        {"launcher",[&]{(void)d.launch(dir);},false,SDLK_ESCAPE}};
+    // Resizing loses the device after an event, not while presenting.
+    enum Fault {Contents,Device,Context,Everything,Resizing};
+    for(auto& screen:loops) for(auto fault:{Contents,Device,Context,Everything,Resizing}) {
+        if(fault==Resizing && !screen.still) continue; // those drain every event first
+        if(fault!=Everything) {CHECK(d.rebuild(true));d.resume();}
+        show();
+        d.focused=true;
+        const auto start=presents;
+        Shot before;
+        unsigned after{};
+        on_present=[&] {
+            const auto n=presents-start;
+            CHECK(n<400);
+            if(n==5) {
+                before=last;
+                // Something else is already waiting in front.
+                push(SDL_USEREVENT);
+                if(fault==Contents) {spoil();push(SDL_RENDER_TARGETS_RESET);}
+                if(fault==Device) push(SDL_RENDER_DEVICE_RESET);
+                if(fault==Resizing) on_wait=[&] {on_wait={};push(SDL_USEREVENT);push(SDL_RENDER_DEVICE_RESET);};
+                if(fault==Context) reset_code=GL_INNOCENT_CONTEXT_RESET;
+                if(fault==Everything) {refuse=[](const char*,Uint32) {return "refused";};push(SDL_RENDER_DEVICE_RESET);}
+            }
+            // Nothing may be drawn with the lost device.
+            if(fault==Resizing && n==6) CHECK(d.backend!=Backend::Shaders || !d.renderer || driver(d)!="opengl");
+            // A new renderer first shows the plain picture that settles it.
+            // The screen's very next one must be right.
+            if(n>(fault==Contents?5u:6u)) {
+                ++after;
+                CHECK(d.backend==(fault==Contents?Backend::Shaders:Backend::Standard));
+                CHECK(std::set<std::uint32_t>(last.pixels.begin(),last.pixels.end()).size()>8);
+                if(screen.still) CHECK(distance(last,before).first<=1);
+                d.focused=true;
+                if(n==20 || n==60) push_key(screen.leave);
+                if(n==100) d.quit=true;
+            }
+        };
+        screen.open();
+        on_present={};
+        if(fault==Everything) {
+            CHECK(d.quit && !d.renderer && notices.size()==1 && presents==start+5);
+            d.upload(state.video);
+            pump();
+            // The ordinary exit still stores the preferences.
+            d.settings.fullscreen=false;
+            d.settings.reduce_flashes=true;
+            d.display_changed=true;
+            d.flush(dir,options,false);
+            CHECK(read_settings(dir).reduce_flashes);
+            std::filesystem::remove(dir/"options.txt");
+            std::filesystem::remove(dir/"launcher.txt");
+        } else CHECK(after && d.renderer && notices.empty());
+        // The launcher reads this fixture's empty profile.
+        d.configure(settings);
+        const char* names[]{"contents","device","context","everything","device while resizing"};
+        pass((std::string(screen.name)+", lost "+names[fault]).c_str());
+        CHECK(right());
+    }
+    // Any battle that follows in the recording will do.
+    while(!BattleReader::recognizes(state) && game.player.frames<game.player.tape.limit) game.to(game.player.frames+1);
+    std::cout<<"  frame "<<game.player.frames<<" of "<<game.player.tape.limit<<'\n';
+    if(BattleReader::recognizes(state)) {
+        // The same failures while a 3D battle is on the screen.
+        auto play=[&](unsigned n) {
+            for(;n;--n) {
+                game.to(game.player.frames+1);
+                game.machine->synchronize();
+                d.present(state.video,{});
+            }
+        };
+        auto original=[&] {
+            const bool on=std::exchange(d.settings.battle_3d,false);
+            auto kept=std::move(d.battle);
+            show();
+            d.battle=std::move(kept);
+            d.settings.battle_3d=on;
+            return last;
+        };
+        auto staged=[&] {
+            const auto n=d.staged_frames;
+            play(1);
+            return d.backend==Backend::Shaders && d.staged_frames==n+1 && !d.held;
+        };
+        auto flat=[&] {
+            const auto n=d.staged_frames;
+            play(1);
+            const auto seen=last;
+            return d.backend==Backend::Standard && d.staged_frames==n && seen==original();
+        };
+        auto choose=[&](bool works) {
+            d.settings.battle_3d=d.choose_battle(true);
+            CHECK(d.settings.battle_3d==works && notices.size()==(works?0u:1u) && d.held);
+            d.resume();
+            play(50);
+            CHECK(BattleReader::recognizes(state) && (works?staged():flat()));
+        };
+        choose(true);
+        spoil();
+        push(SDL_RENDER_TARGETS_RESET);pump();
+        CHECK(staged() && !d.recoveries);
+        d.settings.battle_3d=false;
+        pass("3D battle, lost contents");
+        for(auto lost:{Device,Context,Everything}) {
+            choose(true);
+            if(lost==Device) {push(SDL_RENDER_DEVICE_RESET);pump();}
+            if(lost==Context) {reset_code=GL_GUILTY_CONTEXT_RESET;play(1);}
+            if(lost==Everything) on_present=[&] {reset_code=GL_UNKNOWN_CONTEXT_RESET;on_present={};};
+            if(lost==Everything) play(1);
+            CHECK(d.held && d.backend==Backend::Standard && d.settings.battle_3d);
+            d.resume();
+            play(50);
+            CHECK(flat() && flat());
+            reset_code=GL_NO_ERROR;
+            choose(true);               // the shortcut tries again
+            d.settings.battle_3d=false;
+            const char* names[]{"","device","context before the picture","context after the picture"};
+            pass((std::string("3D battle, lost ")+names[lost]).c_str());
+        }
+        missing_function="glBlitFramebuffer";
+        choose(false);
+        pass("3D battle chosen without OpenGL 3.3");
+        missing_function="glBlitFramebuffer";
+        auto stored=settings;
+        stored.battle_3d=true;
+        d.configure(stored);
+        CHECK(d.settings.battle_3d && notices.empty() && d.backend==Backend::Standard);
+        d.resume();
+        play(2);
+        CHECK(flat());
+        d.configure(settings);
+        pass("3D battles in the profile without OpenGL 3.3");
+    }
+    d.playing=false;
+    std::cout<<done<<" failures handled\n";
+}
+
+
+// Play one battle the way the player does, with sound, shortcuts and all.
+// The game must end in the same state with the same samples in every view.
+void DeliveryProof::battle(char** a) {
+    CHECK(!SDL_setenv("SDL_AUDIODRIVER","dummy",1));
+    // Windows slows a program without a window in front. The game has one.
+    PROCESS_POWER_THROTTLING_STATE full{PROCESS_POWER_THROTTLING_CURRENT_VERSION,PROCESS_POWER_THROTTLING_EXECUTION_SPEED,0};
+    CHECK(SetProcessInformation(GetCurrentProcess(),ProcessPowerThrottling,&full,sizeof full));
+    CHECK(SetPriorityClass(GetCurrentProcess(),ABOVE_NORMAL_PRIORITY_CLASS));
+    const std::filesystem::path dir=a[6];
+    CHECK(std::filesystem::create_directory(dir));
+    int w{},h{};
+    CHECK(std::sscanf(a[4],"%dx%d",&w,&h)==2);
+    const unsigned rate=std::stoi(a[5]);
+    std::set<unsigned> wanted;
+    if(auto text=std::getenv("PSII_GRAPHICS_SHOTS")) {
+        std::istringstream numbers(text);
+        for(unsigned n;numbers>>n;) wanted.insert(n);
+    }
+    struct Result {
+        std::uint64_t samples{},sound{};
+        Time time{};
+        std::unique_ptr<Snapshot> state=std::make_unique<Snapshot>();
+    } first;
+    enum View {Flat,Staged,Light,Calm,Switched};
+    const char* names[]{"original","3D high","3D light","3D reduced flashes","switched"};
+    // Play that starts long before its battle can hurry until it is near.
+    unsigned from=0;
+    if(auto n=std::getenv("PSII_GRAPHICS_FROM")) from=std::stoi(n);
+    const char* only=std::getenv("PSII_GRAPHICS_VIEWS");
+    for(auto view:{Flat,Staged,Light,Calm,Switched}) for(bool enhanced:{false,true}) {
+        if(only && !std::strchr(only,'0'+view)) continue;
+        // A translation changes how long the opening takes. Pick it later,
+        // as a player would, or the recorded buttons no longer fit.
+        const bool late=from && std::string_view(a[3])!="-";
+        Game game(a[0],a[1],a[2],late?"-":a[3]);
+        if(late) game.text.prepare(Edition::NewPortuguese,a[3]);
+        Display d(true);
+        SDL_SetWindowSize(d.window,w,h);
+        Settings settings;
+        settings.enhanced=enhanced;
+        settings.speed=rate;
+        settings.gameplay=Options{};
+        settings.battle_3d=view!=Flat && view!=Switched;
+        settings.battle_light=view==Light;
+        settings.reduce_flashes=view==Calm;
+        d.test=false;
+        d.configure(settings);
+        if(!d.artwork) d.artwork=std::make_unique<Artwork>(d.renderer);
+        d.text=&game.text;
+        CHECK((d.backend==Backend::Shaders)==settings.battle_3d);
+        Playback sound;
+        std::vector<double> cost,card;
+        std::vector<std::pair<unsigned,double>> slow;
+        PFNGLGENQUERIESPROC gen{};PFNGLBEGINQUERYPROC begin{};PFNGLENDQUERYPROC end{};
+        PFNGLGETQUERYOBJECTUI64VPROC get{};
+        std::vector<GLuint> queries;
+        bool open{};
+        auto measure=[&] {
+            if(!d.shaders || open) return;
+            if(!gen) {
+                gen=reinterpret_cast<decltype(gen)>(SDL_GL_GetProcAddress("glGenQueries"));
+                begin=reinterpret_cast<decltype(begin)>(SDL_GL_GetProcAddress("glBeginQuery"));
+                end=reinterpret_cast<decltype(end)>(SDL_GL_GetProcAddress("glEndQuery"));
+                get=reinterpret_cast<decltype(get)>(SDL_GL_GetProcAddress("glGetQueryObjectui64v"));
+                CHECK(gen && begin && end && get);
+            }
+            GLuint id{};
+            gen(1,&id);
+            begin(GL_TIME_ELAPSED,id);
+            queries.push_back(id);
+            open=true;
+        };
+        unsigned drawn{},recognized{},toggles{};
+        struct Tee : Output {
+            std::function<std::uint8_t(const Machine&)> each;
+            std::vector<Stereo> pending;
+            Playback* sound{};
+            Options options;
+            void sample(Stereo s) override {if(!sound->active()) pending.push_back(s);}
+            void discard() override {pending.clear();}
+            Options settings(Options) override {return options;}
+            std::uint8_t frame(const Machine& m,unsigned) override {return each(m);}
+        } tee;
+        tee.sound=&sound;
+        Result now;
+        Options options=game.player.tape.options_at(0);
+        const auto limit=game.player.tape.limit;
+        tee.each=[&](const Machine& m) {
+            const auto n=++game.player.frames;
+            if(n<from) {tee.pending.clear();return game.player.tape.at(n);}
+            sound.frame(m.time(),tee.pending);
+            if(n==limit) sound.drain(tee.pending);
+            now.samples+=tee.pending.size();
+            for(auto s:tee.pending)
+                now.sound=(now.sound^(std::uint64_t(std::uint16_t(s.left))<<16|std::uint16_t(s.right)))*0xff51afd7ed558ccdu+n;
+            const bool fighting=BattleReader::recognizes(m.state());
+            recognized+=fighting;
+            const auto staged=d.staged_frames;
+            const auto shown=d.presented;
+            const auto paced=d.paced;
+            capture=wanted.contains(n);
+            measure();
+            before_present=[&] {if(open) {SDL_RenderFlush(d.renderer);end(GL_TIME_ELAPSED);open=false;}};
+            const auto start=Display::Clock::now();
+            d.present(m.state().video,tee.pending,sound.rate());
+            const std::chrono::duration<double,std::milli> took=Display::Clock::now()-start-(d.paced-paced);
+            before_present={};
+            if(open) {end(GL_TIME_ELAPSED);open=false;}
+            const bool scene=d.staged_frames!=staged;
+            if(!queries.empty() && !scene) queries.pop_back();
+            drawn+=scene;
+            if(scene || (view==Flat && fighting && d.presented!=shown)) cost.push_back(took.count());
+            if(took.count()>12) slow.emplace_back(n,took.count());
+            if(capture && d.presented!=shown) {
+                auto* s=SDL_CreateRGBSurfaceWithFormatFrom(last.pixels.data(),last.w,last.h,32,last.w*4,SDL_PIXELFORMAT_ARGB8888);
+                CHECK(s && !SDL_SaveBMP(s,(dir/(std::to_string(int(view))+(enhanced?"e-":"o-")+std::to_string(n)+".bmp")).string().c_str()));
+                SDL_FreeSurface(s);
+            }
+            capture=false;
+            // Every 100 frames, some of them in the middle of the blend.
+            const unsigned at=n+(n/500)*13;
+            if(view==Switched && (at%100==0 || at%700==130)) {
+                push_key(SDLK_b);
+                ++toggles;
+            }
+            if(view==Switched && at%900==450) push_key(SDLK_v);
+            (void)d.poll(options,&m);
+            tee.pending.clear();
+            sound.select(m.time(),rate);
+            tee.options=game.player.tape.options_at(n);
+            tee.options.reduce_flashes=settings.reduce_flashes;
+            return game.player.tape.at(n);
+        };
+        game.start(tee,std::string_view(a[2])=="-"?blank_save():Replay::initial(a[2]));
+        d.bind(*game.machine);
+        if(!from) sound.select(0,rate);
+        game.machine->pipeline(nullptr,d.sound_config());
+        while(game.player.frames<limit) {
+            if(late && game.player.frames>=from && !game.text.translation()) game.text.switch_field(*game.machine,Edition::NewPortuguese);
+            if(game.player.frames>=from && (sound.requested!=1 || sound.active())) sound.before(*game.machine,tee.pending);
+            game.step();
+            if(d.needs_flush()) d.flush(dir,options,false);
+        }
+        game.machine->checkpoint(*now.state);
+        now.time=game.machine->time();
+        d.end_play();
+        CHECK(!d.quit && d.recoveries==0 && (view==Flat)==(drawn==0));
+        const bool same=now.samples==first.samples && now.sound==first.sound &&
+                        now.state->state.ram==first.state->state.ram && now.state->state.image==first.state->state.image &&
+                        now.state->state.video.ram==first.state->state.video.ram && now.time==first.time;
+        if(!first.samples) first=std::move(now);
+        else if(view!=Calm) CHECK(same); // the game itself draws that choice
+        std::vector<double> gpu;
+        for(auto id:queries) {GLuint64 ns{};get(id,GL_QUERY_RESULT,&ns);gpu.push_back(ns/1e6);}
+        std::cout<<names[view]<<(enhanced?", Enhanced":"")<<": "<<recognized<<" battle frames, "<<drawn<<" drawn in 3D, "
+                 <<toggles<<" switches, "<<d.holds<<" holds, gaps "<<d.underruns.load()<<", queue minimum "<<d.low_water<<'\n';
+        auto report=[](const char* what,std::vector<double>& c) {
+            if(c.size()<50) return;
+            std::sort(c.begin(),c.end());
+            std::cout<<"  "<<what<<" p50 "<<c[c.size()/2]<<" p99 "<<c[c.size()*99/100]<<" max "<<c.back()<<" ms\n";
+        };
+        report("player's thread",cost);
+        report("graphics card",gpu);
+        for(auto [n,ms]:slow) std::cout<<"  slow picture "<<n<<": "<<ms<<" ms\n";
+        std::cout<<std::flush;
+    }
+}
+
+// The only part that shows a window, for a few seconds.
+void DeliveryProof::desktop(char** a) {
+    Game game(a[0],a[1],a[2],a[3]);
+    game.to(game.player.tape.limit*2/3);
+    game.machine->synchronize();
+    CHECK(!SDL_setenv("SDL_AUDIODRIVER","dummy",1));
+    Display d(false);
+    Settings settings;
+    settings.enhanced=true;
+    d.configure(settings);
+    d.text=&game.text;
+    d.bind(*game.machine);
+    d.show_speed=false;
+    SDL_SetWindowSize(d.window,1000,700);
+    SDL_SetWindowPosition(d.window,140,120);
+    d.title({});
+    struct Place {
+        int x{},y{},w{},h{},least_w{},least_h{};
+        bool full{},focus{},resizable{},shown{};
+        std::string title;
+        bool operator==(const Place&) const=default;
+    };
+    Options options;
+    auto place=[&] {
+        for(int i=0;i<20;++i) {(void)d.poll(options,nullptr);SDL_Delay(5);}
+        Place p;
+        SDL_GetWindowPosition(d.window,&p.x,&p.y);
+        SDL_GetWindowSize(d.window,&p.w,&p.h);
+        SDL_GetWindowMinimumSize(d.window,&p.least_w,&p.least_h);
+        const auto flags=SDL_GetWindowFlags(d.window);
+        p.full=flags&SDL_WINDOW_FULLSCREEN;
+        p.focus=flags&SDL_WINDOW_INPUT_FOCUS;
+        p.resizable=flags&SDL_WINDOW_RESIZABLE;
+        p.shown=flags&SDL_WINDOW_SHOWN;
+        p.title=SDL_GetWindowTitle(d.window);
+        return p;
+    };
+    // Windows gives a program started in the background no focus of its own.
+    SDL_SetHint(SDL_HINT_FORCE_RAISEWINDOW,"1");
+    SDL_RaiseWindow(d.window);
+    SDL_ResetHint(SDL_HINT_FORCE_RAISEWINDOW);
+    // It can still refuse. Say so, and check everything else.
+    const bool focus=place().focus;
+    if(!focus) std::cout<<"  Windows refused the focus, so it was not checked"<<std::endl;
+    const auto* window=d.window;
+    const auto id=SDL_GetWindowID(d.window);
+    auto differ=[](const char* what,const Place& was,const Place& now) {
+        std::cout<<"  "<<what<<": "<<now.x<<','<<now.y<<' '<<now.w<<'x'<<now.h<<" full "<<now.full
+                 <<" focus "<<now.focus<<(was==now?"":", changed")<<std::endl;
+        return was!=now;
+    };
+    bool bad{};
+    for(bool full:{false,true,false}) {
+        CHECK(d.fullscreen(full));
+        d.upload(game.machine->state().video);
+        const auto picture=last;
+        const auto was=place();
+        differ("start",was,was);
+        for(bool gl:{true,false,true,false}) {
+            CHECK(d.rebuild(gl));
+            d.resume();
+            d.shaded=gl;
+            d.upload(game.machine->state().video);
+            CHECK(distance(last,picture).first<=int(gl) && d.window==window && SDL_GetWindowID(d.window)==id);
+            bad|=differ(gl?"OpenGL":"usual",was,place());
+            CHECK(!focus || d.focused);
+        }
+        // Change display mode while OpenGL is in use, there and back.
+        CHECK(d.rebuild(true));d.resume();
+        CHECK(d.fullscreen(!full));place();
+        d.upload(game.machine->state().video);
+        CHECK(d.fullscreen(full));
+        const auto now=place();
+        d.upload(game.machine->state().video);
+        CHECK(distance(last,picture).first<=1);
+        bad|=differ("display mode and back",was,now);
+        CHECK(d.rebuild(false));d.resume();
+    }
+    CHECK(!bad);
+}
+#endif
+
+int main(int argc,char** argv) try {
+    const std::string_view mode=argc>1?argv[1]:"";
+    if(mode=="record" && argc==9) record(argv+2);
+#ifndef PSII_GRAPHICS_BASE
+    else if(mode=="live" && argc==7) Proof::live(argv+2);
+    else if(mode=="faults" && argc==7) Proof::faults(argv+2);
+    else if(mode=="desktop" && argc==6) Proof::desktop(argv+2);
+    else if(mode=="battle" && argc==9) Proof::battle(argv+2);
+#endif
+    else {
+        std::cerr<<"Usage: graphics_checks MODE CARTRIDGE RECORDING SAVE|- TEXTPACK|- ...\n"
+                   "  record ... standard|opengl|shader|both SIZE OUTPUT   one digest per picture\n"
+                   "  live ... 1|2|4                                  renderer changes with sound\n"
+                   "  faults ... NEW-FOLDER                           lost devices and contexts\n"
+                   "  battle ... WxH 1|2|4 NEW-FOLDER                 the 3D view, its cost and effects\n"
+                   "  desktop ...                                     shows a window for seconds\n"
+                   "PSII_GRAPHICS_FRAMES limits the recording. PSII_GRAPHICS_SHOTS lists pictures to save.\n"
+                   "battle hurries to PSII_GRAPHICS_FROM. PSII_GRAPHICS_VIEWS picks its views, 0 to 4.\n";
+        return 2;
+    }
+    std::cout<<"PASS "<<mode<<std::endl;
+    return 0;
+} catch(const std::exception& e) {std::cerr<<"FAIL "<<e.what()<<std::endl;return 1;}

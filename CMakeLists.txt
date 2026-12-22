@@ -61,7 +61,8 @@ endif()
 find_package(SDL2 2.32.10 EXACT CONFIG REQUIRED)
 add_library(player_ui OBJECT src/app/dungeon.cpp src/game/game_text.cpp src/game/lettering.cpp
     src/game/reading.cpp src/game/text_pack.cpp src/game/captions.cpp src/game/diagrams.cpp
-    src/app/display.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp
+    src/app/display.cpp src/app/graphics.cpp src/app/battle_scene.cpp
+    src/app/battle_stage.cpp src/app/battle_view.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp
     src/app/windows.cpp src/app/dialogue.cpp src/app/field_windows.cpp src/app/town_windows.cpp src/app/battle_windows.cpp)
 target_link_libraries(player_ui PRIVATE player_storage SDL2::SDL2)
 add_executable(psiimodern src/app/main.cpp)
@@ -107,6 +108,16 @@ if(BUILD_TESTING)
     target_link_libraries(control_tests PRIVATE player_ui player_storage SDL2::SDL2)
     add_test(NAME control_tests COMMAND Python3::Interpreter -I -S -B
         "${PROJECT_SOURCE_DIR}/tests/controls.py" $<TARGET_FILE:control_tests>)
+    # The half of the 3D battles that needs neither a card nor a cartridge.
+    add_executable(battle_tests tests/battle.cpp src/app/battle_stage.cpp)
+    target_link_libraries(battle_tests PRIVATE console)
+    add_test(NAME battle_tests COMMAND battle_tests)
+    # Needs a graphics card and a cartridge. Build and run it by name.
+    add_executable(graphics_checks EXCLUDE_FROM_ALL tests/graphics.cpp)
+    target_link_libraries(graphics_checks PRIVATE player_ui player_storage SDL2::SDL2)
+    foreach(call SDL_RenderPresent SDL_CreateRenderer SDL_GL_GetProcAddress SDL_ShowSimpleMessageBox SDL_WaitEventTimeout)
+        target_link_options(graphics_checks PRIVATE "-Wl,--wrap=${call}")
+    endforeach()
     add_executable(boot tests/boot.cpp)
     target_link_libraries(boot PRIVATE console)
     add_executable(save_tests tests/save_store.cpp)
