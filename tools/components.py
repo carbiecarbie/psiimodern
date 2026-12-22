@@ -24,11 +24,15 @@ def prepare(root, name, pin, download):
     folder = root / name
     source, rev = pin['source'], pin['revision']
 
+    # Before any worker starts. While another one creates the same folder,
+    # Windows can resolve a good path to its \\?\ form, outside the root.
+    for rel in pin['files']:
+        if not (folder / rel).resolve().is_relative_to(root):
+            raise ValueError(f"Unexpected input path: {rel}")
+
     def check(item):
         rel, (digest, size) = item
         dst = folder / rel
-        if not dst.resolve().is_relative_to(root):
-            raise ValueError(f"Unexpected input path: {rel}")
         existing = dst.is_file()
         if existing:
             data = dst.read_bytes()
