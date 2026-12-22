@@ -6,11 +6,14 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import reference_compare as compare
+import route_matrix
 import verify_saves
 from evidence import EVENT, mix
 
@@ -67,6 +70,85 @@ class ScheduleTests(unittest.TestCase):
             self.assertNotIn(failed, delivered)
             if failed in ("cold1", "save-revised"):
                 self.assertFalse(set(started).intersection(compare.routes.CONTINUE))
+
+    def test_branched_schedule(self):
+        # A stand-in for the family's process. It reports every route, then waits.
+        names = [row[0] for row in route_matrix.FAMILY]
+
+        def run(alone, script, finish=lambda name, text: None):
+            finished, delivered, begin = set(), [], time.monotonic()
+
+            def done(name, text):
+                finish(name, text)
+                finished.add(name)
+
+            def deliver(name):
+                # Both save endpoint checks also read cold1.
+                self.assertTrue({name, "cold1"} <= finished if name.startswith("save") else name in finished)
+                delivered.append(name)
+
+            def together(report, watch):
+                route_matrix.follow([sys.executable, "-I", "-S", "-c", script], "verified", report, watch)
+            try:
+                route_matrix.branched(alone, together, done, deliver)
+            finally:
+                self.assertLess(time.monotonic() - begin, 30, "Waited for a stopped program")
+            return delivered
+
+        def ready(name):
+            started.append(name)
+        reports = "".join(f"print('{name}: verified', flush=True)\n" for name in names)
+        started = []
+        delivered = run(ready, reports)
+        self.assertCountEqual(delivered, (*compare.routes.NAMES, *route_matrix.SHARED))
+        self.assertCountEqual(started, ("opening", *(row[0] for row in route_matrix.OTHERS)))
+        with self.assertRaisesRegex(ValueError, "family failed"):
+            run(ready, reports + "raise SystemExit(1)")
+
+        slow = "print('battle: verified', flush=True)\nimport time\ntime.sleep(60)\nprint('town: verified')"
+        reported = threading.Event()
+
+        def fail(name):
+            started.append(name)
+            if name == "mid":
+                self.assertTrue(reported.wait(20))
+                raise RuntimeError("mid stopped")
+        started = []
+        seen = []
+
+        def finish(name, _):
+            seen.append(name)
+            if name == "battle":
+                reported.set()
+        with self.assertRaisesRegex(RuntimeError, "mid stopped"):
+            run(fail, slow, finish)
+        self.assertEqual(sorted(started), ["mid", "opening"])
+        self.assertNotIn("town", seen)
+
+        def refuse(name, _):
+            if name == "battle":
+                raise RuntimeError("battle refused")
+        with self.assertRaisesRegex(RuntimeError, "battle refused"):
+            run(lambda name: None, slow, refuse)
+
+        # Another boot finishes while the refused route's program still closes.
+        refused, started, delivered = threading.Event(), [], []
+
+        def closing(report, _):
+            try:
+                report("battle", "")
+            finally:
+                refused.set()
+                time.sleep(1)
+
+        def boot(name):
+            started.append(name)
+            if name == "mid":
+                self.assertTrue(refused.wait(20))
+        with self.assertRaisesRegex(RuntimeError, "battle refused"):
+            route_matrix.branched(boot, closing, refuse, delivered.append)
+        self.assertNotIn("mid", delivered)
+        self.assertNotIn("late", started)
 
     def test_capture_inventory_and_scanner_failure(self):
         tmp = tempfile.TemporaryDirectory()

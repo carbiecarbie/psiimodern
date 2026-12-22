@@ -98,6 +98,12 @@ public:
     }
 };
 
+// Rows checked and written so far, with the running totals they end at.
+struct Committed {
+    unsigned rows{};
+    std::uint64_t events{},samples{};
+};
+
 // Allow only the next fixed input to compute while the prior hashes are
 // compared. No result or next job is committed before that comparison.
 class Writer {
@@ -134,9 +140,12 @@ class Writer {
         changed.notify_one();
     }
 public:
-    Writer(const fs::path& dest,Placement placement) {
+    // A branched route starts from a copy of its donor's checked rows.
+    Writer(const fs::path& dest,Placement placement,Committed start={}):written(start.rows) {
         output.exceptions(std::ios::badbit|std::ios::failbit);
-        output.open(dest,std::ios::binary);
+        output.open(dest,std::ios::binary|(start.rows?std::ios::app:std::ios::trunc));
+        job.prior=start.events;
+        job.previous_samples=start.samples;
         thread=std::thread([this,placement]{loop(placement);});
     }
     ~Writer() {
@@ -149,6 +158,19 @@ public:
         CHECK(changed.wait_for(lock,std::chrono::seconds(30),[&]{return !busy||error;}));
         if(error) std::rethrow_exception(error);
         CHECK(written==count);
+    }
+    // Wait for the row, then make the file agree with the counters.
+    Committed settle(unsigned count) {
+        wait(count);
+        std::lock_guard lock(mutex);
+        output.flush();
+        return {written,job.prior,job.previous_samples};
+    }
+    // The fingerprint of the last row, which describes the submitted frame.
+    std::string last_fingerprint() {
+        std::lock_guard lock(mutex);
+        CHECK(!busy);
+        return job.fingerprint;
     }
     void submit(Pass& lane,std::string id,std::string expected,bool preserve=false) {
         std::lock_guard lock(mutex);

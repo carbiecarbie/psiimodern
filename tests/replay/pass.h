@@ -40,16 +40,13 @@ struct EdgeSet {
         std::sort(out.begin(),out.end());
         return out;
     }
+    bool operator==(const EdgeSet& other) const { return count==other.count && sorted()==other.sorted(); }
 };
 
-// Each instance owns its own processor, save store and event buffers.
-// The third instance has no bus observer. Keep its sample stream too.
-struct Pass final : Output, Observer, BoardObserver {
-    const Cartridge& rom;
-    SaveStore store;
-    const Replay& pad;
-    bool trace,reference;
-    std::vector<Retired> history;
+// Every counter that accumulates from power-on. A branched route copies this
+// whole. Put a new running counter here, and in differs() below, never
+// directly in Pass. The ledger does not contain these values.
+struct Observed {
     EdgeSet edges;
     // Separate observer counts. A set of edges alone loses a repeated
     // return to the same reader, including the rare fifth caller.
@@ -62,13 +59,36 @@ struct Pass final : Output, Observer, BoardObserver {
     struct SelectedTable {
         std::unique_ptr<std::array<int,65536>> slots;
         SelectedTable() : slots(std::make_unique<std::array<int,65536>>()) { slots->fill(-1); }
+        SelectedTable(const SelectedTable& other)
+            : slots(std::make_unique<std::array<int,65536>>(*other.slots)) {}
+        SelectedTable& operator=(const SelectedTable& other) { *slots=*other.slots; return *this; }
         void set(unsigned pc,unsigned value) { (*slots)[pc&65535]=static_cast<int>(value); }
         bool contains(unsigned pc) const { return pc<65536 && (*slots)[pc]>=0; }
         unsigned at(unsigned pc) const { CHECK(contains(pc)); return static_cast<unsigned>((*slots)[pc]); }
+        bool operator==(const SelectedTable& other) const { return *slots==*other.slots; }
     } selected;
     std::map<std::tuple<unsigned,unsigned,unsigned>,Time> choices;
     std::map<std::pair<unsigned,unsigned>,Time> requests;
     Progress at_latch;
+    // Name the first difference. The structured binding fails to compile
+    // when a member is added without being compared here.
+    const char* differs(const Observed& other) const {
+        const auto& [a,b,c,d,e,f,g,h,i]=*this;
+        const auto& [a2,b2,c2,d2,e2,f2,g2,h2,i2]=other;
+        return !(a==a2) ? "edges" : b!=b2 ? "retirements" : c!=c2 ? "transfers" :
+               d!=d2 ? "interrupts" : e!=e2 ? "destinations" : !(f==f2) ? "selector values" :
+               g!=g2 ? "choices" : h!=h2 ? "requests" : i!=i2 ? "latch position" : nullptr;
+    }
+};
+
+// Each instance owns its own processor, save store and event buffers.
+// The third instance has no bus observer. Keep its sample stream too.
+struct Pass final : Output, Observer, BoardObserver, Observed {
+    const Cartridge& rom;
+    SaveStore store;
+    const Replay& pad;
+    bool trace,reference;
+    std::vector<Retired> history;
     void completed(const Machine& m,unsigned pc,Routine actual,bool irq) override {
         const Site* body=region(pc);
         if(actual!=(!reference && !irq && body ? body->owner : Routine::None))

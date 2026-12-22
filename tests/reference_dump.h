@@ -11,6 +11,7 @@
 namespace reference {
 class Dump {
     std::vector<char> out_buf;
+    std::filesystem::path name;
     std::ofstream file;
     Memory previous{}, image{};
     std::vector<Row> main_rows, board_rows;
@@ -104,8 +105,34 @@ public:
         board_rows.reserve(4096);
         file.exceptions(std::ios::failbit | std::ios::badbit);
         file.open(path,std::ios::binary);
+        name=path;
         put(magic);
         state(m,0,true);
+    }
+    // Continue a copy of another stream after its last whole instruction.
+    // Rows still waiting for the next frame and the last written pages come
+    // along. The startup record is already in the copied bytes.
+    Dump(const std::filesystem::path& path,Dump& donor)
+        :previous(donor.previous),image(donor.image),main_rows(donor.main_rows),board_rows(donor.board_rows) {
+        CHECK(!std::filesystem::exists(path));
+        donor.flush_buf();
+        donor.file.flush();
+        CHECK(std::filesystem::copy_file(donor.name,path));
+        out_buf.reserve(1<<20);
+        main_rows.reserve(4096);
+        board_rows.reserve(4096);
+        file.exceptions(std::ios::failbit | std::ios::badbit);
+        file.open(path,std::ios::binary | std::ios::app);
+        name=path;
+    }
+    // The pending work of a new copy must equal its donor's.
+    bool pending(const Dump& donor) const {
+        auto equal=[](const std::vector<Row>& a,const std::vector<Row>& b) {
+            return a.size()==b.size() && (a.empty() || !std::memcmp(a.data(),b.data(),a.size()*sizeof(Row)));
+        };
+        return previous==donor.previous && image==donor.image && out_buf.empty() && donor.out_buf.empty() &&
+               equal(main_rows,donor.main_rows) && equal(board_rows,donor.board_rows) &&
+               std::filesystem::file_size(name)==std::filesystem::file_size(donor.name);
     }
     void close() { flush_rows(); flush_buf(); file.close(); }
     void frame(const psii::Machine& m,unsigned index) { state(m,index,false); }

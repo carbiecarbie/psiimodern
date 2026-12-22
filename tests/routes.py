@@ -74,38 +74,51 @@ def schedule(run, workers, extra=(), ready=None):
                 if name in ("cold1", "save-revised") and {"cold1", "save-revised"} <= results.keys():
                     queue.extendleft(reversed(CONTINUE))
                 if ready:
-                    # Both save endpoint checks also read cold1.
-                    if name == "cold1":
-                        for saved in ("save", "save-revised"):
-                            if saved in results:
-                                ready(saved)
-                    if name not in ("save", "save-revised") or "cold1" in results:
-                        ready(name)
+                    deliver(name, results, ready)
     return results
 
 
-def capture(exe, rom, root, *, reference=False, extra=None, ready=None, workers=4):
+def deliver(name, results, ready):
+    """Pass on finished routes. Both save endpoint checks also read cold1."""
+    if name == "cold1":
+        for saved in ("save", "save-revised"):
+            if saved in results:
+                ready(saved)
+    if name not in ("save", "save-revised") or "cold1" in results:
+        ready(name)
+
+
+def begin(root):
     require(len(set(NAMES)) == len(NAMES) == 18 and set(NAMES) == set(PINS) - {"mapping"}
             == {p.stem for p in (ROOT / "recordings").glob("*.rec")}, "Recording inventory changed")
     require(private_output(root), "Keep profiles outside Git")
     root.mkdir()
 
+
+def ended(name, root, text):
+    require(recording.sha(logical(root / name)) == PINS[name]["b"]["save"] == PINS[name]["h"]["save"],
+            f"{name}: logical save differs from the pinned controls")
+    print(name, text, flush=True)
+
+
+def boot(exe, rom, root, name, reference=False):
+    rec, before, _ = inputs(name, root)
+    folder = root / name
+    folder.mkdir()
+    if before != recording.BLANK:
+        (folder / "psii.sav").write_bytes(before)
+    args = [exe, rom, rec, folder]
+    if reference:
+        args.append("--reference")
+    result = subprocess.run(args, check=True, stdout=subprocess.PIPE, text=True)
+    ended(name, root, result.stdout.strip())
+
+
+def capture(exe, rom, root, *, reference=False, extra=None, ready=None, workers=4):
+    begin(root)
+
     def run(name):
-        if extra and name in extra:
-            return extra[name]()
-        rec, before, _ = inputs(name, root)
-        folder = root / name
-        folder.mkdir()
-        path = folder / "psii.sav"
-        if before != recording.BLANK:
-            path.write_bytes(before)
-        args = [exe, rom, rec, folder]
-        if reference:
-            args.append("--reference")
-        result = subprocess.run(args, check=True, stdout=subprocess.PIPE, text=True)
-        require(recording.sha(logical(folder)) == PINS[name]["b"]["save"] == PINS[name]["h"]["save"],
-                f"{name}: logical save differs from the pinned controls")
-        print(name, result.stdout.strip(), flush=True)
+        return extra[name]() if extra and name in extra else boot(exe, rom, root, name, reference)
 
     schedule(run, workers, extra or (), ready)
 
@@ -278,6 +291,12 @@ def check_save(name, folder, before, after, result, frames):
     return "cartridge checked"
 
 
+def cartridge_counts(name, before, after):
+    """Byte writes and publications each route must make, set apart from any run."""
+    expected = {"save-revised": (10240, 2), "primary": (1024, 1), "mirror": (1024, 1)}
+    return expected.get(name, (0, 0) if before == after else (8192, 1))
+
+
 def check(name, root, parsed=None):
     _, before, pads = inputs(name, root)
     folder = root / name
@@ -286,8 +305,7 @@ def check(name, root, parsed=None):
     after = logical(folder)
     require(recording.sha(after) == PINS[name]["b"]["save"] == PINS[name]["h"]["save"],
             "Wrong final cartridge")
-    expected = {"save-revised": (10240, 2), "primary": (1024, 1), "mirror": (1024, 1)}
-    require(end == expected.get(name, (0, 0) if before == after else (8192, 1)),
+    require(end == cartridge_counts(name, before, after),
             f"Wrong cartridge write or publication counts {end}")
     counts, combat = classify(entries, returns, queue, result["calls"])
     if name in POLLS:

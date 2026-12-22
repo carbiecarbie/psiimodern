@@ -6,24 +6,30 @@
 #include "check.h"
 #include "reference_dump.h"
 #include "original.h"
+#include "replay/branches.h"
 #include <chrono>
 #include <fstream>
 #include <iostream>
 
 using namespace psii;
 namespace {
-struct Route final : Output, Observer, BoardObserver {
+// What the observer has accumulated since power-on. A branched capture copies
+// all of it. The recording, save store and output files stay its own.
+struct Seen {
+    unsigned frames{}, writes{}, publications{}, stack{}, pc{}, sr{};
+    Time request{never}, taken{never}, ack{never}, boundary{}, last{};
+    bool handler{}, returning{};
+    bool operator==(const Seen&) const = default;
+};
+struct Route final : Output, Observer, BoardObserver, Seen {
     SaveStore& store;
     Replay pad;
     std::ofstream log;
     std::unique_ptr<reference::Dump> dump;
     const Machine* machine_ptr{};
-    unsigned frames{}, writes{}, publications{}, stack{}, pc{}, sr{};
-    Time request{never}, taken{never}, ack{never}, boundary{}, last{};
-    bool handler{}, returning{};
 
-    Route(SaveStore& s, Replay input, const std::filesystem::path& table)
-        : store(s), pad(std::move(input)), log(table) {
+    Route(SaveStore& s, Replay input, const std::filesystem::path& table, bool more=false)
+        : store(s), pad(std::move(input)), log(table,more ? std::ios::app : std::ios::trunc) {
         log.exceptions(std::ios::failbit | std::ios::badbit);
     }
     template<class... Fields> void row(char kind, Time t, Fields... fields) {
@@ -142,46 +148,139 @@ struct Route final : Output, Observer, BoardObserver {
 };
 }
 
+
+namespace {
+namespace fs=std::filesystem;
+using Clock=std::chrono::steady_clock;
+
+// One recording, its cartridge store and its console.
+struct Capture {
+    fs::path root;
+    std::unique_ptr<SaveStore> store;
+    std::unique_ptr<Route> test;
+    std::unique_ptr<Machine> m;
+    Clock::time_point start=Clock::now();
+
+    // Install the console under a new observer, still at power-on.
+    void console(const Cartridge& cart,bool original) {
+        m=std::make_unique<Machine>(cart,store->image(),*test,test.get());
+        test->machine_ptr=m.get();
+        if(original) Original::select(*m);
+        else m->pipeline(test.get(),WorkerConfig{.synchronous=true});
+    }
+    void boot(const Cartridge& cart,const Image& image,Replay input,bool original,bool observe) {
+        CHECK(!fs::exists(root/"route.txt") && input.original());
+        store=std::make_unique<SaveStore>(root);
+        CHECK(!store->used_backup() && store->image()==image);
+        test=std::make_unique<Route>(*store,std::move(input),root/"route.txt");
+        console(cart,original);
+        m->buttons(test->pad.at(0));
+        if(observe) test->dump=std::make_unique<reference::Dump>(root/"equivalent.bin",*m);
+    }
+    // Start where the donor has completed a whole instruction. Later events
+    // of the one that latched the pad still belong to the shared stretch.
+    void branch(const Cartridge& cart,Capture& from,const Replay& input) {
+        auto snap=std::make_unique<Snapshot>();
+        from.m->checkpoint(*snap);
+        const auto& state=snap->state;
+        const auto& name=root.filename().string();
+        if(state.dirty || state.saving) verification::refuse(name,"cartridge save pending");
+        CHECK(fs::create_directory(root));
+        for(const char* file:{"psii.sav","psii.sav.bak"})
+            if(fs::exists(from.root/file)) CHECK(fs::copy_file(from.root/file,root/file));
+        store=std::make_unique<SaveStore>(root);
+        CHECK(!store->used_backup());
+        if(store->image()!=state.image) verification::refuse(name,"store image");
+        from.test->log.flush();
+        CHECK(fs::copy_file(from.root/"route.txt",root/"route.txt"));
+        test=std::make_unique<Route>(*store,input,root/"route.txt",true);
+        console(cart,false);
+        static_cast<Seen&>(*test)=*from.test;
+        m->restore(*snap);
+        test->dump=std::make_unique<reference::Dump>(root/"equivalent.bin",*from.test->dump);
+        auto live=std::make_unique<Snapshot>();
+        m->checkpoint(*live);
+        if(!Original::same(*live,*snap)) verification::refuse(name,"restored machine");
+        if(!(static_cast<Seen&>(*test)==static_cast<Seen&>(*from.test)) || !test->dump->pending(*from.test->dump))
+            verification::refuse(name,"observer");
+    }
+    void step() {
+        m->step();
+        CHECK(m->time()<(Time(test->pad.limit)+2)*steady_frame);
+    }
+    std::string finish(bool original) {
+        m->synchronize();
+        CHECK(m->state().sound.native==!original);
+        CHECK(bool(m->state().sound.drums.elapsed)==!original);
+        CHECK(bool(m->state().sound.cpu.checkpoint().core.cycle)==original);
+        if(original) CHECK(m->executions()==Counts{});
+        CHECK(!m->failed() && !m->state().resets && !test->handler);
+        CHECK(m->state().image==store->image());
+        // The attract and poll recordings never enter cartridge initialization.
+        CHECK(consistent(store->image()) || (!test->writes && store->image()==blank_save()));
+        test->row('E',test->last,test->writes,test->publications);
+        test->log.close();
+        if(test->dump) test->dump->close();
+        std::ostringstream text;
+        text<<test->frames<<" frames, "<<test->writes<<" cartridge writes, "
+            <<test->publications<<" save callbacks, "
+            <<std::chrono::duration<double>(Clock::now()-start).count()<<" s";
+        return text.str();
+    }
+};
+
+// Capture the listed recordings, running each shared stretch once.
+void family(const Cartridge& cart,const fs::path& listing,const fs::path& root,unsigned jobs) {
+    const auto image=blank_save();
+    verification::Branches branches(listing,image,cart.id());
+    std::vector<std::unique_ptr<Capture>> cases;
+    CHECK(fs::is_directory(root));
+    for(const auto& b:branches.list) {
+        cases.push_back(std::make_unique<Capture>());
+        cases.back()->root=root/b.name;
+        CHECK(!fs::exists(cases.back()->root));
+    }
+    branches.run(jobs,[&](std::size_t id) {
+        const auto& spec=branches.list[id];
+        auto& run=*cases[id];
+        run.start=Clock::now();
+        if(!id) {
+            CHECK(fs::create_directory(run.root));
+            run.boot(cart,image,spec.pad,false,true);
+        }
+        const unsigned begin=run.test->frames;
+        for(auto done=begin;done<spec.pad.limit;) {
+            run.step();
+            if(run.test->frames==done) continue;
+            CHECK(run.test->frames==++done);
+            branches.proceed();
+            for(auto child:spec.children) if(branches.list[child].frame==done) {
+                cases[child]->branch(cart,run,branches.list[child].pad);
+                branches.release(child);
+            }
+        }
+        const auto text=run.finish(false);
+        verification::say(spec.name,text+", "+std::to_string(begin)+" inherited");
+        cases[id].reset();
+    });
+}
+}
+
 int main(int argc,char** argv) try {
+    if(argc==5 && std::string_view(argv[4])=="--family") {
+        family(Cartridge::load(argv[1]),argv[2],argv[3],2);
+        return 0;
+    }
     const bool original=argc==5 && std::string_view(argv[4])=="--original";
     CHECK(argc==4 || original || (argc==5 && std::string_view(argv[4])=="--reference"));
-    using Clock=std::chrono::steady_clock;
-    auto start=Clock::now();
     auto cart=Cartridge::load(argv[1]);
-    std::filesystem::path root=argv[3];
-    CHECK(!std::filesystem::exists(root/"route.txt"));
-    const auto source=root/"psii.sav";
-    auto image=std::filesystem::exists(source)?Replay::initial(source):blank_save();
-    auto input=Replay::load(argv[2],image,cart.id());
-    CHECK(input.original());
-    SaveStore store(root);
-    CHECK(!store.used_backup() && store.image()==image);
-    Route test(store,std::move(input),root/"route.txt");
-    auto m=std::make_unique<Machine>(cart,store.image(),test,&test);
-    test.machine_ptr=m.get();
-    if(original) Original::select(*m);
-    else m->pipeline(&test,WorkerConfig{.synchronous=true});
-    m->buttons(test.pad.at(0));
-    if (argc==5) test.dump=std::make_unique<reference::Dump>(root/"equivalent.bin",*m);
-    while (test.frames<test.pad.limit) {
-        m->step();
-        CHECK(m->time()<(Time(test.pad.limit)+2)*steady_frame);
-    }
-    m->synchronize();
-    CHECK(m->state().sound.native==!original);
-    CHECK(bool(m->state().sound.drums.elapsed)==!original);
-    CHECK(bool(m->state().sound.cpu.checkpoint().core.cycle)==original);
-    if(original) CHECK(m->executions()==Counts{});
-    CHECK(!m->failed() && !m->state().resets && !test.handler);
-    CHECK(m->state().image==store.image());
-    // The attract and poll recordings never enter cartridge initialization.
-    CHECK(consistent(store.image()) || (!test.writes && store.image()==blank_save()));
-    test.row('E',test.last,test.writes,test.publications);
-    test.log.close();
-    if (test.dump) test.dump->close();
-    std::cout << test.frames << " frames, " << test.writes << " cartridge writes, "
-              << test.publications << " save callbacks, "
-              << std::chrono::duration<double>(Clock::now()-start).count() << " s\n";
+    Capture run;
+    run.root=argv[3];
+    const auto source=run.root/"psii.sav";
+    auto image=fs::exists(source)?Replay::initial(source):blank_save();
+    run.boot(cart,image,Replay::load(argv[2],image,cart.id()),original,argc==5);
+    while(run.test->frames<run.test->pad.limit) run.step();
+    std::cout<<run.finish(original)<<'\n';
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

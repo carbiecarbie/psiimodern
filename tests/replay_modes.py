@@ -7,6 +7,138 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from campaign import outputs, recording, require
+import route_matrix
+
+
+START, SPLIT, FIRST, SECOND = 10, 40, 46, 44
+
+
+def branches(exe, rom, root):
+    """Branch one short synthetic route from another. Damage each part of the handoff."""
+    zeros = bytes(8192)
+    common = [(START, "S"), (START + 2, "-")]
+
+    def tape(name, count, changes, save=recording.BLANK):
+        path = root / (name + ".rec")
+        path.write_bytes(recording.encode(count, common + changes, save))
+        return path
+
+    first = tape("first", FIRST, [(FIRST - 1, "A")])
+    second = tape("second", SECOND, [(SPLIT + 1, "B")])
+    cold = {}
+    for name, path in ("first", first), ("second", second):
+        cold[name] = root / ("cold-" + name)
+        subprocess.run([exe, rom, path, cold[name], "--control", "--spread"], check=True,
+                       stdout=subprocess.DEVNULL, timeout=75)
+    pin = recording.sha((cold["second"] / "ledger.txt").read_bytes())
+
+    def family(name, *args, frame=SPLIT, child=second, donor=first, more="", failure=None):
+        folder = root / ("family-" + name)
+        folder.mkdir()
+        listing = folder / "list"
+        listing.write_text(f"first - 0 {donor}\nsecond first {frame} {child}\n{more}",
+                           encoding="utf-8", newline="\n")
+        result = subprocess.run([exe, rom, listing, folder, "--family", "--control", "--spread", *args],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=75)
+        text = result.stdout
+        if failure is None:
+            require(result.returncode == 0 and all(f"{n}: verified " in text for n in cold), text)
+        else:
+            require(result.returncode == 1 and "second: verified " not in text
+                    and any(line.startswith("Verification stopped: ") and failure in line
+                            for line in text.splitlines()), f"Missed {name}: {text}")
+        return folder, text
+
+    def refused(expected, task, *args):
+        try:
+            task(*args)
+        except ValueError as error:
+            require(expected in str(error), f"Refused for another reason: {error}")
+        else:
+            raise ValueError(f"Accepted: {expected}")
+
+    def accepted(folder):
+        route_matrix.history(folder / "second", "second", SECOND, pin, 0)
+        require(route_matrix.lineage(folder, "second", SECOND) == SECOND - SPLIT, "Rows executed")
+
+    # Every refusal is tried on the same proved frame, then the clean handoff.
+    probes = {"pending": "cartridge save pending", "edges": "edges", "retirements": "retirements",
+              "transfers": "transfers", "interrupts": "interrupts", "destinations": "destinations",
+              "selectors": "selector values", "choices": "choices", "requests": "requests",
+              "publications": "publications"}
+    clean, text = family("clean", *(x for name in (*probes, "mode") for x in ("--probe", name)))
+    seen = [line for line in text.splitlines() if ": probe " in line]
+    require(seen == [*(f"second: probe {name}: Branch second refused: {why}" for name, why in probes.items()),
+                     "second: probe mode: Wrong execution mode in lane 2"], f"Missed a handoff fault: {seen}")
+    accepted(clean)
+    for name, boot in cold.items():
+        files = sorted(p.relative_to(boot) for p in boot.rglob("*") if p.is_file())
+        copy = clean / name
+        require(files == sorted(p.relative_to(copy) for p in copy.rglob("*") if p.is_file())
+                and all((boot / f).read_bytes() == (copy / f).read_bytes()
+                        for f in files if f.name != "lineage.txt"), f"{name}: branched route changed")
+
+    # The store image needs a starting cartridge that is not blank.
+    erased = root / "zeros.sav"
+    erased.write_bytes(zeros)
+    zero = dict(donor=tape("first-zeros", FIRST, [(FIRST - 1, "A")], zeros),
+                child=tape("second-zeros", SECOND, [(SPLIT + 1, "B")], zeros))
+    _, text = family("image", "--initial", erased, "--probe", "image", **zero)
+    require("second: probe image: Branch second refused: store image" in text, f"Missed image: {text}")
+    require("second: from first after frame" in text, "Clean handoff missing after the image probe")
+
+    # Both recordings are valid here. Only the listed frame or cartridge is wrong.
+    other = tape("other", SECOND, [(30, "B")])
+    same = tape("same", SECOND, [])
+    for name, frame, child, why in (
+            ("early", SPLIT - 1, second, f"frame {SPLIT-1} listed, {SPLIT} shared"),
+            ("late", SPLIT + 1, second, f"frame {SPLIT+1} listed, {SPLIT} shared"),
+            ("other", SPLIT, other, f"frame {SPLIT} listed, 29 shared"),
+            ("end", SECOND, same, f"frame {SECOND} listed, {SECOND-1} shared"),
+            ("cartridge", SPLIT, zero["child"], "Recording identity, timing, line ending or input mismatch")):
+        folder, _ = family(name, frame=frame, child=child, failure=why)
+        require(not (folder / "first").exists(), "A refused list opened a save store")
+
+    # A failed donor must stop a branch that has not started.
+    broken = "field after instruction ram"
+    folder, text = family("donor", "--fault", "donor", failure=broken)
+    require(f": first: frame {SPLIT} " in text and not (folder / "second").exists(),
+            "Branched from a failed frame")
+    folder, text = family("donor-late", "--fault", "donor-late", "--jobs", "1", failure=broken)
+    require(f": first: frame {SPLIT+1} " in text and "second: from first" in text
+            and "second: started" not in text, "Started a branch of a failed donor")
+    # Two workers: `second` runs and `third` waits while the donor fails slowly.
+    _, text = family("slow-stop", "--fault", "slow-stop", "--jobs", "2",
+                     more=f"third first {SPLIT} {second}\n", failure=broken)
+    halted = "A route failed. No other route starts."
+    require("third: from first" in text and "third: started" not in text and halted in text,
+            "Started a route after a failure")
+    # A copy that cannot open its history must stop the others just as early.
+    _, text = family("reopen", "--fault", "reopen", failure="Verification stopped: second: ")
+    require(halted in text and "second: started" in text, "Late stop of a copy that never ran")
+    for name, why in (("proof", "Branch second refused: outdated frame proof"),
+                      ("boundary", "Branch second refused: frame proof differs from its row"),
+                      ("total", "second: Event total differs from the ledger"),
+                      ("prior", "second: Event total differs from the ledger"),
+                      ("drift", "second: Event total differs from the ledger")):
+        _, text = family(name, "--fault", name, failure=why)
+        require(("second: checked" in text) == (name == "drift"), f"{name}: found at another point")
+    for name, why in (("samples", "field sample index"), ("ram-one", "field before pad ram"),
+                      ("processor", "Truncated continuation or changed checkpoint call"),
+                      ("drums", "Changed drum checkpoint"),
+                      # A blank cartridge cannot have been published.
+                      ("publications-late", "!entry->pf->writes")):
+        _, text = family(name, "--fault", name, failure=why)
+        require("second: started" in text, f"Missed {name}: {text}")
+
+    # These agree in all three lanes. Only outside evidence can find them.
+    for name in ("ram-all", "row"):
+        folder, _ = family(name, "--fault", name)
+        refused("differs from the pinned complete boot", route_matrix.history,
+                folder / "second", "second", SECOND, pin, 0)
+    refused("inherited rows differ", route_matrix.lineage, folder, "second", SECOND)
+    refused("save publications", route_matrix.history, clean / "second", "second", SECOND, pin, 1)
+    print("Branched routes match complete boots and every handoff fault was refused")
 
 
 def run(exe, rom, root):
@@ -76,3 +208,6 @@ def run(exe, rom, root):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         run(Path(sys.argv[1]), Path(sys.argv[2]), Path(work))
+        handoffs = Path(work) / "handoffs"
+        handoffs.mkdir()
+        branches(Path(sys.argv[1]), Path(sys.argv[2]), handoffs)

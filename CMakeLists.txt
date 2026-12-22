@@ -307,11 +307,11 @@ if(BUILD_TESTING)
         add_test(NAME cross_release COMMAND Python3::Interpreter -B -I -S
             "${PROJECT_SOURCE_DIR}/tests/cross_release.py" $<TARGET_FILE:cross_release> $<TARGET_FILE:cross_original>
             "${PSII_ROM}" "${PSII_FIRST}")
-        set_tests_properties(cross_release PROPERTIES LABELS "rom" PROCESSORS 2 TIMEOUT 2400 COST 500)
+        set_tests_properties(cross_release PROPERTIES LABELS "rom" PROCESSORS 2 TIMEOUT 2400 COST 680)
         add_test(NAME manifest_tests COMMAND Python3::Interpreter -I -S -B
             "${PROJECT_SOURCE_DIR}/tests/controls.py" $<TARGET_FILE:psiimodern> "${PSII_ROM}" "${PSII_FIRST}"
             $<TARGET_FILE:control_tests>)
-        set_tests_properties(manifest_tests PROPERTIES LABELS "rom" PROCESSORS 2 TIMEOUT 600 COST 350)
+        set_tests_properties(manifest_tests PROPERTIES LABELS "rom" PROCESSORS 2 TIMEOUT 600 COST 700)
     endif()
     if(PSII_ROM)
         if(PSII_SHORT)
@@ -332,6 +332,12 @@ if(BUILD_TESTING)
             # Weight the longest chains so all nine heavy tests start together
             # on 16 slots without late-start starvation.
             set_tests_properties(replay_matrix PROPERTIES TIMEOUT 5400 PROCESSORS 2 LABELS "rom" COST 800)
+            if(TEST drum_walk)
+                # Order only. CTest starts every prerequisite before other
+                # tests, so without one of its own the longest test waited
+                # for the 58 of `gameplay`. The short walk reads no result.
+                set_tests_properties(drum_walk PROPERTIES DEPENDS replay_matrix)
+            endif()
         else()
             add_test(NAME recorded_routes COMMAND Python3::Interpreter -B
                 "${PROJECT_SOURCE_DIR}/tests/routes.py" $<TARGET_FILE:route_tests> "${PSII_ROM}")

@@ -45,6 +45,25 @@ struct Original {
         replace_main(image,source);
         image.counts=lane.executions();
     }
+    // How a lane executes. A checkpoint does not contain any of it, so a
+    // lane rebuilt with the wrong mode can still agree with the others.
+    struct Mode {
+        bool original,single,reference,watched,worker,synchronous;
+        bool operator==(const Mode&) const = default;
+    };
+    static Mode mode(const Machine& m) {
+        return {m.original,m.single_phase,!m.s.sound.native,m.watch!=nullptr,
+                m.board!=nullptr,m.config.synchronous};
+    }
+    // All of a checkpoint, with the private copies that guard a restore.
+    static bool same(const Snapshot& a,const Snapshot& b) {
+        return a.progress==b.progress && a.state==b.state && a.cpu==b.cpu &&
+               a.captured_stack==b.captured_stack && a.captured_depth==b.captured_depth &&
+               a.nested==b.nested && a.counts==b.counts && a.reset_entry==b.reset_entry &&
+               a.captured_cpu==b.captured_cpu && a.capturedDrums==b.capturedDrums &&
+               a.capturedProgram==b.capturedProgram &&
+               a.capturedSoundStack==b.capturedSoundStack && a.nativeDrums==b.nativeDrums;
+    }
     static void audit_single(Machine& m,DrumAudit* audit) {
         CHECK(!m.time() && !m.board);
         m.config.audit=audit;
