@@ -4,7 +4,7 @@
 
 ## Primeira vez
 
-[Baixe o PSIIModern para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip). No Explorador de Arquivos, clique com o botão direito no ZIP e escolha **Extrair Tudo**. Mantenha os arquivos juntos e abra `psiimodern.exe`.
+[Baixe o PSIIModern para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip). No Explorador de Arquivos, clique com o botão direito no ZIP e escolha **Extrair Tudo**. Mantenha os arquivos juntos e abra `psiimodern.exe`.
 
 ![Primeira tela do aplicativo com Selecionar ROM em destaque](images/setup-pt.png)
 
@@ -36,9 +36,8 @@ Salve antes de reiniciar ou sair. Fechar o jogo não salva o progresso.
 
 Aperte **Esc** ou espere dez segundos para cancelar a escolha. Você pode reatribuir os botões digitais, inclusive os cliques dos analógicos. O analógico esquerdo sempre movimenta o grupo. Os eixos e gatilhos analógicos têm função fixa. Ao reconectar o controle, solte os botões e deixe o analógico voltar ao centro.
 
-## Interface do jogo na versão em desenvolvimento
+## Interface do jogo
 
-Estes atalhos estão disponíveis na versão em desenvolvimento após a 1.0.0.
 Em um perfil novo, o jogo começa com a interface **Original**.
 
 | Durante a partida | Teclado | Controle |
@@ -50,15 +49,15 @@ Você pode alternar até no meio de uma fala ou da escolha de um alvo. A faixa c
 
 Abra as bolsas enquanto anda ou escolhe uma opção no menu de campo. O jogo espera enquanto você olha. Use as direções para mudar de página quando houver mais itens. Aperte **I** ou **R3** de novo para retomar a partida. Para voltar com a interface original, use **V** ou **Y**. Os dois atalhos podem ser alterados em **Opções → Controles**. Na tela inicial do aplicativo, **Y** continua trocando o idioma do aplicativo.
 
-## Batalhas em 3D na versão em desenvolvimento
+## Batalhas em 3D
 
-Esta opção também é posterior à 1.0.0. Todas as batalhas podem ser vistas em 3D, montadas na hora com as imagens do seu cartucho. As figuras ganham espessura, luz e reflexo, a grade vai até as bordas da janela e uma câmera acompanha a ação. A batalha continua sendo a original. Ordens, dano, sorte, ritmo e som são iguais nas duas visões.
+Todas as batalhas podem ser vistas em 3D, montadas na hora com as imagens do seu cartucho. As figuras ganham espessura, luz e reflexo, a grade vai até as bordas da janela e uma câmera acompanha a ação. A batalha continua sendo a original. Ordens, dano, sorte, ritmo e som são iguais nas duas visões.
 
 | Durante a partida | Teclado | Controle |
 | --- | --- | --- |
 | Mudar para 3D o que está na tela, e voltar | B | L3 (clique no analógico esquerdo) |
 
-Aperte no meio de uma luta e uma imagem se transforma na outra. Na primeira vez de cada sessão, o jogo para por um instante enquanto prepara o 3D. A câmera descansa enquanto você escolhe e se move durante os ataques. Em 2× e 4× ela se move menos. As duas [interfaces do jogo](#interface-do-jogo-na-versão-em-desenvolvimento) funcionam com o 3D.
+Aperte no meio de uma luta e uma imagem se transforma na outra. Na primeira vez de cada sessão, o jogo para por um instante enquanto prepara o 3D. A câmera descansa enquanto você escolhe e se move durante os ataques. Em 2× e 4× ela se move menos. As duas [interfaces do jogo](#interface-do-jogo) funcionam com o 3D.
 
 Para escolher antes de jogar, abra **Opções → Interface e 3D → Visão das batalhas**. Um perfil novo começa em **Original**, e o F5 não mexe nessa escolha. O atalho pode ser trocado em **Opções → Controles**. Se você já usa o B ou o clique do analógico esquerdo para outra função, sua escolha fica como está e o atalho novo recebe uma tecla livre.
 
@@ -68,7 +67,7 @@ Para escolher antes de jogar, abra **Opções → Interface e 3D → Visão das 
 
 [Como uma batalha plana vira 3D](how-it-works/battles-in-3d.md) (em inglês)
 
-## Exploração em 3D na versão em desenvolvimento
+## Exploração em 3D
 
 Cidades, dungeons, cavernas e o mapa do mundo também podem ser vistos em 3D. Prédios, árvores, paredes, máquinas e canos ganham altura, luz e sombra, e se inclinam um pouco conforme a visão se move. O chão e o grupo ficam onde sempre estiveram, então andar continua igual. Lojas, conversas com retratos e cenas da história mantêm a imagem original.
 
@@ -88,7 +87,7 @@ Depois de selecionar a ROM dos EUA ou da Europa, abra **Opções → Texto**. Us
 | Português · Do japonês | Abra `translations/PSIIModern-pt-BR-2.psiitext` na pasta que você extraiu |
 | Português do Brasil · TecToy | Selecione sua própria ROM brasileira original da TecToy |
 
-[Veja como ativar a tradução em 20 segundos](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4) (MP4).
+[Veja como ativar a tradução em 20 segundos](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Portuguese.mp4) (MP4).
 
 ![Opção Português · Do japonês selecionada na tela Texto](images/text-pt.png)
 
@@ -112,9 +111,9 @@ Os atalhos funcionam fora dos menus do aplicativo. A aceleração também afeta 
 
 Mesmo com os encontros aleatórios desligados, as batalhas da história continuam. O jogo calcula as duas recompensas no início da pausa da vitória. **F5** preserva o que você já ganhou e mantém suas escolhas de imagem e mapa.
 
-Em **Imagem e som**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A tela cheia é uma janela sem bordas, então dá para passar a outro programa na hora. **Reduzir flashes** suaviza os efeitos de dano nas batalhas e em pisos perigosos. Outras cenas ainda podem piscar. Nas [batalhas em 3D](#batalhas-em-3d-na-versão-em-desenvolvimento) ela também impede que a câmera trema.
+Em **Imagem e som**, você pode jogar em tela cheia e ativar **Reduzir flashes**. A tela cheia é uma janela sem bordas, então dá para passar a outro programa na hora. **Reduzir flashes** suaviza os efeitos de dano nas batalhas e em pisos perigosos. Outras cenas ainda podem piscar. Nas [batalhas em 3D](#batalhas-em-3d) ela também impede que a câmera trema.
 
-A versão em desenvolvimento tem mais três ajustes nessa página. Eles não existem na 1.0.0.
+Essa página tem mais três ajustes.
 
 | Ajuste | Opções |
 | --- | --- |
@@ -124,13 +123,13 @@ A versão em desenvolvimento tem mais três ajustes nessa página. Eles não exi
 
 O efeito CRT vale para a imagem do jogo. A interface nova, o mapa e os menus do aplicativo continuam nítidos. As linhas precisam de espaço, então use uma janela grande ou a tela cheia para vê-las bem.
 
-[Compare as três velocidades na mesma batalha](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (MP4, 16 segundos, legendas em português).
+[Compare as três velocidades na mesma batalha](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Speed.mp4) (MP4, 16 segundos, legendas em português).
 
 ![Velocidade, encontros e opções de exploração](images/gameplay-pt.png)
 
 ## Como usar o mapa
 
-Antes de entrar em um labirinto, ative **Opções → Jogabilidade → Mapa da dungeon**. Assim o mapa registra a entrada para ajudar na volta. A opção começa desligada. A versão 1.0.0 também tinha aqui a opção **Transparência**. Ela saiu da versão em desenvolvimento, e os canos ficam sólidos.
+Antes de entrar em um labirinto, ative **Opções → Jogabilidade → Mapa da dungeon**. Assim o mapa registra a entrada para ajudar na volta. A opção começa desligada. A versão 1.0.0 também tinha aqui a opção **Transparência**. Ela saiu na versão 1.1.0, e os canos ficam sólidos.
 
 O mapa vai se preenchendo conforme você anda. Linhas claras indicam paredes. Uma borda aberta pode levar a uma área ainda desconhecida. O pontilhado mostra por onde você passou. As setas indicam uma rota conhecida de volta, dando preferência a caminhos com menos pisos perigosos, mesmo que sejam um pouco mais longos. Depois de uma queda, talvez ainda não haja um caminho conhecido para voltar.
 

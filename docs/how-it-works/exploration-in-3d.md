@@ -1,6 +1,6 @@
 # How a flat map gains height
 
-[Back to the chapters](README.md) · [How the party walks through a map](exploration.md) · [How to turn it on](../play.md#exploration-in-3d-in-the-development-build)
+[Back to the chapters](README.md) · [How the party walks through a map](exploration.md) · [How to turn it on](../play.md#exploration-in-3d)
 
 A town in Phantasy Star II is drawn on flat squares, like a tiled floor. The
 tower you see is just another part of the pattern. The optional 3D view

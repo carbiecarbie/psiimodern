@@ -2,9 +2,9 @@
 
 <h3 align="center">🌐 <a href="README.md">Read in English</a></h3>
 
-**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Versão 1.0](docs/release.pt-BR.md)
+**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Novidades da 1.1](docs/release.pt-BR.md)
 
-Jogue **Phantasy Star II em português do Brasil** no Windows, do sonho de Rolf até o fim da aventura. O PSIIModern já vem com uma **nova tradução feita a partir do japonês**. [Veja como ativá-la em 20 segundos (vídeo)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4).
+Jogue **Phantasy Star II em português do Brasil** no Windows, do sonho de Rolf até o fim da aventura. O PSIIModern já vem com uma **nova tradução feita a partir do japonês**. [Veja como ativá-la em 20 segundos (vídeo)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Portuguese.mp4).
 
 Para jogar com a nova tradução, basta ter a sua **ROM dos EUA ou da Europa** (primeira edição ou Rev A), sem modificações e descompactada.
 
@@ -12,7 +12,11 @@ As regras, os gráficos e a música são os do Mega Drive. Se você costumava de
 
 | Exploração | Tradução brasileira | Caminho de volta |
 | :---: | :---: | :---: |
-| ![Rolf e Nei na cidade](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Town.png) | ![Conversa em português entre Rolf e Nei](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Dialogue-PT-BR.png) | ![Mapa com setas indicando a rota de volta à entrada](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Map-PT-BR.png) |
+| ![Rolf e Nei na cidade](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Town.png) | ![Conversa em português entre Rolf e Nei](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Dialogue-PT-BR.png) | ![Mapa com setas indicando a rota de volta à entrada](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Map-PT-BR.png) |
+
+| Batalhas em 3D | Exploração em 3D |
+| :---: | :---: |
+| ![Uma luta vista em 3D](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Battle-3D.png) | ![Uma cidade vista em 3D](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Explore-3D.png) |
 
 ## Como começar
 
@@ -23,7 +27,7 @@ As regras, os gráficos e a música são os do Mega Drive. Se você costumava de
 
 Vai jogar com controle? Use **A** para confirmar no aplicativo. Dentro do jogo, **B** faz o papel do botão C do Mega Drive. Você pode [trocar os botões](docs/play.pt-BR.md#controles) em **Opções → Controles**.
 
-**Vai compilar o jogo?** A [versão em desenvolvimento](docs/play.pt-BR.md#interface-do-jogo-na-versão-em-desenvolvimento) já tem a nova interface opcional. Pressione **V** no teclado ou **Y** no controle para alternar durante a partida. O download da versão 1.0.0 mantém a interface original.
+**Novidade da 1.1.** Uma [interface opcional para falas, menus e combate](docs/play.pt-BR.md#interface-do-jogo). Pressione **V** no teclado ou **Y** no controle para alternar durante a partida.
 
 ## O que dá para ajustar
 
@@ -32,10 +36,11 @@ O jogo começa com as regras originais. Abra **Opções** antes de jogar ou aper
 - **Mapa dos labirintos.** Ative o mapa antes de entrar. Abra com **M** para marcar uma bifurcação ou procurar o caminho de volta à entrada.
 - **Velocidade.** Use **Tab** para alternar entre 1×, 2× e 4×. A música continua no ritmo de sempre.
 - **Batalhas.** Escolha a frequência dos encontros aleatórios e quanto quer ganhar de experiência e mesetas. As batalhas da história continuam acontecendo.
-- **Visões em 3D, na versão em desenvolvimento.** Aperte **B** ou clique no analógico esquerdo durante [uma luta](docs/play.pt-BR.md#batalhas-em-3d-na-versão-em-desenvolvimento) ou [uma caminhada](docs/play.pt-BR.md#exploração-em-3d-na-versão-em-desenvolvimento). As regras e o ritmo continuam iguais.
+- **Visões em 3D.** Aperte **B** ou clique no analógico esquerdo durante [uma luta](docs/play.pt-BR.md#batalhas-em-3d) ou [uma caminhada](docs/play.pt-BR.md#exploração-em-3d). As regras e o ritmo continuam iguais.
+- **Imagem e som.** Escolha o tamanho da imagem, um efeito CRT e o volume.
 - **Tradução da TecToy.** Se você tem a ROM brasileira, também pode [usar o texto dessa edição](docs/play.pt-BR.md#idiomas).
 
-[Consultar controles, partidas salvas e demais opções](docs/play.pt-BR.md) · [Baixar o trailer (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Trailer-PT-BR.mp4)
+[Consultar controles, partidas salvas e demais opções](docs/play.pt-BR.md) · [Baixar o trailer (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Trailer-PT-BR.mp4)
 
 ## Por dentro do jogo
 

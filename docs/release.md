@@ -1,24 +1,26 @@
-# PSIIModern 1.0.0 for Windows x64
+# PSIIModern 1.1.0 for Windows x64
 
-[Download the Windows ZIP](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip) · [Player guide](play.md) · [Português do Brasil](release.pt-BR.md)
+[Download the Windows ZIP](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip) · [Player guide](play.md) · [Português do Brasil](release.pt-BR.md)
 
-This first release plays **Phantasy Star II** from the opening through the ending on Windows. Bring your own unmodified US/Europe ROM, either the first release or Rev A. Extract the whole ZIP, open `psiimodern.exe` and choose **Select ROM**.
+This version adds new ways to see **Phantasy Star II**. The adventure underneath is the same one: the original rules, luck, pace and music. Everything new starts off, except the sharper picture under Windows display scaling.
 
-The original rules and English text are selected on a new profile. If you’d like a hand finding your way through a dungeon, turn on **Options → Gameplay → Dungeon map** before entering. The map shows your footsteps, lets you mark places to revisit and looks for a way back over ground you know.
+## What's new
 
-## Other options
+- **Battles in 3D.** Every fight, built live from the pictures in your cartridge. Press **B** or click the left stick to switch, even in the middle of an attack. [More](play.md#battles-in-3d)
+- **Exploration in 3D.** Towns, dungeons, caves and the open world gain height, light and shadow. Same shortcut. [More](play.md#exploration-in-3d)
+- **New in-game windows.** An optional interface for dialogue, menus and combat, with animated HP bars and a look into the party's bags. Press **V** or **Y** to switch. [More](play.md#in-game-windows)
+- **Picture and sound.** Picture size (**Exact**, **Fit** or **TV 4:3**), a **Monitor** or **TV** CRT effect and a volume control.
+- **Fullscreen.** Now always a window without borders, so you can move to another program right away.
 
-- Play at 1×, 2× or 4× while the music keeps its usual tempo.
-- Change random encounters, experience and mesetas independently.
-- See through foreground scenery and soften damage flashes.
-- Reassign keyboard and controller buttons, use the left stick or D-pad and switch to fullscreen.
-- Choose the included Brazilian Portuguese translation from Japanese, or use your own Brazilian ROM for the TecToy text. Both choices still need the US/Europe game.
+## Changed since 1.0.0
+
+The **Transparency** option is gone. Your saves and settings carry over. If you turned Transparency on, it is simply dropped.
 
 ## Before you play
 
-- Press **Enter** at the title and **D** to confirm in the game. Press **F1** while walking freely to adjust options.
-- Save at a desk in the game. Both ROMs share the same four slots. If you’ve used an earlier build, close it and back up [your profile](play.md#saves) first.
-- The original picture keeps its proportions. Borders are normal. Damage flash reduction leaves other flashing effects in place.
-- This package targets Windows x64. It doesn’t run the Japanese or Brazilian cartridge as the base game. Modified and compressed ROMs aren’t supported.
+- Bring your own unmodified **US/Europe ROM**, first release or Rev A. Extract the whole ZIP into a new folder, open `psiimodern.exe` and choose **Select ROM**.
+- 3D views and the CRT effect need a graphics card with **OpenGL 3.3**. Without it the player keeps the original picture. They were tested on one NVIDIA card. AMD and Intel graphics and modest computers haven't been tested.
+- The sound can break up for a moment if other programs are loading the processor, more easily at 4×.
+- Both ROMs share the same four slots. [Back up your profile](play.md#saves) before upgrading if you want to be able to go back.
 
-[Source bundle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Source.zip) · [Build instructions](build.md) · [Credits and library sources](credits.md) · [Known quirks in the original](original-quirks.md)
+[Source bundle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Source.zip) · [Build instructions](build.md) · [Credits and library sources](credits.md) · [Known quirks in the original](original-quirks.md)

@@ -4,7 +4,7 @@
 
 ## First launch
 
-Download [PSIIModern for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-1.0.0-Windows-x64.zip). In File Explorer, right-click the ZIP and choose **Extract All**. Keep the whole folder together. Open `psiimodern.exe`.
+Download [PSIIModern for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip). In File Explorer, right-click the ZIP and choose **Extract All**. Keep the whole folder together. Open `psiimodern.exe`.
 
 ![First launch showing Select ROM](images/setup-en.png)
 
@@ -36,9 +36,8 @@ Save before you reset or quit. Closing the game doesn't save your progress.
 
 Press **Esc** or wait ten seconds to cancel an assignment. You can reassign digital buttons, including stick clicks. The left stick always moves the party. Stick axes and analog triggers can’t be reassigned. After reconnecting a controller, release the buttons and center the stick.
 
-## In-game windows in the development build
+## In-game windows
 
-The following controls are available in the development build after 1.0.0.
 The game starts with **Original** windows on a fresh profile.
 
 | During play | Keyboard | Controller |
@@ -50,15 +49,15 @@ Switch even while reading a message or choosing a target. The bright row is the 
 
 Open the bags while walking or choosing from a field menu. The game waits while you look. Use the directions to change pages if needed. Press **I** or **R3** again to resume, or **V** or **Y** to return in Original. Remap either shortcut under **Options → Controls**. In the launcher, **Y** still changes the app language.
 
-## Battles in 3D in the development build
+## Battles in 3D
 
-This option is also newer than 1.0.0. Every battle can be seen in 3D, built live from the pictures in your cartridge. The figures gain thickness, light and reflections, the grid runs to the edges of the window and a camera follows the action. The battle itself is the original one. Orders, damage, luck, pace and sound are the same in both views.
+Every battle can be seen in 3D, built live from the pictures in your cartridge. The figures gain thickness, light and reflections, the grid runs to the edges of the window and a camera follows the action. The battle itself is the original one. Orders, damage, luck, pace and sound are the same in both views.
 
 | During play | Keyboard | Controller |
 | --- | --- | --- |
 | Switch what is on the screen to 3D and back | B | L3 (click the left stick) |
 
-Press it in the middle of a fight and one picture turns into the other. The first time in a session, play stops for a moment while the 3D view gets ready. The camera rests while you choose and moves during attacks. At 2× and 4× it moves less. Both kinds of [game windows](#in-game-windows-in-the-development-build) work with it.
+Press it in the middle of a fight and one picture turns into the other. The first time in a session, play stops for a moment while the 3D view gets ready. The camera rests while you choose and moves during attacks. At 2× and 4× it moves less. Both kinds of [game windows](#in-game-windows) work with it.
 
 To set your preference before playing, open **Options → Windows and 3D → Battle view**. New profiles start with **Original**, and F5 leaves the choice alone. You can remap the shortcut under **Options → Controls**. If you already use B or the left stick's button for something else, your choice stays and the new shortcut gets a free key.
 
@@ -68,7 +67,7 @@ To set your preference before playing, open **Options → Windows and 3D → Bat
 
 [How a flat battle becomes a 3D one](how-it-works/battles-in-3d.md)
 
-## Exploration in 3D in the development build
+## Exploration in 3D
 
 Towns, dungeons, caves and the open world can be seen in 3D too. Buildings, trees, walls, machines and overhead pipes gain height, light and shadow, and lean a little as the view moves. The ground and the party stay where they always were, so walking feels the same. Shops, conversations with portraits and story scenes keep the original picture.
 
@@ -88,7 +87,7 @@ After selecting the US/Europe ROM, open **Options → Text**. Use left or right 
 | PT-BR · From Japanese | `translations/PSIIModern-pt-BR-2.psiitext` in the extracted folder |
 | Brazilian Portuguese · TecToy | Your own unmodified Brazilian TecToy ROM |
 
-[See how to select the translation](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4) (20-second MP4 with English subtitles).
+[See how to select the translation](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Portuguese.mp4) (20-second MP4 with English subtitles).
 
 ![Text selection with the new Brazilian translation highlighted](images/text-en.png)
 
@@ -112,9 +111,9 @@ The shortcuts take effect outside the app menus. Faster play also speeds up dial
 
 Story battles still happen even if you turn random encounters off. The game decides both rewards when the victory wait begins. F5 keeps what you’ve earned and leaves display and map settings alone.
 
-Under **Picture and sound**, you can switch to fullscreen and turn on **Reduce flashes**. Fullscreen is a window without borders, so you can move to another program right away. **Reduce flashes** softens damage flashes in battle and on dangerous floors. Other flashing effects remain. In [3D battles](#battles-in-3d-in-the-development-build) it also stops the camera from shaking.
+Under **Picture and sound**, you can switch to fullscreen and turn on **Reduce flashes**. Fullscreen is a window without borders, so you can move to another program right away. **Reduce flashes** softens damage flashes in battle and on dangerous floors. Other flashing effects remain. In [3D battles](#battles-in-3d) it also stops the camera from shaking.
 
-The development build has three more settings on that page. 1.0.0 doesn’t have them.
+That page has three more settings.
 
 | Setting | Choices |
 | --- | --- |
@@ -124,13 +123,13 @@ The development build has three more settings on that page. 1.0.0 doesn’t have
 
 The CRT effect covers the game’s picture. Enhanced windows, the map and the app’s menus stay sharp. The lines need room, so use a large window or fullscreen to see them well.
 
-[Compare the three speeds in one battle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (16-second MP4).
+[Compare the three speeds in one battle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Speed.mp4) (16-second MP4).
 
 ![Speed, encounters and dungeon settings](images/gameplay-en.png)
 
 ## Finding your way around
 
-Before entering a dungeon, turn on **Options → Gameplay → Dungeon map** so the map knows where you came in. It starts off. Version 1.0.0 also had a **Transparency** option here. The development build leaves it out, and the pipes stay solid.
+Before entering a dungeon, turn on **Options → Gameplay → Dungeon map** so the map knows where you came in. It starts off. Version 1.0.0 also had a **Transparency** option here. Version 1.1.0 removed it, and the pipes stay solid.
 
 The map fills in as you walk. Light lines show solid edges. An open edge may lead into unexplored space. The dotted trail records where you’ve been. Return arrows show a route through known ground, favoring fewer dangerous steps over a shorter walk. A one-way drop may leave you without a known way back.
 

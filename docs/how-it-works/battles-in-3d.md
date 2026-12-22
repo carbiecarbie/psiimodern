@@ -1,6 +1,6 @@
 # How a flat battle becomes a 3D one
 
-[Back to the chapters](README.md) · [What happens in a fight](battles.md) · [How to turn it on](../play.md#battles-in-3d-in-the-development-build)
+[Back to the chapters](README.md) · [What happens in a fight](battles.md) · [How to turn it on](../play.md#battles-in-3d)
 
 A battle in Phantasy Star II is a flat picture, 320 pixels wide and 224
 high. The optional 3D view shows the same battle with depth. It never plays
