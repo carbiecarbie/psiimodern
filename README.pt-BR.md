@@ -2,19 +2,17 @@
 
 <h3 align="center">🌐 <a href="README.md">Read in English</a></h3>
 
-**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip)** · [Baixar o trailer da versão 1.1.0 (MP4, 40 segundos)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Trailer-PT-BR.mp4) · [Guia do jogador](docs/play.pt-BR.md) · [Novidades da 1.1](docs/release.pt-BR.md)
+**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Novidades da 1.1](docs/release.pt-BR.md)
 
 Jogue **Phantasy Star II em português do Brasil** no Windows, do sonho de Rolf até o fim da aventura. Na versão 1.1, você pode **lutar e explorar em 3D** com a arte original do Mega Drive.
 
 Nas batalhas, a câmera acompanha os ataques. Durante a exploração, os prédios de Paseo e as paredes dos labirintos ganham altura e projetam sombras. As regras, o ritmo e a música continuam os mesmos.
 
-O PSIIModern já vem com uma **nova tradução feita a partir do japonês**. [Veja como ativá-la em 20 segundos (vídeo)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Portuguese.mp4).
+O PSIIModern já vem com uma **nova tradução feita a partir do japonês**. [Veja como ativá-la em 20 segundos (vídeo)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4).
 
 Para jogar com a nova tradução, basta ter a sua **ROM dos EUA ou da Europa** (primeira edição ou Rev A), sem modificações e descompactada.
 
-| [Batalhas em 3D](docs/play.pt-BR.md#batalhas-em-3d) | [Exploração em 3D](docs/play.pt-BR.md#exploração-em-3d) |
-| :---: | :---: |
-| ![Uma luta vista em 3D](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Battle-3D.png) | ![Uma cidade vista em 3D](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Explore-3D.png) |
+[Batalhas em 3D](docs/play.pt-BR.md#batalhas-em-3d) · [Exploração em 3D](docs/play.pt-BR.md#exploração-em-3d)
 
 O jogo começa com a imagem original. Para alternar entre ela e o 3D, aperte **B no teclado** ou clique no **analógico esquerdo** durante uma luta ou enquanto explora. O jogo guarda cada escolha separadamente.
 
@@ -22,7 +20,7 @@ O **efeito CRT** simula uma tela de tubo tanto na visão original quanto em 3D. 
 
 | Exploração | Tradução brasileira | Caminho de volta |
 | :---: | :---: | :---: |
-| ![Rolf e Nei na cidade](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Town.png) | ![Conversa em português entre Rolf e Nei](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Dialogue-PT-BR.png) | ![Mapa com setas indicando a rota de volta à entrada](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Map-PT-BR.png) |
+| ![Rolf e Nei na cidade](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Town.png) | ![Conversa em português entre Rolf e Nei](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Dialogue-PT-BR.png) | ![Mapa com setas indicando a rota de volta à entrada](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Map-PT-BR.png) |
 
 ## Como começar
 
@@ -45,7 +43,7 @@ O jogo começa com as regras originais. Abra **Opções** antes de jogar ou aper
 - **Imagem e som.** Escolha o tamanho da imagem, o efeito CRT e o volume.
 - **Tradução da TecToy.** Se você tem a ROM brasileira, também pode [usar o texto dessa edição](docs/play.pt-BR.md#idiomas).
 
-[Consultar controles, partidas salvas e demais opções](docs/play.pt-BR.md) · [Baixar o trailer da versão 1.0.0 (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Trailer-PT-BR.mp4)
+[Consultar controles, partidas salvas e demais opções](docs/play.pt-BR.md) · [Baixar o trailer da versão 1.0.0 (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Trailer-PT-BR.mp4)
 
 ## Por dentro do jogo
 

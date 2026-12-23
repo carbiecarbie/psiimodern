@@ -87,7 +87,7 @@ After selecting the US/Europe ROM, open **Options → Text**. Use left or right 
 | PT-BR · From Japanese | `translations/PSIIModern-pt-BR-2.psiitext` in the extracted folder |
 | Brazilian Portuguese · TecToy | Your own unmodified Brazilian TecToy ROM |
 
-[See how to select the translation](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Portuguese.mp4) (20-second MP4 with English subtitles).
+[See how to select the translation](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4) (20-second MP4 with English subtitles).
 
 ![Text selection with the new Brazilian translation highlighted](images/text-en.png)
 
@@ -123,7 +123,7 @@ That page has three more settings.
 
 The CRT effect covers the game’s picture. Enhanced windows, the map and the app’s menus stay sharp. The lines need room, so use a large window or fullscreen to see them well.
 
-[Compare the three speeds in one battle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Speed.mp4) (16-second MP4).
+[Compare the three speeds in one battle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (16-second MP4).
 
 ![Speed, encounters and dungeon settings](images/gameplay-en.png)
 

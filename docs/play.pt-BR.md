@@ -87,7 +87,7 @@ Depois de selecionar a ROM dos EUA ou da Europa, abra **Opções → Texto**. Us
 | Português · Do japonês | Abra `translations/PSIIModern-pt-BR-2.psiitext` na pasta que você extraiu |
 | Português do Brasil · TecToy | Selecione sua própria ROM brasileira original da TecToy |
 
-[Veja como ativar a tradução em 20 segundos](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Portuguese.mp4) (MP4).
+[Veja como ativar a tradução em 20 segundos](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4) (MP4).
 
 ![Opção Português · Do japonês selecionada na tela Texto](images/text-pt.png)
 
@@ -123,7 +123,7 @@ Essa página tem mais três ajustes.
 
 O efeito CRT vale para a imagem do jogo. A interface nova, o mapa e os menus do aplicativo continuam nítidos. As linhas precisam de espaço, então use uma janela grande ou a tela cheia para vê-las bem.
 
-[Compare as três velocidades na mesma batalha](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-Speed.mp4) (MP4, 16 segundos, legendas em português).
+[Compare as três velocidades na mesma batalha](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Speed.mp4) (MP4, 16 segundos, legendas em português).
 
 ![Velocidade, encontros e opções de exploração](images/gameplay-pt.png)
 
