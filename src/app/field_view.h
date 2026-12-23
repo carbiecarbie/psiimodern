@@ -32,11 +32,6 @@ private:
     struct Surface {GLuint texture{},target{};int width{},height{};};
     Gl& gl;
 #define PSII_GL(T,name) T name=Gl::load<T>(#name)
-    PSII_GL(PFNGLGENBUFFERSPROC,glGenBuffers);
-    PSII_GL(PFNGLBUFFERDATAPROC,glBufferData);
-    PSII_GL(PFNGLDELETEBUFFERSPROC,glDeleteBuffers);
-    PSII_GL(PFNGLVERTEXATTRIBPOINTERPROC,glVertexAttribPointer);
-    PSII_GL(PFNGLENABLEVERTEXATTRIBARRAYPROC,glEnableVertexAttribArray);
     PSII_GL(PFNGLVERTEXATTRIBDIVISORPROC,glVertexAttribDivisor);
     PSII_GL(PFNGLGENERATEMIPMAPPROC,glGenerateMipmap);
 #undef PSII_GL

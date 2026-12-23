@@ -7,12 +7,21 @@
 
 namespace psii::app {
 namespace {
-SDL_Renderer* create_opengl(SDL_Window* window) {
+// The version of the current context, 33 for OpenGL 3.3. Zero before 3.0.
+int gl_version() {
+    GLint major{},minor{};
+    if(const auto get=reinterpret_cast<decltype(&::glGetIntegerv)>(SDL_GL_GetProcAddress("glGetIntegerv"))) {
+        get(GL_MAJOR_VERSION,&major);
+        get(GL_MINOR_VERSION,&minor);
+    }
+    return major*10+minor;
+}
+SDL_Renderer* create_opengl(SDL_Window* window,bool watched) {
     SDL_GL_ResetAttributes();
-    // Insist on being told about a driver reset. SDL reports none for
-    // OpenGL, so without this the window could freeze unnoticed.
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS,SDL_GL_CONTEXT_ROBUST_ACCESS_FLAG);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_RESET_NOTIFICATION,SDL_GL_CONTEXT_RESET_LOSE_CONTEXT);
+    if(watched) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS,SDL_GL_CONTEXT_ROBUST_ACCESS_FLAG);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_RESET_NOTIFICATION,SDL_GL_CONTEXT_RESET_LOSE_CONTEXT);
+    }
     // Override also beats an environment variable. Resetting the hint
     // afterwards gives the player's own choice back to Standard.
     SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,"opengl",SDL_HINT_OVERRIDE);
@@ -27,6 +36,17 @@ SDL_Renderer* create_opengl(SDL_Window* window) {
         return nullptr;
     }
     return made;
+}
+// Ask to be told about a driver reset. SDL reports none for OpenGL, so
+// without this the window could freeze unnoticed. SDL then names version 2.1
+// in its request, and a driver may refuse it or give exactly that. A plain
+// request names no version and gets the newest one.
+SDL_Renderer* create_opengl(SDL_Window* window) {
+    if(auto* made=create_opengl(window,true)) {
+        if(gl_version()>=33) return made;
+        SDL_DestroyRenderer(made);
+    }
+    return create_opengl(window,false);
 }
 // A driver chosen in the environment beats the software flag. Only then
 // ask by index, since SDL also stops batching commands when it gets one.
@@ -72,6 +92,7 @@ struct ShaderPass::Pass:Gl {
     GLuint program{},vertices{},picture{},many{},one{},samples{},resolved{};
     GLint dest{},height_at{};
     int width{},height{},sampling{};
+    bool watched{};                 // the driver tells when it resets
     std::unique_ptr<BattleView> battle;
     std::unique_ptr<FieldView> field;
     std::unique_ptr<TubeView> glass;
@@ -104,6 +125,7 @@ struct ShaderPass::Pass:Gl {
             glass.reset();
             if(program) glDeleteProgram(program);
             if(vertices) glDeleteVertexArrays(1,&vertices);
+            if(spare) glDeleteBuffers(1,&spare);
             if(picture) glDeleteTextures(1,&picture);
             const GLuint frames[]{many,one};
             glDeleteFramebuffers(2,frames);
@@ -112,17 +134,19 @@ struct ShaderPass::Pass:Gl {
         }
     }
     explicit Pass(SDL_Renderer* r):Gl(r) {
-        GLint major{},minor{},notice{};
+        GLint notice{};
         clean();
-        glGetIntegerv(GL_MAJOR_VERSION,&major);
-        glGetIntegerv(GL_MINOR_VERSION,&minor);
-        if(!context || major*10+minor<33) throw std::runtime_error("OpenGL 3.3 is not available");
+        const int version=context?gl_version():0;
+        if(version<33) throw std::runtime_error("OpenGL 3.3 is not available. The driver offers "+
+            (version?std::to_string(version/10)+'.'+std::to_string(version%10):std::string("an older version")));
+        clean();
         glGetIntegerv(GL_RESET_NOTIFICATION_STRATEGY_ARB,&notice);
         clean();
         for(auto name:{"glGetGraphicsResetStatus","glGetGraphicsResetStatusARB"})
             if(!reset_status) reset_status=reinterpret_cast<PFNGLGETGRAPHICSRESETSTATUSARBPROC>(SDL_GL_GetProcAddress(name));
-        if(notice!=GL_LOSE_CONTEXT_ON_RESET_ARB || !reset_status)
-            throw std::runtime_error("OpenGL cannot report a driver reset");
+        // Many drivers, AMD's on Windows among them, cannot. The drawing is the
+        // same. Only the recovery from a reset is missing.
+        watched=notice==GL_LOSE_CONTEXT_ON_RESET_ARB && reset_status;
         try {
             Borrow state(*this);
             program=link(vertex_source,fragment_source);
@@ -130,7 +154,10 @@ struct ShaderPass::Pass:Gl {
             height_at=glGetUniformLocation(program,"height");
             glUseProgram(program);
             glUniform1i(glGetUniformLocation(program,"picture"),0);
-            glGenVertexArrays(1,&vertices);
+            glGenBuffers(1,&spare);
+            glBindBuffer(GL_ARRAY_BUFFER,spare);
+            glBufferData(GL_ARRAY_BUFFER,4*sizeof(float),std::array<float,4>{}.data(),GL_STATIC_DRAW);
+            vertices=no_vertices();
             glGenFramebuffers(1,&many);
             glGenFramebuffers(1,&one);
             glGenRenderbuffers(1,&samples);
@@ -149,6 +176,7 @@ struct ShaderPass::Pass:Gl {
         } catch(...) {release();throw;}
     }
     ~Pass() {release();}
+    bool lost() {return watched && reset_status()!=GL_NO_ERROR;}
 
     // SDL batches its commands. Send the ones that came first, then leave
     // every state as it was. False means the screen cannot be trusted.
@@ -156,7 +184,7 @@ struct ShaderPass::Pass:Gl {
     bool run(Work work) {
         int w{},h{};
         if(SDL_RenderFlush(renderer) || SDL_GL_MakeCurrent(window,context) ||
-           reset_status()!=GL_NO_ERROR || SDL_GetRendererOutputSize(renderer,&w,&h)) return false;
+           lost() || SDL_GetRendererOutputSize(renderer,&w,&h)) return false;
         if(w<1 || h<1) return true;
         // An error left by SDL belongs to SDL. Judge only this pass.
         clean();
@@ -172,7 +200,7 @@ struct ShaderPass::Pass:Gl {
             SDL_SetError("%s",e.what());
             return false;
         }
-        if(clean() && reset_status()==GL_NO_ERROR) return true;
+        if(clean() && !lost()) return true;
         SDL_SetError("OpenGL pass failed");
         return false;
     }
@@ -187,7 +215,7 @@ ShaderPass::ShaderPass(SDL_Renderer* renderer):gl(std::make_unique<Pass>(rendere
 ShaderPass::~ShaderPass()=default;
 
 bool ShaderPass::lost() {
-    return gl->reset_status()!=GL_NO_ERROR;
+    return gl->lost();
 }
 
 bool ShaderPass::draw(std::span<const std::uint32_t,320*224> pixels,SDL_Rect dest) {

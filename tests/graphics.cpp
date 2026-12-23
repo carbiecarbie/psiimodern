@@ -7,6 +7,7 @@
 #include "app/replay.h"
 #include "app/preferences.h"
 #include <SDL_opengl.h>
+#include <SDL_opengl_glext.h>
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -52,6 +53,37 @@ GLenum reset_code=GL_NO_ERROR;
 bool faking{},has_reset_status{},substitute{};
 std::vector<std::string> notices;
 GLenum APIENTRY report_reset() {return reset_code;}
+// A driver that keeps to the letter, as AMD's may on Windows. It never tells
+// about resets, gives no more than the version named in the request, or 2.1
+// always, and draws nothing without an array for the first attribute.
+enum class Driver {Real,Silent,Exact,Old};
+Driver driver_kind=Driver::Real;
+bool named{};                       // the request for the current context named a version
+unsigned undrawn{};
+decltype(&::glGetIntegerv) real_integer{};
+PFNGLGETVERTEXATTRIBIVPROC real_attribute{};
+decltype(&::glDrawArrays) real_arrays{};
+PFNGLDRAWARRAYSINSTANCEDPROC real_instances{};
+void APIENTRY strict_integer(GLenum key,GLint* value) {
+    real_integer(key,value);
+    if(key==GL_RESET_NOTIFICATION_STRATEGY_ARB) *value=GL_NO_RESET_NOTIFICATION_ARB;
+    if(driver_kind==Driver::Old || (driver_kind==Driver::Exact && named)) {
+        if(key==GL_MAJOR_VERSION) *value=2;
+        if(key==GL_MINOR_VERSION) *value=1;
+    }
+}
+bool first_attribute() {
+    GLint on{};
+    real_attribute(0,GL_VERTEX_ATTRIB_ARRAY_ENABLED,&on);
+    undrawn+=!on;
+    return on;
+}
+void APIENTRY strict_arrays(GLenum mode,GLint first,GLsizei count) {
+    if(first_attribute()) real_arrays(mode,first,count);
+}
+void APIENTRY strict_instances(GLenum mode,GLint first,GLsizei count,GLsizei copies) {
+    if(first_attribute()) real_instances(mode,first,count,copies);
+}
 }
 
 extern "C" {
@@ -73,6 +105,8 @@ void __wrap_SDL_RenderPresent(SDL_Renderer* r) {
 SDL_Renderer* __real_SDL_CreateRenderer(SDL_Window*,int,Uint32);
 SDL_Renderer* __wrap_SDL_CreateRenderer(SDL_Window* w,int index,Uint32 flags) {
     const char* hint=SDL_GetHint(SDL_HINT_RENDER_DRIVER);
+    int flags_asked{};
+    named=!SDL_GL_GetAttribute(SDL_GL_CONTEXT_FLAGS,&flags_asked) && flags_asked;
     if(refuse) if(auto why=refuse(hint?hint:"",flags);*why) {SDL_SetError("%s",why);return nullptr;}
     // SDL may satisfy the request with some other driver.
     if(substitute && hint) SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,"direct3d11",SDL_HINT_OVERRIDE);
@@ -86,6 +120,17 @@ void* __wrap_SDL_GL_GetProcAddress(const char* name) {
     if(faking && found && !std::strncmp(name,"glGetGraphicsResetStatus",24)) {
         has_reset_status=true;
         return reinterpret_cast<void*>(report_reset);
+    }
+    if(driver_kind!=Driver::Real && found) {
+        const std::string_view wanted=name;
+        auto replace=[&](auto& real,auto fake) {
+            real=reinterpret_cast<std::remove_reference_t<decltype(real)>>(found);
+            return reinterpret_cast<void*>(fake);
+        };
+        real_attribute=reinterpret_cast<PFNGLGETVERTEXATTRIBIVPROC>(__real_SDL_GL_GetProcAddress("glGetVertexAttribiv"));
+        if(wanted=="glGetIntegerv") return replace(real_integer,strict_integer);
+        if(wanted=="glDrawArrays") return replace(real_arrays,strict_arrays);
+        if(wanted=="glDrawArraysInstanced") return replace(real_instances,strict_instances);
     }
     return found;
 }
@@ -562,6 +607,7 @@ void DeliveryProof::faults(char** a) {
     unsigned done{};
     auto pass=[&](const char* name) {
         refuse={};missing_function.clear();reset_code=GL_NO_ERROR;substitute=false;on_present={};
+        driver_kind=Driver::Real;undrawn=0;
         notices.clear();
         d.resume();
         d.quit=false;
@@ -636,6 +682,41 @@ void DeliveryProof::faults(char** a) {
         CHECK(show()==expected && d.backend==Backend::Standard && d.held && d.settings.tube==Tube::Television);
         d.configure(settings);
         pass("context lost with the CRT on");
+    }
+    {
+        auto tube=[&] {
+            auto dressed=settings;
+            dressed.tube=Tube::Television;
+            d.configure(dressed);
+            d.resume();
+            CHECK(d.backend==Backend::Shaders);
+            const auto seen=show();
+            d.configure(settings);
+            return seen;
+        };
+        const auto glass=tube();
+        CHECK(glass!=expected);
+        pass("CRT with this driver");
+        for(auto kind:{Driver::Silent,Driver::Exact}) for(bool refused:{false,true}) {
+            driver_kind=kind;
+            if(refused) refuse=[](const char*,Uint32) {return named?"refused":"";};
+            CHECK(d.choose_3d() && notices.empty() && d.backend==Backend::Shaders);
+            CHECK(named==(kind==Driver::Silent && !refused));
+            d.resume();
+            d.shaded=true;
+            const auto before=d.shaded_frames;
+            CHECK(right() && d.shaded_frames==before+1);
+            // An answer this driver never promised means nothing.
+            reset_code=GL_GUILTY_CONTEXT_RESET;
+            CHECK(right() && d.backend==Backend::Shaders);
+            CHECK(tube()==glass && !undrawn);
+            pass(kind==Driver::Silent?refused?"driver that refuses reset reports":"driver without reset reports":
+                 refused?"exact driver that refuses reset reports":"driver that gives the exact version");
+        }
+        driver_kind=Driver::Old;
+        CHECK(!d.choose_3d() && d.backend==Backend::Standard && right());
+        CHECK(notices.size()==1 && notices[0].find("OpenGL 3.3 is not available. The driver offers 2.1")!=std::string::npos);
+        pass("OpenGL 2.1 only");
     }
     refuse=[](const char* hint,Uint32) {return *hint?"refused":"";};
     CHECK(!d.rebuild(true) && d.backend==Backend::Standard && right());
@@ -817,6 +898,21 @@ void DeliveryProof::faults(char** a) {
             const char* names[]{"","device","context before the picture","context after the picture"};
             pass((name+", lost "+names[lost]).c_str());
         }
+        // The same stretch from the start with both kinds of driver.
+        auto fresh=[&](Driver kind) {
+            CHECK(d.rebuild(false));
+            d.battle.reset();
+            d.field.reset();
+            driver_kind=kind;
+            choose(true);
+            CHECK(named==(kind==Driver::Real) && !undrawn);
+            return last;
+        };
+        const auto usual_scene=fresh(Driver::Real);
+        CHECK(fresh(Driver::Real)==usual_scene && usual_scene!=original());
+        CHECK(fresh(Driver::Exact)==usual_scene);
+        wanted=false;
+        pass((name+" with a driver that keeps to the letter").c_str());
         missing_function="glBlitFramebuffer";
         choose(false);
         pass((name+" chosen without OpenGL 3.3").c_str());
@@ -878,7 +974,10 @@ void DeliveryProof::scenes(char** a,bool field) {
         settings.enhanced=enhanced;
         settings.speed=rate;
         settings.gameplay=Options{};
-        (field?settings.field_3d:settings.battle_3d)=view!=Flat && view!=Switched;
+        // GCC 16.2 loses the view here when one statement picks the field.
+        const bool deep=view!=Flat && view!=Switched;
+        if(field) settings.field_3d=deep;
+        else settings.battle_3d=deep;
         settings.battle_light=view==Light;
         settings.reduce_flashes=view==Calm;
         dress(settings);
@@ -886,6 +985,7 @@ void DeliveryProof::scenes(char** a,bool field) {
         d.configure(settings);
         if(!d.artwork) d.artwork=std::make_unique<Artwork>(d.renderer);
         d.text=&game.text;
+        CHECK((settings.battle_3d || settings.field_3d)==deep);
         CHECK((d.backend==Backend::Shaders)==(settings.battle_3d || settings.field_3d || settings.tube!=Tube::Off));
         Playback sound;
         std::vector<double> cost,card;

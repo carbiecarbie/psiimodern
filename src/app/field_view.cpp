@@ -33,7 +33,7 @@ int entry(sampler2D t,vec2 u) {return int(texelFetch(t,ivec2(floor(u)),0).r*255.
 )"
 #define LIGHT R"(
 uniform sampler2D shade_near,shade_wide,pipes,spill;
-uniform float k,cast,corners,overhead,glow,emit,face;uniform vec2 plane;uniform vec3 leader,tint;uniform vec2 region;
+uniform float k,shade,corners,overhead,glow,emit,face;uniform vec2 plane;uniform vec3 leader,tint;uniform vec2 region;
 // How much of the light above is behind a pipe. The shadow falls to the
 // south east, farther for what is lower.
 float covered(vec3 P) {
@@ -48,7 +48,7 @@ vec3 lit(vec3 c,vec3 P,int kind,float shine) {
     float near_=kind==0?texture(shade_near,s).r:kind==6?texture(shade_near,s).r*.7:0.;
     float wide=kind==0?texture(shade_wide,s).r:0.;
     float over=overhead>0.?covered(P)*overhead*(kind==6?.55:1.):0.;
-    float d=(1.-cast*near_)*(1.-corners*wide)*(1.-over);
+    float d=(1.-shade*near_)*(1.-corners*wide)*(1.-over);
     float side=kind==1?mix(1.,.9*mix(.72,1.,smoothstep(0.,14.,P.z)),face*k):kind==2?1.+.049*k:
         kind==4?mix(1.,mix(.62,1.07,smoothstep(0.,10.,P.z)),face*k):1.;
     vec2 q=(P.xy-leader.xy)*vec2(1.,1.25);
@@ -336,9 +336,9 @@ FieldView::FieldView(Gl& g):gl(g) {
             {cast_figure_vertex,cast_figure_source},{cover_all,blur_source},{cover_all,down_source},
             {cover_all,up_source},{cover_all,final_source}};
         for(int i=0;i<Count;++i) programs[i].id=gl.link(sources[i].first,sources[i].second);
-        gl.glGenVertexArrays(1,&empty);
+        empty=gl.no_vertices();
         gl.glGenVertexArrays(1,&pieces);
-        glGenBuffers(1,&buffer);
+        gl.glGenBuffers(1,&buffer);
         gl.glBindVertexArray(pieces);
         gl.glBindBuffer(GL_ARRAY_BUFFER,buffer);
         const struct {GLint size;GLenum type;std::size_t at;} parts[]{
@@ -346,8 +346,8 @@ FieldView::FieldView(Gl& g):gl(g) {
             {3,GL_BYTE,offsetof(Plate,b)},{4,GL_BYTE,offsetof(Plate,du)},{2,GL_UNSIGNED_BYTE,offsetof(Plate,side)},
             {1,GL_BYTE,offsetof(Plate,twist)}};
         for(GLuint i=0;i<std::size(parts);++i) {
-            glEnableVertexAttribArray(i);
-            glVertexAttribPointer(i,parts[i].size,parts[i].type,GL_FALSE,sizeof(Plate),reinterpret_cast<void*>(parts[i].at));
+            gl.glEnableVertexAttribArray(i);
+            gl.glVertexAttribPointer(i,parts[i].size,parts[i].type,GL_FALSE,sizeof(Plate),reinterpret_cast<void*>(parts[i].at));
             glVertexAttribDivisor(i,1);
         }
         gl.glBindVertexArray(empty);
@@ -369,7 +369,7 @@ FieldView::~FieldView() {release();}
 void FieldView::release() {
     for(auto& p:programs) if(p.id) gl.glDeleteProgram(p.id);
     for(auto id:{empty,pieces}) if(id) gl.glDeleteVertexArrays(1,&id);
-    if(buffer) glDeleteBuffers(1,&buffer);
+    if(buffer) gl.glDeleteBuffers(1,&buffer);
     gl.glDeleteTextures(Arts,art.data());
     for(auto& s:shadow) drop(s);
     for(auto& s:glow) drop(s);
@@ -465,7 +465,7 @@ void FieldView::send(const FieldPicture& p) {
         // One plate that nobody sees keeps the buffer valid on empty ground.
         const Plate nothing{};
         count=GLsizei(std::max<std::size_t>(1,p.plates.size()));
-        glBufferData(GL_ARRAY_BUFFER,count*sizeof(Plate),p.plates.empty()?&nothing:p.plates.data(),GL_DYNAMIC_DRAW);
+        gl.glBufferData(GL_ARRAY_BUFFER,count*sizeof(Plate),p.plates.empty()?&nothing:p.plates.data(),GL_DYNAMIC_DRAW);
     }
     auto look=p.cover_shape;
     const bool overhead=p.kind==FieldPicture::Pipes || p.kind==FieldPicture::Haze;
@@ -579,7 +579,7 @@ void FieldView::draw(const FieldPicture& p,const Frame& f,GLuint screen) {
         bind("pipes",4,art[Round]);
         bind("spill",5,art[Spill]);
         set("k",k);
-        set("cast",look.cast*k);
+        set("shade",look.cast*k);
         set("tint",look.tint[0],look.tint[1],look.tint[2]);
         set("face",look.face);
         set("corners",f.high?look.corners*k:0.f);

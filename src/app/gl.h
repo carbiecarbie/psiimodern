@@ -53,6 +53,11 @@ struct Gl {
     PSII_GL(PFNGLACTIVETEXTUREPROC,glActiveTexture);
     PSII_GL(PFNGLBINDSAMPLERPROC,glBindSampler);
     PSII_GL(PFNGLBINDBUFFERPROC,glBindBuffer);
+    PSII_GL(PFNGLGENBUFFERSPROC,glGenBuffers);
+    PSII_GL(PFNGLBUFFERDATAPROC,glBufferData);
+    PSII_GL(PFNGLDELETEBUFFERSPROC,glDeleteBuffers);
+    PSII_GL(PFNGLVERTEXATTRIBPOINTERPROC,glVertexAttribPointer);
+    PSII_GL(PFNGLENABLEVERTEXATTRIBARRAYPROC,glEnableVertexAttribArray);
     PSII_GL(PFNGLGENFRAMEBUFFERSPROC,glGenFramebuffers);
     PSII_GL(PFNGLBINDFRAMEBUFFERPROC,glBindFramebuffer);
     PSII_GL(PFNGLDELETEFRAMEBUFFERSPROC,glDeleteFramebuffers);
@@ -88,6 +93,20 @@ struct Gl {
     PSII_GL(glDrawArrays);
 #undef PSII_GL
     PFNGLGETGRAPHICSRESETSTATUSARBPROC reset_status{};
+    GLuint spare{};                 // four unused numbers
+
+    // For shaders that build their corners from gl_VertexID alone. SDL's kind
+    // of context may draw nothing before OpenGL 4.3 unless the first attribute
+    // has an array. No shader reads it. Leaves the new object bound.
+    GLuint no_vertices() {
+        GLuint id{};
+        glGenVertexArrays(1,&id);
+        glBindVertexArray(id);
+        glBindBuffer(GL_ARRAY_BUFFER,spare);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0,1,GL_FLOAT,GL_FALSE,0,nullptr);
+        return id;
+    }
 
     // SDL remembers what it last asked OpenGL for and skips repeats. Leave
     // each value as we found it, including on the way out of a failure.

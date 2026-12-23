@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [How the checks work](development.md) · [Source and licences](credits.md)
 
-If you just want to play, [download the Windows ZIP](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip). The instructions below produce the same kind of standalone player from source. You don't need a cartridge until you start the game.
+If you just want to play, [download the Windows ZIP](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip). The instructions below produce the same kind of standalone player from source. You don't need a cartridge until you start the game.
 
 ## Tools
 
@@ -18,7 +18,7 @@ MSYS2 is a rolling distribution. If the current SDL2 package has changed, use th
 
 ## Prepare the source
 
-The [1.1.0 source bundle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Source.zip) includes two folders, `PSIIModern` and `components`. Extract both together. Open **PowerShell** in the folder with `CMakeLists.txt`. Adjust the toolchain path if you installed MSYS2 elsewhere.
+The [1.1.1 source bundle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Source.zip) includes two folders, `PSIIModern` and `components`. Extract both together. Open **PowerShell** in the folder with `CMakeLists.txt`. Adjust the toolchain path if you installed MSYS2 elsewhere.
 
 ```powershell
 $env:Path = "C:\msys64\ucrt64\bin;$env:Path"

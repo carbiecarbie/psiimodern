@@ -1,10 +1,17 @@
-# PSIIModern 1.1.0 for Windows x64
+# PSIIModern 1.1.1 for Windows x64
 
-[Download the Windows ZIP](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip) · [Player guide](play.md) · [Português do Brasil](release.pt-BR.md)
+[Download the Windows ZIP](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip) · [Player guide](play.md) · [Português do Brasil](release.pt-BR.md)
 
-This version adds new ways to see **Phantasy Star II**. The adventure underneath is the same one: the original rules, luck, pace and music. Everything new starts off, except the sharper picture under Windows display scaling.
+Version 1.1 adds new ways to see **Phantasy Star II**. The adventure underneath is the same one: the original rules, luck, pace and music. Everything new starts off, except the sharper picture under Windows display scaling.
 
-## What's new
+## Fixed in 1.1.1
+
+- **3D and the CRT effect refused on some graphics cards.** Version 1.1.0 could say that OpenGL 3.3 was missing even when the card had it, as [reported](https://github.com/carbiecarbie/psiimodern/issues/1) on an AMD Radeon. The player required a feature that many AMD drivers on Windows don't offer. It no longer does.
+- **A clearer notice.** If 3D or the CRT effect can't be turned on, the player now shows the reason.
+
+The fix was checked with simulated drivers and on one NVIDIA card. It hasn't been tested on an AMD card. If you still see the notice, please [send the reason it shows](https://github.com/carbiecarbie/psiimodern/issues/new/choose).
+
+## What's new in 1.1
 
 - **Battles in 3D.** Every fight, built live from the pictures in your cartridge. Press **B** or click the left stick to switch, even in the middle of an attack. [More](play.md#battles-in-3d)
 - **Exploration in 3D.** Towns, dungeons, caves and the open world gain height, light and shadow. Same shortcut. [More](play.md#exploration-in-3d)
@@ -23,4 +30,4 @@ The **Transparency** option is gone. Your saves and settings carry over. If you 
 - The sound can break up for a moment if other programs are loading the processor, more easily at 4×.
 - Both ROMs share the same four slots. [Back up your profile](play.md#saves) before upgrading if you want to be able to go back.
 
-[Source bundle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Source.zip) · [Build instructions](build.md) · [Credits and library sources](credits.md) · [Known quirks in the original](original-quirks.md)
+[Source bundle](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Source.zip) · [Build instructions](build.md) · [Credits and library sources](credits.md) · [Known quirks in the original](original-quirks.md)

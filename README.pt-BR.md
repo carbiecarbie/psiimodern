@@ -2,7 +2,7 @@
 
 <h3 align="center">🌐 <a href="README.md">Read in English</a></h3>
 
-**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Novidades da 1.1](docs/release.pt-BR.md)
+**[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Novidades da 1.1](docs/release.pt-BR.md)
 
 Jogue **Phantasy Star II em português do Brasil** no Windows, do sonho de Rolf até o fim da aventura. Na versão 1.1, você pode **lutar e explorar em 3D** com a arte original do Mega Drive.
 

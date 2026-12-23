@@ -4,7 +4,7 @@
 
 ## First launch
 
-Download [PSIIModern for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip). In File Explorer, right-click the ZIP and choose **Extract All**. Keep the whole folder together. Open `psiimodern.exe`.
+Download [PSIIModern for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip). In File Explorer, right-click the ZIP and choose **Extract All**. Keep the whole folder together. Open `psiimodern.exe`.
 
 ![First launch showing Select ROM](images/setup-en.png)
 
@@ -63,7 +63,7 @@ To set your preference before playing, open **Options → Windows and 3D → Bat
 
 - **3D quality.** **High** is the default. **Light** drops the reflections, the glow and the smooth edges for less capable graphics cards.
 - **Reduce flashes** also removes the red flash and the camera shake from the 3D view.
-- **Requirements.** 3D needs a graphics card and driver with OpenGL 3.3. If yours has none, the player says so and keeps the original battles, which have no such need. The view was tested on one NVIDIA card. No modest computer has been tested yet.
+- **Requirements.** 3D needs a graphics card and driver with OpenGL 3.3. If yours can't provide it, the player shows the reason and keeps the original battles, which have no such need. The view was tested on one NVIDIA card. Version 1.1.1 corrects a refusal reported on an AMD card, but hasn't been tested on one. No modest computer has been tested yet.
 
 [How a flat battle becomes a 3D one](how-it-works/battles-in-3d.md)
 

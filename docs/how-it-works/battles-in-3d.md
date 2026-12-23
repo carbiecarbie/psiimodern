@@ -85,7 +85,8 @@ smaller moves instead of faster ones.
 The view checks that the screen is arranged like a battle before it reads
 anything. If something doesn't fit, such as the words after a defeat, it shows the
 original picture and tries again at the next one. The same happens if the
-graphics card stops responding. Play goes on either way.
+driver reports that the graphics card stopped responding. Some drivers can't
+report it. Play goes on either way.
 
 ## How it was checked
 

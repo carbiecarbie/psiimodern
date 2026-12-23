@@ -4,7 +4,7 @@
 
 ## Primeira vez
 
-[Baixe o PSIIModern para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip). No Explorador de Arquivos, clique com o botão direito no ZIP e escolha **Extrair Tudo**. Mantenha os arquivos juntos e abra `psiimodern.exe`.
+[Baixe o PSIIModern para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip). No Explorador de Arquivos, clique com o botão direito no ZIP e escolha **Extrair Tudo**. Mantenha os arquivos juntos e abra `psiimodern.exe`.
 
 ![Primeira tela do aplicativo com Selecionar ROM em destaque](images/setup-pt.png)
 
@@ -63,7 +63,7 @@ Para escolher antes de jogar, abra **Opções → Interface e 3D → Visão das 
 
 - **Qualidade do 3D.** **Alta** é o padrão. **Leve** retira os reflexos, o brilho e a suavização das bordas para pedir menos da placa de vídeo.
 - **Reduzir flashes** também retira o clarão vermelho e o tremor da câmera no 3D.
-- **Requisitos.** O 3D precisa de uma placa de vídeo e de um driver com OpenGL 3.3. Se o seu computador não tiver, o jogo avisa e mantém as batalhas originais, que não têm essa exigência. O 3D foi testado em uma placa NVIDIA. Nenhum computador modesto foi testado ainda.
+- **Requisitos.** O 3D precisa de uma placa de vídeo e de um driver com OpenGL 3.3. Se o seu computador não oferecer isso, o jogo mostra o motivo e mantém as batalhas originais, que não têm essa exigência. O 3D foi testado em uma placa NVIDIA. A versão 1.1.1 corrige uma recusa relatada em uma placa AMD, mas não foi testada em uma. Nenhum computador modesto foi testado ainda.
 
 [Como uma batalha plana vira 3D](how-it-works/battles-in-3d.md) (em inglês)
 

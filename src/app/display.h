@@ -75,6 +75,7 @@ class Display {
     void stage_field(const app::WindowList* panes,bool translated);
     bool draw_field(const SDL_Rect& dest);
     bool choose_3d();
+    std::string refusal;            // why OpenGL could not be used
     void prepare_video(app::Menu&);
     SDL_BlendMode blend=SDL_BLENDMODE_NONE;
     unsigned recoveries{};

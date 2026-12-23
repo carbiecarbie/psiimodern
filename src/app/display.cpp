@@ -116,6 +116,7 @@ bool Display::build(app::Backend kind,bool art) {
         const std::string reason=e.what();
         teardown();
         SDL_SetError("%s",reason.c_str());
+        if(kind==app::Backend::Shaders) refusal=reason;
         std::cerr<<"Cannot prepare the "<<(kind==app::Backend::Shaders?"shader":
                     kind==app::Backend::Standard?"standard":"software")<<" renderer: "<<reason<<'\n';
         return false;
@@ -149,6 +150,7 @@ bool Display::replace(app::Backend kind,bool art) {
         if(!shaders->lost() && !SDL_RenderClear(renderer) &&
            !SDL_RenderReadPixels(renderer,&corner,SDL_PIXELFORMAT_ARGB8888,&pixel,4)) return true;
     }
+    if(shaders) refusal=SDL_GetError();
     std::cerr<<"Cannot draw with the new renderer: "<<SDL_GetError()<<'\n';
     teardown();
     return false;
@@ -498,12 +500,12 @@ bool Display::draw_field(const SDL_Rect& dest) {
     return !SDL_UpdateTexture(layer,nullptr,f.picture.interface.data(),320*4) && enlarge(layer,dest);
 }
 // Get ready for the 3D views and the CRT. The first time this changes the renderer, which
-// holds play for a moment. Without OpenGL 3.3 the plain picture stays.
+// holds play for a moment. If OpenGL fails the plain picture stays.
 bool Display::choose_3d() {
     if(shaders) return true;
     if(rebuild(true)) return true;
-    if(!quit) error("O 3D e o efeito CRT precisam de OpenGL 3.3, que não está disponível neste computador. A imagem original continua.",
-                    "The 3D views and the CRT effect need OpenGL 3.3, which is not available on this computer. The original picture stays.");
+    if(!quit) error(("Não foi possível ligar o 3D e o efeito CRT, que precisam de OpenGL 3.3. A imagem original continua.\n\nMotivo: "+refusal).c_str(),
+                    ("The 3D views and the CRT effect need OpenGL 3.3 and could not be turned on. The original picture stays.\n\nReason: "+refusal).c_str());
     return false;
 }
 // What a menu asks for. Without OpenGL a saved choice stays saved, and only

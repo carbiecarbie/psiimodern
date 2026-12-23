@@ -1,10 +1,17 @@
-# PSIIModern 1.1.0 para Windows x64
+# PSIIModern 1.1.1 para Windows x64
 
-[Baixar o ZIP para Windows](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Windows-x64.zip) · [Guia do jogador](play.pt-BR.md) · [English](release.md)
+[Baixar o ZIP para Windows](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip) · [Guia do jogador](play.pt-BR.md) · [English](release.md)
 
-Esta versão traz novas formas de ver **Phantasy Star II**. A aventura continua a mesma: regras, sorte, ritmo e música originais. Tudo o que é novo começa desligado, menos a imagem mais nítida quando o Windows usa escala na tela.
+A versão 1.1 traz novas formas de ver **Phantasy Star II**. A aventura continua a mesma: regras, sorte, ritmo e música originais. Tudo o que é novo começa desligado, menos a imagem mais nítida quando o Windows usa escala na tela.
 
-## Novidades
+## Correções da 1.1.1
+
+- **3D e efeito CRT recusados em algumas placas de vídeo.** A versão 1.1.0 podia dizer que faltava o OpenGL 3.3 mesmo quando a placa o tinha, como foi [relatado](https://github.com/carbiecarbie/psiimodern/issues/1) em uma AMD Radeon. O jogo exigia um recurso que muitos drivers da AMD no Windows não oferecem. Agora não exige mais.
+- **Aviso mais claro.** Se não for possível ligar o 3D ou o efeito CRT, o jogo agora mostra o motivo.
+
+A correção foi verificada com drivers simulados e em uma placa NVIDIA. Ela não foi testada em uma placa AMD. Se o aviso ainda aparecer, [envie o motivo que ele mostra](https://github.com/carbiecarbie/psiimodern/issues/new/choose).
+
+## Novidades da 1.1
 
 - **Batalhas em 3D.** Todas as lutas, montadas na hora com as imagens do seu cartucho. Aperte **B** ou clique no analógico esquerdo para alternar, até no meio de um ataque. [Saiba mais](play.pt-BR.md#batalhas-em-3d)
 - **Exploração em 3D.** Cidades, labirintos, cavernas e o mundo aberto ganham altura, luz e sombra. O atalho é o mesmo. [Saiba mais](play.pt-BR.md#exploração-em-3d)
@@ -23,4 +30,4 @@ A opção **Transparência** saiu. Suas partidas salvas e ajustes continuam vale
 - O som pode falhar por um instante se outros programas estiverem ocupando o processador, mais facilmente em 4×.
 - As duas ROMs usam os mesmos quatro espaços. [Guarde uma cópia do perfil](play.pt-BR.md#partidas-salvas) antes de atualizar, se quiser poder voltar atrás.
 
-[Código-fonte](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.0/PSIIModern-1.1.0-Source.zip) · [Compilação](build.md) · [Créditos e licenças](credits.md) · [Curiosidades do jogo original](original-quirks.md)
+[Código-fonte](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Source.zip) · [Compilação](build.md) · [Créditos e licenças](credits.md) · [Curiosidades do jogo original](original-quirks.md)
