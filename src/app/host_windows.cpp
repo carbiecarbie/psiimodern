@@ -37,6 +37,7 @@ std::optional<fs::path> choose(SDL_Window* window,Document kind,bool pt) {
     return fs::path{};
 }
 std::optional<fs::path> keep(const fs::path& file,Document) {return file;}
+std::optional<fs::path> shipped(Document) {return {};}
 std::optional<Screen> screen(SDL_Window*) {return {};}
 
 // Windows charges thread CPU in coarse increments. Compare a window

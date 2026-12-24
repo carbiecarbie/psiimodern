@@ -63,6 +63,8 @@ std::optional<fs::path> keep(const fs::path& file,Document kind) try {
     return {};
 }
 
+std::optional<fs::path> shipped(Document) {return {};}
+
 // The activity notes the holes when Android lays out the window. Some phones
 // report a wrong physical size, so check it against the size of the text.
 std::optional<Screen> screen(SDL_Window* window) {

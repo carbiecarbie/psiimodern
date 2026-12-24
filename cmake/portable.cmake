@@ -1,5 +1,5 @@
 # The console, saves and settings outside Windows: the libraries of the Android
-# player and the checks that run on a phone and on Linux.
+# and Linux players and the checks that run on a phone and on Linux.
 set(PSII_SDL "" CACHE PATH "SDL 2.32.10 sources. Without a window only the numbers of keys and buttons are read")
 if(NOT EXISTS "${PSII_SDL}/include/SDL_gamecontroller.h")
     message(FATAL_ERROR "Set PSII_SDL to the SDL 2.32.10 sources")
@@ -32,6 +32,10 @@ endforeach()
 option(PSII_APP "Build the Android player too" OFF)
 if(PSII_APP)
     include(cmake/android.cmake)
+endif()
+option(PSII_LINUX_APP "Build the Linux player too" OFF)
+if(PSII_LINUX_APP)
+    include(cmake/linux.cmake)
 endif()
 if(NOT ANDROID)
     enable_testing()
