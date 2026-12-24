@@ -363,6 +363,9 @@ bool Display::choose_text(Settings& candidate,GameText* session,bool startup) {
         const bool pack=candidate.edition==Edition::NewPortuguese;
         const auto kind=pack?host::Document::Text:host::Document::TecToy;
         auto& path=pack?files.pack_path:files.text_path;
+        // The player's own file of this kind, unless another one is in place.
+        if(std::error_code ec;path.empty() || !std::filesystem::is_regular_file(path,ec))
+            if(const auto own=host::shipped(kind)) path=*own;
         if(!path.empty()) {
             try {
                 if(session) session->prepare(candidate.edition,path);
