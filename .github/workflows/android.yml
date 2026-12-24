@@ -33,7 +33,8 @@ jobs:
           # Both must have run. A test that disappeared is a failure too.
           grep -Eq "^ *1/2 Test +#1: platform_tests \.+ +Passed" "$RUNNER_TEMP/linux.log"
           grep -Eq "^ *2/2 Test +#2: save_tests \.+ +Passed" "$RUNNER_TEMP/linux.log"
-          grep -Fq "100% tests passed, 0 tests failed out of 2" "$RUNNER_TEMP/linux.log"
+          # Newer versions of CTest leave out the middle part.
+          grep -Eq "^100% tests passed(, 0 tests failed)? out of 2$" "$RUNNER_TEMP/linux.log"
       - name: Build and check the unsigned package
         run: |
           set -eu
