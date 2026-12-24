@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/display.h"
+#include "app/host.h"
 #include <algorithm>
 #include <iostream>
-#include <SDL_syswm.h>
-#include <commdlg.h>
 
 namespace psii {
 using namespace app;
@@ -35,35 +34,20 @@ Key key_for(const SDL_Event& e) {
     }
     return Key::None;
 }
-
-// An empty path means cancellation, nullopt means the dialog itself failed.
-std::optional<std::filesystem::path> choose_file(SDL_Window* window,const wchar_t* title,bool pack=false) {
-    SDL_SysWMinfo info{};
-    SDL_VERSION(&info.version);
-    if(!SDL_GetWindowWMInfo(window,&info)) return {};
-    std::array<wchar_t,32768> name{};
-    OPENFILENAMEW dialog{};
-    dialog.lStructSize=sizeof dialog;
-    dialog.hwndOwner=info.info.win.window;
-    dialog.lpstrTitle=title;
-    dialog.lpstrFile=name.data();
-    dialog.nMaxFile=name.size();
-    dialog.lpstrFilter=pack?L"PSIIModern\0*.psiitext\0*.*\0*.*\0":
-                             L"Mega Drive / Genesis\0*.md;*.bin;*.gen\0*.*\0*.*\0";
-    dialog.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_DONTADDTORECENT|OFN_EXPLORER;
-    if(GetOpenFileNameW(&dialog)) return std::filesystem::path(name.data());
-    if(CommDlgExtendedError()) return {};
-    return std::filesystem::path{};
-}
 }
 
 void Display::error(const char* pt,const char* en) {
     std::cerr<<en<<'\n';
+    if(phone && quit) return;       // Android closed the window. Nobody can answer
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"PSIIModern",language==Language::Portuguese?pt:en,window);
 }
 void Display::profile_error() {
     error("Não foi possível abrir os saves. Feche outra partida e confira os arquivos e as permissões.",
           "Cannot open saves. Close any other session and check the files and permissions.");
+}
+void Display::not_kept() {
+    error("Não foi possível guardar uma cópia do arquivo. Confira o espaço disponível.",
+          "Could not keep a copy of the file. Check free space.");
 }
 bool Display::retry(Result reason) {
     const bool pt=language==Language::Portuguese;
@@ -71,14 +55,51 @@ bool Display::retry(Result reason) {
         (pt?"Perfil em uso. Feche a outra partida.":"Profile in use. Close the other game."):
         (pt?"Não foi possível gravar as preferências. Confira as permissões da pasta.":
             "Could not save preferences. Check folder permissions.");
-    SDL_MessageBoxButtonData choices[]{{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,1,pt?"Tentar novamente":"Retry"},
-        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,0,pt?"Cancelar":"Cancel"}};
+    return ask(message,pt?"Tentar novamente":"Retry",pt?"Cancelar":"Cancel");
+}
+bool Display::ask(const char* message,const char* yes,const char* no) {
+    if(phone && quit) return false;
+    SDL_MessageBoxButtonData choices[]{{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,1,yes},
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,0,no}};
     SDL_MessageBoxData data{SDL_MESSAGEBOX_ERROR,window,"PSIIModern",message,2,choices,nullptr};
     int result{};
     return !SDL_ShowMessageBox(&data,&result) && result==1;
 }
 
+// Without its file the player can still play with the usual choices. Those
+// carry the mark that stops any later change from replacing the real ones.
+// Changes then last until the program closes.
+Settings Display::read_choices(const std::filesystem::path& profile) {
+    for(;;) {
+        auto value=read_profile(profile);
+        if(!value.unread) return value;
+        if(unread_told) return settings.unread?settings:value;
+        if(!settings.language) language=value.language.value_or(system_language());
+        const bool pt=language==Language::Portuguese;
+        const char* message=pt?"Não foi possível ler as preferências. O arquivo não será alterado.":
+                               "Could not read preferences. The file will not be changed.";
+        std::cerr<<message<<'\n';
+        unread_told=!ask(message,pt?"Tentar novamente":"Retry",pt?"Continuar sem elas":"Continue without them");
+    }
+}
+
+// True once the file has these choices, or when it must stay as it is.
+bool Display::keep(const std::filesystem::path& profile,const Settings& next) {
+    return next.unread || write_settings(profile,next);
+}
+// What the player already accepted and flush() has not written yet. It writes
+// the same again later and can then ask about a failure. Here nobody answers.
+void Display::store_choices() {
+    if(!rules) return;
+    auto next=settings;
+    next.gameplay=*rules;
+    next.speed=speed;
+    if(pending_controls) next.bindings=*pending_controls;
+    if(next!=settings || display_changed || windows_changed) keep(home,next);
+}
+
 bool Display::fullscreen(bool on) {
+    if(!host::windowed) return true;
     const bool was=SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN;
     if(was==on) return true;
     if(on) SDL_GetWindowSize(window,&window_w,&window_h);
@@ -91,36 +112,8 @@ bool Display::fullscreen(bool on) {
         return false;
     }
     if(!on) SDL_SetWindowSize(window,window_w,window_h);
-    borderless();
+    host::borderless(window);
     return true;
-}
-// Full screen is a plain window without a border. When an OpenGL window has
-// exactly the size of the monitor, though, the graphics driver can hand it
-// the whole screen, and changing to another program blinks. One line more
-// than the monitor keeps it a window. viewport() leaves that line out.
-void Display::borderless() {
-    if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)) return;
-    SDL_SysWMinfo info{};
-    SDL_VERSION(&info.version);
-    SDL_Rect screen{};
-    const int at=SDL_GetWindowDisplayIndex(window);
-    if(!SDL_GetWindowWMInfo(window,&info) || info.subsystem!=SDL_SYSWM_WINDOWS ||
-       at<0 || SDL_GetDisplayBounds(at,&screen)) return;
-    // Put the line where no other monitor would show it.
-    const auto taken=[&](const SDL_Rect& line) {
-        for(int i=0;i<SDL_GetNumVideoDisplays();++i) {
-            SDL_Rect other{};
-            if(!SDL_GetDisplayBounds(i,&other) && SDL_HasIntersection(&other,&line)) return true;
-        }
-        return false;
-    };
-    const bool beside=taken({screen.x,screen.y+screen.h,screen.w,1}) && !taken({screen.x+screen.w,screen.y,1,screen.h});
-    const int w=screen.w+beside,h=screen.h+!beside;
-    const auto handle=info.info.win.window;
-    RECT now{};
-    if(!GetWindowRect(handle,&now) || (now.left==screen.x && now.top==screen.y &&
-       now.right==screen.x+w && now.bottom==screen.y+h)) return;
-    SetWindowPos(handle,nullptr,screen.x,screen.y,w,h,SWP_NOZORDER|SWP_NOOWNERZORDER|SWP_NOACTIVATE);
 }
 void Display::configure(const Settings& value) {
     settings=value;
@@ -131,7 +124,7 @@ void Display::configure(const Settings& value) {
     if(!fullscreen(settings.fullscreen)) settings.fullscreen=false;
     // Without OpenGL the choices stay in the profile and the picture stays plain.
     change_volume(settings.volume);
-    if((settings.battle_3d || settings.field_3d || settings.tube!=Tube::Off) && !shaders && !test) rebuild(true);
+    if(host::shaders && (settings.battle_3d || settings.field_3d || settings.tube!=Tube::Off) && !shaders && !test) rebuild(true);
 }
 bool Display::from_controller(const SDL_Event& e) const {
     return controller && e.cbutton.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
@@ -146,6 +139,8 @@ unsigned Display::stick_direction() const {
     return y<0?1:2;
 }
 Key Display::navigate(bool suppress) {
+    if(touching)
+        if(const auto key=fingers.repeat(SDL_GetTicks64(),suppress || !focused);key!=Key::None) return key;
     if(!controller) { navigation={};return Key::None; }
     const auto keys=SDL_GetKeyboardState(nullptr);
     bool digital=keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_DOWN] ||
@@ -155,12 +150,41 @@ Key Display::navigate(bool suppress) {
     auto key=navigation.sample(SDL_GameControllerGetAxis(controller,SDL_CONTROLLER_AXIS_LEFTX),
                                SDL_GameControllerGetAxis(controller,SDL_CONTROLLER_AXIS_LEFTY),
                                SDL_GetTicks64(),suppress || !focused || digital);
-    if(key!=Key::None) pad=true;
+    if(key!=Key::None) {pad=true;leave_touch();}
     return key;
+}
+// A controller or a keyboard takes the buttons off the glass. The next touch
+// brings them back and does nothing else.
+void Display::leave_touch() {
+    if(!phone) return;
+    touching=false;
+    fingers.drop();
+}
+bool Display::finger(const SDL_Event& e) {
+    if(!phone) return false;
+    if(!touching || !focused || quit) {
+        fingers.event(e.tfinger,{},0);
+        fingers.drop();
+        if(focused && !quit && e.type==SDL_FINGERDOWN) {touching=true;pad=false;touch={};}
+        return false;
+    }
+    tapped=fingers.event(e.tfinger,touch,SDL_GetTicks64());
+    if(tap()) pad=false;
+    return tap();
+}
+Key Display::pressed_key(const SDL_Event& e) const {return tap()?menu_key(tapped):key_for(e);}
+void Display::place(Menu& menu) const {
+    menu.pad=pad;
+    menu.phone=phone;
+    menu.plug(controller!=nullptr);
+    menu.touch=touching;
+    menu.area=touching?std::optional(arrange().picture):std::nullopt;
+    if(phone) menu.dot=screen.dpi/96;
 }
 // Suppression follows physical inputs across edits, never the old action.
 void Display::block_held(bool include_keyboard) {
     blocked_stick=stick_direction()!=0;
+    fingers.drop();
     cursor={};pulse=panel=0;
     panel_repeat={};
     navigate(true);
@@ -173,12 +197,18 @@ void Display::block_held(bool include_keyboard) {
 }
 
 bool Display::event(const SDL_Event& e) {
+    tapped=TouchLayout::Nothing;
     if(renderer_event(e)) return false;
     if(e.type==SDL_QUIT) quit=true;
+    if(phone && e.type==SDL_APP_DIDENTERFOREGROUND) background=false;
+    if(phone && e.type==SDL_APP_WILLENTERBACKGROUND) {background=true;step_aside();return false;}
     if(e.type==SDL_WINDOWEVENT) {
         // SDL fits the window to the monitor again when the desktop changes.
-        if(e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event==SDL_WINDOWEVENT_MOVED) borderless();
+        if(e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event==SDL_WINDOWEVENT_MOVED) host::borderless(window);
         if(e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) focused=false;
+        // Another size, as after turning the phone, moves the buttons away
+        // from the fingers. Nothing answers until the next picture.
+        if(e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED) {fingers.drop();touch={};screen_read=false;}
         if(e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED) {focused=true;block_held();}
     }
     if(e.type==SDL_CONTROLLERDEVICEADDED || e.type==SDL_CONTROLLERDEVICEREMOVED) {
@@ -188,14 +218,26 @@ bool Display::event(const SDL_Event& e) {
             pad=false;
         }
     }
+    if(e.type==SDL_FINGERDOWN || e.type==SDL_FINGERMOTION || e.type==SDL_FINGERUP) return finger(e);
     if(e.type==SDL_KEYUP) blocked_keys[e.key.keysym.scancode]=false;
     if(e.type==SDL_CONTROLLERBUTTONUP && from_controller(e) && e.cbutton.button<blocked_pad.size())
         blocked_pad[e.cbutton.button]=false;
     if(!focused || quit) return false;
+    if(phone && e.type==SDL_KEYDOWN) {
+        const auto code=e.key.keysym.scancode;
+        if(code==SDL_SCANCODE_AC_BACK) {
+            if(!e.key.repeat) tapped=SystemBack;
+            return tap();
+        }
+        // Volume, earphones and the like are not a keyboard.
+        if(code==SDL_SCANCODE_UNKNOWN || code>=SDL_SCANCODE_AUDIONEXT ||
+           (code>=SDL_SCANCODE_MUTE && code<=SDL_SCANCODE_VOLUMEDOWN)) return false;
+    }
     if(e.type==SDL_KEYDOWN && !e.key.repeat && !blocked_keys[e.key.keysym.scancode]) pad=false;
     else if(e.type==SDL_CONTROLLERBUTTONDOWN && from_controller(e) &&
             e.cbutton.button<blocked_pad.size() && !blocked_pad[e.cbutton.button]) pad=true;
     else return false;
+    leave_touch();
     return true;
 }
 std::uint8_t Display::buttons(const Machine* game) {
@@ -205,8 +247,13 @@ std::uint8_t Display::buttons(const Machine* game) {
         [&](int k){return down[k] && !blocked_keys[k];},
         [&](int b){return controller && !blocked_pad[b] &&
                           SDL_GameControllerGetButton(controller,SDL_GameControllerButton(b));});
+    if(touching) {
+        const auto touched=fingers.bits();
+        bits=(touched&15?bits&~15u:bits)|touched;
+    }
     const auto stick=stick_direction();
     if(!stick) blocked_stick=false;
+    else if(!blocked_stick) leave_touch();
     // A live cartridge panel reads the same pad as walking. Supply a
     // held direction until the game samples it, then release before a
     // timed repeat. Never synthesize confirm/cancel or edit game RAM.
@@ -235,8 +282,7 @@ Intent Display::menu_event(const SDL_Event& e,Menu& menu) {
     const bool detached=e.type==SDL_CONTROLLERDEVICEREMOVED && controller &&
         e.cdevice.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
     const bool pressed=event(e);
-    menu.connected=controller!=nullptr;
-    menu.pad=pad;
+    place(menu);
     if(!focused || (detached && (menu.editing_pad || menu.wait_for_pad_release.value_or(false))))
         menu.capture_time=0;
     // SDL may already report the state at the end of a whole queued batch.
@@ -246,12 +292,13 @@ Intent Display::menu_event(const SDL_Event& e,Menu& menu) {
             e.type==SDL_CONTROLLERBUTTONUP && from_controller(e) && e.cbutton.button==SDL_CONTROLLER_BUTTON_A:
             e.type==SDL_KEYUP && e.key.keysym.sym==SDLK_RETURN;
         if(released) menu.wait_for_pad_release.reset();
-        if(pressed && !pad && e.key.keysym.sym==SDLK_ESCAPE) menu.capture_time=0;
+        if(pressed && (tap()?menu_key(tapped)==Key::Back:!pad && e.key.keysym.sym==SDLK_ESCAPE)) menu.capture_time=0;
         return Intent::None;
     }
     if(!pressed) return Intent::None;
     if(menu.capture_time) {
-        if(!pad && e.key.keysym.sym==SDLK_ESCAPE) menu.capture_time=0;
+        if(tap()) {if(menu_key(tapped)==Key::Back) menu.capture_time=0;}
+        else if(!pad && e.key.keysym.sym==SDLK_ESCAPE) menu.capture_time=0;
         else if(pad==menu.editing_pad) {
             const auto scan=pad?SDL_SCANCODE_UNKNOWN:e.key.keysym.scancode;
             const bool shift=scan==SDL_SCANCODE_LSHIFT || scan==SDL_SCANCODE_RSHIFT;
@@ -261,19 +308,24 @@ Intent Display::menu_event(const SDL_Event& e,Menu& menu) {
         }
         return Intent::None;
     }
-    if(menu.paused && !pad && e.key.keysym.sym==SDLK_F12) {
+    if(menu.paused && !tap() && !pad && e.key.keysym.sym==SDLK_F12) {
         reset=true;
         return Intent::Resume;
     }
-    navigate(true);
-    auto intent=menu.press(key_for(e));
-    if(menu.capture_time) menu.wait_for_pad_release=pad;
+    // A thumb that stays on a direction repeats it, but not on another page.
+    const auto page=menu.page;
+    if(tapped>RightKey) navigate(true);
+    auto intent=menu.press(pressed_key(e));
+    if(tap() && menu.page!=page) navigate(true);
+    if(menu.capture_time && !tap()) menu.wait_for_pad_release=pad;
+    // Android's Back never closes the game.
+    if(tapped==SystemBack && intent==Intent::Quit) return Intent::None;
     return intent;
 }
 void Display::draw_menu(Menu& menu,Clock::time_point& last) {
     if(auto k=navigate(menu.capture_time>0);k!=Key::None) {
         auto page=menu.page;
-        menu.pad=true;
+        menu.pad=pad;
         menu.press(k);
         if(menu.page!=page) navigate(true);
     }
@@ -281,12 +333,15 @@ void Display::draw_menu(Menu& menu,Clock::time_point& last) {
     menu.advance(std::chrono::duration<double>(now-last).count());
     last=now;
     if(!drawable()) return;
+    if(phone) backdrop();
+    place(menu);
     SDL_Texture* game=nullptr;
     if(menu.paused) {
         const auto area=viewport(menu.preview_size);
         game=area?sharp(texture,*area):texture;
     }
     artwork->draw(renderer,menu,game);
+    show_touch(menu_offers(menu));
     show();
     // Keep the next SDL_PollEvent batch fresh. Waiting with a null event
     // leaves a poll sentinel ahead of input that arrives during the wait.
@@ -303,13 +358,17 @@ void Display::draw_menu(Menu& menu,Clock::time_point& last) {
 bool Display::choose_text(Settings& candidate,GameText* session,bool startup) {
     const bool pt=language==Language::Portuguese;
     auto files=candidate;
+    bool picked=false;
     while(candidate.edition!=Edition::Original) {
         const bool pack=candidate.edition==Edition::NewPortuguese;
+        const auto kind=pack?host::Document::Text:host::Document::TecToy;
         auto& path=pack?files.pack_path:files.text_path;
         if(!path.empty()) {
             try {
                 if(session) session->prepare(candidate.edition,path);
                 else GameText::validate(candidate.edition,path);
+                if(const auto kept=picked?host::keep(path,kind):path) path=*kept;
+                else {not_kept();return false;}
                 (pack?candidate.pack_path:candidate.text_path)=path;
                 return true;
             } catch(const std::runtime_error&) {
@@ -333,12 +392,11 @@ bool Display::choose_text(Settings& candidate,GameText* session,bool startup) {
                 }
             }
         }
-        auto title=pack?(pt?L"Texto do jogo · Tradução do japonês":L"Game text · Translation from Japanese"):
-                        (pt?L"Texto do jogo · ROM da TecToy":L"Game text · TecToy ROM");
-        auto file=choose_file(window,title,pack);
+        auto file=host::choose(window,kind,pt);
         if(!file) error("Não foi possível abrir o seletor de arquivo.","Cannot open the file picker.");
         if(!file || file->empty()) return false;
         path=*file;
+        picked=true;
     }
     return true;
 }
@@ -348,13 +406,18 @@ bool Display::start_text(GameText& session,const std::filesystem::path& profile)
     auto next=settings;
     if(!choose_text(next,text,true)) return false;
     if(next!=settings) {
-        while(!write_settings(profile,next)) if(!retry(Result::Failed)) return false;
+        while(!keep(profile,next)) if(!retry(Result::Failed)) return false;
         settings=next;
     }
     text->start(settings.edition);
     return true;
 }
 
+void Display::save_warning(bool playing) {
+    if(playing) hold();
+    error("O save está gravado, mas o sistema não confirmou. Se o aparelho desligar agora, ele pode se perder.",
+          "The save is in place, but the system did not confirm it. If the device loses power now, it could be lost.");
+}
 void Display::map_warning(bool failed) {
     hold();
     if(failed) error("Não foi possível gravar os dados do mapa. Confira o espaço disponível.",
@@ -382,22 +445,22 @@ void Display::open_bags(const Machine& machine) {
         flip(navigate());
         if(!drawable()) break;
         const auto dest=viewport().value_or(SDL_Rect{0,0,320,224});
-        SDL_SetRenderDrawColor(renderer,0,0,0,255);
-        SDL_RenderClear(renderer);
+        backdrop();
         const auto& panes=windows.compose(state,*text,page);
         if(!picture(dest,&panes)) SDL_RenderCopy(renderer,texture,nullptr,&dest);
         artwork->windows(renderer,sharp(texture,dest),dest,panes);
+        show_touch(bag_offers(language));
         show();
         SDL_Event e;
         if(!SDL_WaitEventTimeout(&e,12) || !event(e)) continue;
-        if(!pad && e.key.keysym.sym==SDLK_F12) {reset=true;break;}
-        auto key=key_for(e);
+        if(!tap() && !pad && e.key.keysym.sym==SDLK_F12) {reset=true;break;}
+        auto key=pressed_key(e);
         if(key==Key::Fullscreen) {
             if(fullscreen(!settings.fullscreen)) {settings.fullscreen=!settings.fullscreen;display_changed=true;}
             continue;
         }
         const auto& map=settings.bindings.device(pad);
-        int code=pad?int(e.cbutton.button):int(e.key.keysym.scancode);
+        int code=tap()?-1:pad?int(e.cbutton.button):int(e.key.keysym.scancode);
         if(code==map[WindowsKey] && (pad || !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))) {
             settings.enhanced=false;
             display_changed=true;
@@ -430,9 +493,11 @@ void Display::open_map(const Machine& machine) {
     };
     while(!quit && !reset) {
         move(navigate());
-        menu.pad=pad;
         if(!drawable()) break;
+        if(phone) backdrop();
+        place(menu);
         artwork->map(renderer,menu,view,state);
+        show_touch(map_offers(language));
         show();
         SDL_Event e;
         if(!SDL_WaitEventTimeout(&e,12)) continue;
@@ -440,27 +505,27 @@ void Display::open_map(const Machine& machine) {
         if(e.type==SDL_KEYDOWN && e.key.repeat &&
            e.key.keysym.sym>=SDLK_RIGHT && e.key.keysym.sym<=SDLK_UP) e.key.repeat=0;
         if(!event(e)) continue;
-        auto k=pad?SDLK_UNKNOWN:e.key.keysym.sym;
-        auto b=pad?int(e.cbutton.button):-1;
-        if(k==SDLK_ESCAPE || b==SDL_CONTROLLER_BUTTON_B) break;
+        auto k=pad || tap()?SDLK_UNKNOWN:e.key.keysym.sym;
+        auto b=pad && !tap()?int(e.cbutton.button):-1;
+        if(k==SDLK_ESCAPE || b==SDL_CONTROLLER_BUTTON_B || menu_key(tapped)==Key::Back) break;
         if(k==SDLK_F12) {reset=true;break;}
-        if(key_for(e)==Key::Fullscreen) {
+        if(pressed_key(e)==Key::Fullscreen) {
             if(fullscreen(!settings.fullscreen)) {settings.fullscreen=!settings.fullscreen;display_changed=true;}
             continue;
         }
-        if(k==SDLK_q || b==SDL_CONTROLLER_BUTTON_LEFTSHOULDER) view.change_floor(-1);
-        if(k==SDLK_e || b==SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) view.change_floor(1);
-        if(k==SDLK_EQUALS || k==SDLK_PLUS || k==SDLK_KP_PLUS || b==SDL_CONTROLLER_BUTTON_Y)
+        if(k==SDLK_q || b==SDL_CONTROLLER_BUTTON_LEFTSHOULDER || tapped==FloorDownKey) view.change_floor(-1);
+        if(k==SDLK_e || b==SDL_CONTROLLER_BUTTON_RIGHTSHOULDER || tapped==FloorUpKey) view.change_floor(1);
+        if(k==SDLK_EQUALS || k==SDLK_PLUS || k==SDLK_KP_PLUS || b==SDL_CONTROLLER_BUTTON_Y || tapped==ZoomKey)
             view.zoom=view.zoom==4?1:view.zoom*2;
         if(k==SDLK_MINUS || k==SDLK_KP_MINUS) view.zoom=view.zoom==1?4:view.zoom/2;
-        if(k==SDLK_h || b==SDL_CONTROLLER_BUTTON_X) view.mode=view.mode==Atlas::History?Atlas::Overview:Atlas::History;
-        if(k==SDLK_r || b==SDL_CONTROLLER_BUTTON_START) {
+        if(k==SDLK_h || b==SDL_CONTROLLER_BUTTON_X || tapped==AKey) view.mode=view.mode==Atlas::History?Atlas::Overview:Atlas::History;
+        if(k==SDLK_r || b==SDL_CONTROLLER_BUTTON_START || tapped==StartKey) {
             view.mode=view.mode==Atlas::Return?Atlas::Overview:Atlas::Return;
             view.cursor=here;
         }
-        if(k==SDLK_RETURN || b==SDL_CONTROLLER_BUTTON_A) view.mark();
-        navigate(true);
-        move(key_for(e));
+        if(k==SDLK_RETURN || b==SDL_CONTROLLER_BUTTON_A || tapped==CKey) view.mark();
+        if(tapped>RightKey) navigate(true);
+        move(pressed_key(e));
     }
     block_held();
 }
@@ -500,6 +565,11 @@ void Display::pause(Options& selection) {
                     menu.applied_page();
                     break;
                 case Intent::ApplyText:
+                    if(menu.draft_language!=language) {
+                        settings.language=language=menu.draft_language;
+                        display_changed=true;
+                        title(selection);
+                    }
                     if(menu.draft_edition!=settings.edition && running && text) {
                         block_held();
                         switch_pending=menu.draft_edition;
@@ -536,7 +606,7 @@ std::uint8_t Display::poll(Options& options,const Machine* machine) {
     while(SDL_PollEvent(&e)) {
         if(test) {if(e.type==SDL_QUIT) quit=true;else renderer_event(e);continue;}
         if(!event(e)) continue;
-        if(!pad) {
+        if(!pad && !tap()) {
             auto k=e.key.keysym;
             if(k.sym==SDLK_ESCAPE) quit=true;
             if(k.sym==SDLK_F12) reset=true;
@@ -566,6 +636,7 @@ std::uint8_t Display::poll(Options& options,const Machine* machine) {
         }
         const auto& map=settings.bindings;
         auto pressed=[&](HostAction key) {
+            if(tap()) return tapped==key || (tapped==SystemBack && key==OptionsKey);
             return pad?e.cbutton.button==map.controller[key]:e.key.keysym.scancode==map.keyboard[key];
         };
         if(pressed(WindowsKey) && !reset && machine) {
@@ -577,7 +648,7 @@ std::uint8_t Display::poll(Options& options,const Machine* machine) {
             skip_upload=0;
             continue;
         }
-        if(pressed(ViewKey) && !reset && machine && artwork) {
+        if(pressed(ViewKey) && host::shaders && !reset && machine && artwork) {
             // Change what is on the screen now.
             const bool fight=app::BattleReader::recognizes(machine->state());
             auto& view=fight?settings.battle_3d:settings.field_3d;
@@ -609,7 +680,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
     Settings baseline;
     Menu menu;
     auto reload=[&] {
-        baseline=read_profile(profile);
+        baseline=read_choices(profile);
         configure(baseline);
         menu={};
         menu.language=language;
@@ -628,11 +699,17 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
               "Another window changed the profile. Reloading preferences.");
         reload();
     };
-    auto save=[&](auto& old,const auto& next) {
+    auto save=[&](Settings& old,Settings& next) {
         for(;;) {
+            if(next.unread) return true;
             auto result=publish_profile(profile,old,next);
             if(result==Result::Saved) return true;
             if(result==Result::Conflict) {conflict();return false;}
+            // The file can also become unreadable while the launcher is open.
+            if(result==Result::Failed && read_profile(profile).unread) {
+                old.unread=next.unread=read_choices(profile).unread;
+                continue;
+            }
             if(!retry(result)) return false;
         }
     };
@@ -645,7 +722,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
             switch(action) {
             case Intent::Quit: return {};
             case Intent::Choose: {
-                auto file=choose_file(window,language==Language::Portuguese?L"Selecionar ROM":L"Select ROM");
+                auto file=host::choose(window,host::Document::Cartridge,language==Language::Portuguese);
                 if(!file) {
                     menu.cartridge.problem=Problem::Picker;
                     menu.open(Page::Rejected);
@@ -658,8 +735,10 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                     menu.open(Page::Rejected);
                     break;
                 }
+                const auto kept=host::keep(*file,host::Document::Cartridge);
+                if(!kept) {not_kept();break;}
                 Settings next=settings;
-                next.path=*file;
+                candidate.path=next.path=*kept;
                 if(save(baseline,next)) {
                     settings=next;
                     menu.cartridge=candidate;
@@ -669,7 +748,8 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                 break;
             }
             case Intent::Play: {
-                if(read_profile(profile)!=baseline) {
+                const auto now=read_profile(profile);
+                if(now!=baseline && !(now.unread && baseline.unread)) {
                     conflict(); break;
                 }
                 // Return the bytes just validated, never reopen by path after recovery.
@@ -711,9 +791,14 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
             }
             case Intent::ApplyText: {
                 Settings next=settings;
+                const bool words=menu.draft_language!=language;
+                if(words) next.language=menu.draft_language;
                 next.edition=menu.draft_edition;
-                if(choose_text(next,nullptr) && (next==settings || save(baseline,next))) {
+                // The language of the app alone needs no file.
+                if(((words && next.edition==settings.edition) || choose_text(next,nullptr)) &&
+                   (next==settings || save(baseline,next))) {
                     settings=next;
+                    language=menu.draft_language;
                     menu.applied_page();
                 }
                 break;

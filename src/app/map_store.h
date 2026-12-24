@@ -41,6 +41,7 @@ public:
     Discoveries* active();
     bool warning();
     bool write_failed() const;
+    bool unconfirmed();        // since the last call. The record of the main save only
     bool has_metadata() const;
     void observe(SlotEvent,unsigned,const Image&) noexcept;
     // Only SaveStore calls these, while holding the profile lock.

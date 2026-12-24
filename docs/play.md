@@ -77,9 +77,9 @@ Press the same shortcut while you walk. In a fight it changes the battle, and an
 
 ## Languages
 
-The launcher follows your Windows display language for Brazilian Portuguese and otherwise starts in English. **L** or controller **Y** switches the launcher language. The game itself starts in English.
+The launcher follows your Windows display language for Brazilian Portuguese and otherwise starts in English. **L** or controller **Y** switches the launcher language. The game itself starts in English. **Options → Language** holds both choices.
 
-After selecting the US/Europe ROM, open **Options → Text**. Use left or right to choose a text edition, then press **Enter**.
+After selecting the US/Europe ROM, open **Options → Language** and go down to **Game text**. Use left or right to choose a text edition, then press **Enter**. Up to version 1.1.1 this page is called **Text** and has only the game text.
 
 | Edition | What to open |
 | --- | --- |

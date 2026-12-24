@@ -114,7 +114,9 @@ void Menu::open(Page next,int direction) {
         preview_volume=volume;
         draft_mapping=mapping;
         draft_edition=edition;
+        draft_language=language;
         row.reset();
+        if(!listed(category.selected())) category.move(1,5);
     }
     if(page==Page::Restore) dialog.reset();
 }
@@ -129,6 +131,10 @@ void Menu::advance(double seconds) {
     dialog.advance(seconds);
 }
 static constexpr Page sections[]{Page::Rules,Page::Video,Page::Interface,Page::Controls,Page::Text};
+void Menu::plug(bool gamepad) {
+    connected=gamepad;
+    if(page==Page::Categories && !listed(category.selected())) category.move(1,5);
+}
 unsigned Menu::section() const {
     if(page==Page::Categories) return category.selected();
     const auto it=std::find(std::begin(sections),std::end(sections),page);
@@ -171,7 +177,7 @@ void Menu::applied_page() {
         field_3d=preview_field;
         size=preview_size;tube=preview_tube;volume=preview_volume;
     }
-    if(page==Page::Text) edition=draft_edition;
+    if(page==Page::Text) {edition=draft_edition;language=draft_language;}
     open(Page::Categories,-1);
 }
 void Menu::capture(int code) {
@@ -211,9 +217,12 @@ Intent Menu::press(Key key) {
             }
         }
     } else if(page==Page::Categories) {
-        if(vertical) {category.move(vertical,5); slide=std::clamp(slide+vertical*7,-7.,7.);}
+        if(vertical) {
+            do category.move(vertical,5); while(!listed(category.selected()));
+            slide=std::clamp(slide+vertical*7,-7.,7.);
+        }
         if(confirm || horizontal>0) {
-            editing_pad=pad;
+            editing_pad=pad || phone;
             open(sections[category.selected()]);
         }
         if(back) {
@@ -229,7 +238,7 @@ Intent Menu::press(Key key) {
         } else if(back) open(Page::Categories,-1);
         else {
             row.move(vertical,control_count());
-            if(horizontal) editing_pad=!editing_pad;
+            if(horizontal && !phone) editing_pad=!editing_pad;
             if(confirm) {
                 const auto index=action(row.selected());
                 if(index==ApplyDevice) return Intent::ApplyControls;
@@ -250,21 +259,23 @@ Intent Menu::press(Key key) {
     } else if(back) {
         open(Page::Categories,-1);
     } else if(page==Page::Text) {
-        if(horizontal) draft_edition=Edition((int(draft_edition)+3+horizontal)%3);
+        row.move(vertical,2);
+        if(horizontal && row.selected()) draft_edition=Edition((int(draft_edition)+3+horizontal)%3);
+        else if(horizontal) draft_language=draft_language==Language::English?Language::Portuguese:Language::English;
         if(confirm) return Intent::ApplyText;
     } else if(page==Page::Video) {
-        row.move(vertical,5);
-        if(horizontal) switch(row.selected()) {
+        row.move(vertical,phone?4:5);
+        if(horizontal) switch(row.selected()+phone) {
             case 0: preview=!preview;break;
             case 1: preview_size=PictureSize((int(preview_size)+3+horizontal)%3);break;
-            case 2: preview_tube=Tube((int(preview_tube)+3+horizontal)%3);break;
+            case 2: if(!phone) preview_tube=Tube((int(preview_tube)+3+horizontal)%3);break;
             case 3: preview_volume=unsigned(std::clamp(int(preview_volume)+10*horizontal,0,100));break;
             default: preview_flashes=!preview_flashes;
         }
         if(confirm) return Intent::ApplyVideo;
     } else if(page==Page::Interface) {
         row.move(vertical,4);
-        if(horizontal) {
+        if(horizontal && (!phone || !row.selected())) {
             bool* const choices[]{&preview_enhanced,&preview_battle,&preview_field,&preview_light};
             auto& choice=*choices[row.selected()];
             choice=!choice;

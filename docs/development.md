@@ -6,7 +6,7 @@ A familiar-looking screen can hide a different result. A single extra frame can 
 
 ## Checks without a ROM
 
-The [Windows workflow](../.github/workflows/ci.yml) runs 25 tests without a cartridge. It downloads the [pinned components](../tools/components.json) and prepares the reference chip sources separately from the game. It tests the processors and console model, controls, save protection, audio, video and verification tools.
+The [Windows workflow](../.github/workflows/ci.yml) runs 27 tests without a cartridge. It downloads the [pinned components](../tools/components.json) and prepares the reference chip sources separately from the game. It tests the processors and console model, controls, save protection, audio, video and verification tools.
 
 To run those checks locally, use a new build directory. The [workflow](../.github/workflows/ci.yml) gives the exact preparation commands, versions and paths used on Windows. Keep the component directory, external source trees and test outputs outside the checkout. No game files are needed in a pull request.
 
@@ -45,6 +45,16 @@ The project compares its own virtual console with BlastEm and Genesis Plus GX (G
 | First battle through the return to the field | 9,950 | 9,818 | 604 | 603 |
 
 The first battle showed two late updates in both references, at frames 6,837 and 8,684. The tools also differed on the timing of some sound-chip reads. A change in the starting clock phase can affect the order of later random draws. No measurements of an original console settle every such difference.
+
+## Android
+
+The [Android project](../android/build.gradle) packs the same player. [Building it](build.md#build-the-android-package) needs nothing from the Windows build, and the Windows build uses nothing from that folder.
+
+Its [workflow](../.github/workflows/android.yml) is separate from the Windows one. On Linux it runs the tests for saves, settings, digests and text, including a forced end at every step that changes the disk. Then it builds the unsigned package and runs every check that needs no key or cartridge. It fails if one of those tests didn't run.
+
+[Another tool](../tools/compare_phone.py) plays the recordings on phones connected by USB and compares picture, sound and saves with Windows.
+
+The package script can also build a trial app with `--trial`. It installs beside the player with files of its own. It can play a recording in the visible window with sound and run the save tests with the limits of an installed app. A release contains neither entry.
 
 ## Final verification
 

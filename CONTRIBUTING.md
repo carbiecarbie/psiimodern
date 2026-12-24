@@ -8,7 +8,7 @@ Reports in English or Brazilian Portuguese are welcome. A few details about wher
 
 ## Reporting a difference
 
-Which edition were you playing? Where was the party? What happened, and what did you expect? Include the program version, Windows version, text edition and relevant settings. If you can reproduce the problem, describe the shortest sequence that leads to it.
+Which edition were you playing? Where was the party? What happened, and what did you expect? Include the program version, Windows version or phone model, text edition and relevant settings. If you can reproduce the problem, describe the shortest sequence that leads to it.
 
 If you’re reporting a sound problem, mention the game speed and whether the issue also happens at 1×. For a controller problem, include the model and any buttons you reassigned.
 

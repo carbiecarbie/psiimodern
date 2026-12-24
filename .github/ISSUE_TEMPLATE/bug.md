@@ -16,7 +16,7 @@ Please leave out ROMs, saves, profile files and extracted game data. Remove pers
 
 **Setup**
 
-- PSIIModern and Windows versions
+- PSIIModern and Windows versions. On Android, the phone’s model and the [report file](https://github.com/carbiecarbie/psiimodern/blob/main/docs/android.md#reporting-a-problem)
 - US/Europe cartridge revision, if known
 - Text edition, speed and any changed settings
 - Keyboard or controller model, if relevant

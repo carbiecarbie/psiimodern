@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "console/board.h"
 #include <chrono>
+#if defined(__aarch64__)
+namespace { inline void relax() {__asm__ volatile("isb sy");} }
+#else
 #include <immintrin.h>
+namespace { inline void relax() {_mm_pause();} }
+#endif
 
 namespace psii {
 
@@ -10,7 +15,7 @@ SoundWorker::SoundWorker(SoundBus& bus, Timeline& times, bool trace, WorkerConfi
      // A burst of FM writes can require hundreds of short round trips
      // per frame. Give live playback the longer bounded spin on both
      // sides before sleeping. No core reservation or clock change.
-     spins(config.dedicated || config.speaker ? 4000 : 180),wait_ns(config.wait_ns) {
+     spins(config.spins?config.spins:config.dedicated || config.speaker ? 4000 : 180),wait_ns(config.wait_ns) {
     records.reserve(tracing ? 16384 : 1024);
     if(config.speaker) speaker=std::make_unique<Speaker>(sound.mixer,clock);
 #ifdef PSII_REFERENCE_BOARD
@@ -41,7 +46,7 @@ void SoundWorker::run(WorkerConfig config) try {
         unsigned n=0;
         auto next=goal.value.load(std::memory_order_acquire);
         while(next==at) {
-            if(++n<spins) _mm_pause();
+            if(++n<spins) relax();
             else {
                 goal.waiting.store(true,std::memory_order_seq_cst);
                 next=goal.value.load(std::memory_order_seq_cst);
@@ -78,7 +83,7 @@ void SoundWorker::flush(Time t, Output& out, BoardObserver* observer) {
             if(at==never) std::rethrow_exception(failure);
             if(at==t) break;
             if(at>t) throw std::logic_error("Missed sound deadline");
-            if(++n<spins) _mm_pause();
+            if(++n<spins) relax();
             else {
                 done.waiting.store(true,std::memory_order_seq_cst);
                 const auto check=done.value.load(std::memory_order_seq_cst);

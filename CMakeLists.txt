@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.24)
+# 3.22 is the version that the Android SDK brings.
+cmake_minimum_required(VERSION 3.22...3.24)
 project(PSIIModern LANGUAGES C CXX)
 include(CTest)
 set(CMAKE_CXX_STANDARD 20)
@@ -6,6 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+if(NOT WIN32)
+    # The reference board and its tests exist only on Windows.
+    set(BUILD_TESTING OFF)
+endif()
 set(PSII_INPUTS "" CACHE PATH "Directory of verified component sources and external vectors")
 if(NOT IS_DIRECTORY "${PSII_INPUTS}")
     message(FATAL_ERROR "Set PSII_INPUTS to the prepared input directory. Configuration never downloads files.")
@@ -36,13 +41,24 @@ add_library(video STATIC src/console/video.cpp src/console/picture.cpp)
 target_include_directories(video PUBLIC src)
 function(add_console board files)
     add_library(${board} STATIC src/console/cartridge.cpp src/console/machine.cpp src/console/board.cpp)
-    target_link_libraries(${board} PUBLIC routines drums sound video bcrypt)
-    add_library(${files} STATIC src/app/save_store.cpp src/app/map_store.cpp src/app/replay.cpp src/app/preferences.cpp)
+    target_link_libraries(${board} PUBLIC routines drums sound video)
+    add_library(${files} STATIC src/app/save_store.cpp src/app/map_store.cpp src/app/replay.cpp src/app/preferences.cpp
+        src/app/platform_$<IF:$<BOOL:${WIN32}>,windows,posix>.cpp)
     target_link_libraries(${files} PUBLIC ${board})
 endfunction()
 add_console(player_console player_storage)
 target_sources(player_storage PRIVATE src/app/playback.cpp)
 target_sources(player_console PRIVATE src/console/native_main.cpp)
+# Everything around the window, on Windows and Android.
+set(player_ui_files src/app/dungeon.cpp src/game/game_text.cpp src/game/lettering.cpp
+    src/game/reading.cpp src/game/text_pack.cpp src/game/captions.cpp src/game/diagrams.cpp
+    src/app/display.cpp src/app/graphics.cpp src/app/tube.cpp src/app/battle_scene.cpp
+    src/app/battle_stage.cpp src/app/battle_view.cpp src/app/field_scene.cpp src/app/field_view.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp src/app/touch.cpp
+    src/app/windows.cpp src/app/dialogue.cpp src/app/field_windows.cpp src/app/town_windows.cpp src/app/battle_windows.cpp)
+if(NOT WIN32)
+    include(cmake/portable.cmake)
+    return()
+endif()
 if(BUILD_TESTING)
     add_library(main_cpu STATIC src/console/processors.cpp)
     target_include_directories(main_cpu PUBLIC src)
@@ -59,20 +75,17 @@ if(BUILD_TESTING)
     endif()
 endif()
 find_package(SDL2 2.32.10 EXACT CONFIG REQUIRED)
-add_library(player_ui OBJECT src/app/dungeon.cpp src/game/game_text.cpp src/game/lettering.cpp
-    src/game/reading.cpp src/game/text_pack.cpp src/game/captions.cpp src/game/diagrams.cpp
-    src/app/display.cpp src/app/graphics.cpp src/app/tube.cpp src/app/battle_scene.cpp
-    src/app/battle_stage.cpp src/app/battle_view.cpp src/app/field_scene.cpp src/app/field_view.cpp src/app/r4.cpp src/app/artwork.cpp src/app/menus.cpp
-    src/app/windows.cpp src/app/dialogue.cpp src/app/field_windows.cpp src/app/town_windows.cpp src/app/battle_windows.cpp)
+add_library(player_ui OBJECT ${player_ui_files} src/app/host_windows.cpp)
 target_link_libraries(player_ui PRIVATE player_storage SDL2::SDL2)
-add_executable(psiimodern src/app/main.cpp)
+add_executable(psiimodern src/app/main.cpp src/app/entry_windows.cpp)
 target_link_libraries(psiimodern PRIVATE player_ui player_storage SDL2::SDL2)
 if(MINGW)
     target_link_options(psiimodern PRIVATE -municode "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/psiimodern.map")
     get_filename_component(runtime_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    # Now, not after linking. The compiler's own programs run in this folder and
+    # would load a library that is still being copied, then end without a message.
     foreach(dll libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll SDL2.dll)
-        add_custom_command(TARGET psiimodern POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${runtime_dir}/${dll}" $<TARGET_FILE_DIR:psiimodern> VERBATIM)
+        file(COPY "${runtime_dir}/${dll}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
     endforeach()
     foreach(core opn2 sound video player_console routines)
         target_compile_options(${core} PRIVATE -O3)
@@ -100,12 +113,14 @@ if(BUILD_TESTING)
     target_link_libraries(drum_trial PRIVATE console)
     add_test(NAME drum_synthetic COMMAND drum_trial --synthetic)
     add_executable(bounded tests/bounded.cpp src/console/cartridge.cpp)
-    target_link_libraries(bounded PRIVATE routines bcrypt)
+    target_link_libraries(bounded PRIVATE routines)
     add_executable(bounded_control tests/bounded.cpp)
     target_link_libraries(bounded_control PRIVATE console)
     target_compile_definitions(bounded_control PRIVATE REFERENCE_CORE)
-    add_executable(control_tests tests/controls.cpp tests/r4.cpp tests/windows.cpp tests/game_text.cpp tests/playback.cpp)
+    add_executable(control_tests tests/controls.cpp tests/touch.cpp tests/r4.cpp tests/windows.cpp tests/game_text.cpp tests/playback.cpp)
     target_link_libraries(control_tests PRIVATE player_ui player_storage SDL2::SDL2)
+    # The tests answer the questions with buttons themselves.
+    target_link_options(control_tests PRIVATE "-Wl,--wrap=SDL_ShowMessageBox")
     add_test(NAME control_tests COMMAND Python3::Interpreter -I -S -B
         "${PROJECT_SOURCE_DIR}/tests/controls.py" $<TARGET_FILE:control_tests>)
     # The half of the 3D battles that needs neither a card nor a cartridge.
@@ -122,10 +137,16 @@ if(BUILD_TESTING)
     foreach(call SDL_RenderPresent SDL_CreateRenderer SDL_GL_GetProcAddress SDL_ShowSimpleMessageBox SDL_WaitEventTimeout)
         target_link_options(graphics_checks PRIVATE "-Wl,--wrap=${call}")
     endforeach()
+    # The Windows side of tools/compare_phone.py. Build it by name.
+    add_executable(console_run EXCLUDE_FROM_ALL tests/console_run.cpp)
+    target_link_libraries(console_run PRIVATE player_storage)
     add_executable(boot tests/boot.cpp)
     target_link_libraries(boot PRIVATE console)
     add_executable(save_tests tests/save_store.cpp)
     target_link_libraries(save_tests PRIVATE storage)
+    add_executable(platform_tests tests/platform.cpp)
+    target_link_libraries(platform_tests PRIVATE storage bcrypt)
+    add_test(NAME platform_tests COMMAND platform_tests)
     add_executable(cartridge_tests tests/cartridge.cpp)
     target_link_libraries(cartridge_tests PRIVATE storage)
     add_executable(forced_tests tests/forced.cpp)
@@ -199,10 +220,10 @@ if(BUILD_TESTING)
         set_tests_properties(native_board PROPERTIES LABELS "rom" TIMEOUT 600)
         add_executable(frame_isolated tests/frame/probe.cpp src/console/cartridge.cpp)
         target_compile_definitions(frame_isolated PRIVATE PSII_NO_MAIN_CPU)
-        target_link_libraries(frame_isolated PRIVATE routines bcrypt)
+        target_link_libraries(frame_isolated PRIVATE routines)
         add_executable(frame_original tests/frame/probe.cpp src/console/cartridge.cpp src/game/registry.cpp)
         target_compile_definitions(frame_original PRIVATE PSII_ORIGINAL_ONLY)
-        target_link_libraries(frame_original PRIVATE main_cpu bcrypt)
+        target_link_libraries(frame_original PRIVATE main_cpu)
         add_executable(frame_directed tests/frame/directed.cpp)
         target_link_libraries(frame_directed PRIVATE storage)
         if(MINGW)
@@ -260,7 +281,7 @@ if(BUILD_TESTING)
             "${PSII_ROM}" "${PSII_FIRST}")
         set_tests_properties(drum_paths PROPERTIES LABELS "rom" TIMEOUT 1200 PROCESSORS 2 COST 110)
         add_executable(drum_isolated tests/drum_original.cpp src/console/cartridge.cpp)
-        target_link_libraries(drum_isolated PRIVATE drums sound bcrypt)
+        target_link_libraries(drum_isolated PRIVATE drums sound)
         target_link_libraries(drum_original PRIVATE console)
         add_test(NAME drum_trial COMMAND Python3::Interpreter -I -B -S
             "${PROJECT_SOURCE_DIR}/tests/drum_checks.py" "${CMAKE_NM}" $<TARGET_FILE:drum_original>
@@ -550,7 +571,7 @@ if(BUILD_TESTING)
                 target_link_options(${lto_exe} PRIVATE -O3 -flto=auto -finline-limit=1200)
             endif()
         endforeach()
-        foreach(plain_exe audit_link audit_main_link drum_trial bounded_control boot save_tests
+        foreach(plain_exe audit_link audit_main_link drum_trial bounded_control boot save_tests platform_tests
                           cartridge_tests forced_tests integration_tests group_tests replay_faults
                           link_measure reference_run frame_original frame_directed drum_original
                           victory music_checks gameplay processor_tests sound_tests main_vectors

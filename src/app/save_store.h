@@ -10,7 +10,7 @@ class SaveStore {
     std::unique_ptr<Handle> lock;
     std::filesystem::path file,backup;
     Image bytes{};
-    bool recovered{};
+    bool recovered{},unsure{},told{};
 public:
     MapStore maps;
     enum class Stage { Write, Flush, Replace, Published };
@@ -22,6 +22,9 @@ public:
     ~SaveStore();
     const Image& image() const {return bytes;}
     bool used_backup() const {return recovered;}
+    // The last save is in place, but a power cut could still undo it. Said once
+    // until the system confirms a save again.
+    bool unconfirmed();
     void store(const Image&,Hook test=nullptr);
 };
 } // namespace psii

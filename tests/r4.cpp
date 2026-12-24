@@ -2,11 +2,16 @@
 #include "app/display.h"
 #include "app/replay.h"
 #include "app/save_store.h"
+#include "app/touch.h"
 #include "check.h"
+#include <atomic>
 #include <cmath>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <limits>
+#include <thread>
+#include <utility>
 
 namespace fs=std::filesystem;
 namespace psii::app {
@@ -169,16 +174,26 @@ void focus_and_pages() {
         m.open(Page::Categories);
         m.press(Key::Up);
         m.press(Key::Confirm);
-        CHECK(m.page==Page::Text && m.draft_edition==selected);
-        m.press(Key::Right);
-        CHECK(m.draft_edition==Edition((unsigned(selected)+1)%3) && m.edition==selected);
+        CHECK(m.page==Page::Text && !m.row.selected() && m.draft_edition==selected && m.draft_language==app);
+        m.press(Key::Down);m.press(Key::Right);
+        CHECK(m.draft_edition==Edition((unsigned(selected)+1)%3) && m.edition==selected && m.draft_language==app);
         m.press(Key::Back);
         CHECK(m.draft_edition==selected);
         m.press(Key::Confirm);
-        m.press(Key::Left);
+        m.press(Key::Up);m.press(Key::Left);
         CHECK(m.press(Key::Confirm)==Intent::ApplyText);
         m.applied_page();
-        CHECK(m.edition==Edition((unsigned(selected)+2)%3) && m.language==app && m.applied==Options{});
+        const auto text=Edition((unsigned(selected)+2)%3);
+        CHECK(m.edition==text && m.language==app && m.applied==Options{});
+        // The language of the app has a row of its own.
+        const auto other=app==Language::English?Language::Portuguese:Language::English;
+        for(bool apply:{false,true}) {
+            m.press(Key::Confirm);m.press(apply?Key::Left:Key::Right);
+            CHECK(m.page==Page::Text && m.draft_language==other && m.language==app && m.draft_edition==text);
+            if(apply) {CHECK(m.press(Key::Confirm)==Intent::ApplyText);m.applied_page();}
+            else m.press(Key::Back);
+            CHECK(m.page==Page::Categories && m.language==(apply?other:app) && m.draft_language==m.language && m.edition==text);
+        }
     }
     Navigation nav;
     CHECK(nav.sample(8000,-8000,0)==Key::None);
@@ -417,6 +432,91 @@ void profiles(const fs::path& root) {
     CHECK(publish(blocked,old,modified)==Result::Saved);
 }
 
+std::atomic<unsigned> questions;
+int answer;
+void (*retried)();
+}
+extern "C" int __wrap_SDL_ShowMessageBox(const SDL_MessageBoxData*,int* button) {
+    ++questions;
+    *button=answer;
+    if(retried) retried();
+    return 0;
+}
+namespace {
+// The file of the choices is there and cannot be read. The player goes on
+// with changes that last until it closes, asks once and writes nothing.
+void unreadable(const fs::path& dir) {
+    test_video();
+    fs::create_directories(dir/"launcher.txt"/"kept");
+    questions=0;answer=0;
+    {
+    Display display(false);
+    const auto before=read_profile(dir);
+    CHECK(before.unread);
+    const bool pt=before.language.value_or(system_language())==Language::Portuguese;
+    key(SDLK_l);key(SDLK_ESCAPE);
+    CHECK(!display.launch(dir) && questions==1);
+    auto kept=display.read_choices(dir);
+    CHECK(kept.unread && kept.language==(pt?Language::English:Language::Portuguese) && questions==1);
+    kept.speed=2;
+    kept.volume=30;
+    display.configure(kept);
+    Options selection;
+    CHECK(!display.poll(selection)); // drain launcher event batch
+    SDL_Event event{};
+    event.type=SDL_WINDOWEVENT;
+    event.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;
+    CHECK(SDL_PushEvent(&event)==1);
+    key(SDLK_F2);
+    CHECK(!display.poll(selection) && selection.encounters==Options::half);
+    display.flush(dir,selection,true);
+    kept=display.read_choices(dir);
+    CHECK(questions==1 && kept.volume==30 && kept.gameplay==selection && !display.needs_flush());
+    CHECK(fs::is_directory(dir/"launcher.txt"/"kept") && !fs::exists(dir/"options.txt"));
+    // Readable again: the choices in the file win and can change once more.
+    fs::remove_all(dir/"launcher.txt");
+    Settings good;
+    good.volume=70;
+    CHECK(write_settings(dir,good) && display.read_choices(dir).volume==70);
+    }
+    // It can also happen with the launcher open. Another thread waits for
+    // each step, spoils the file and goes on.
+    {
+        const auto open=dir/"open",file=open/"launcher.txt";
+        fs::create_directories(open);
+        questions=0;answer=0;
+        Display late(false);
+        std::thread other([&] {
+            const auto until=[](auto done) {while(!done()) SDL_Delay(1);};
+            key(SDLK_l);
+            until([&] {return fs::exists(file);});
+            std::error_code busy;
+            until([&] {fs::rename(file,open/"aside",busy);return !busy;});
+            fs::create_directory(file);
+            key(SDLK_l);
+            until([&] {return questions==1;});
+            key(SDLK_ESCAPE);
+        });
+        const bool none=!late.launch(open);
+        other.join();
+        const auto kept=late.read_choices(open);
+        CHECK(none && questions==1 && kept.unread && kept.language==system_language() && fs::is_empty(file));
+        fs::remove(file);
+        fs::rename(open/"aside",file);
+        CHECK(read_settings(open).language!=system_language());
+    }
+    // Asked again when the first answer is to try again.
+    fs::rename(dir/"launcher.txt",dir/"aside");
+    fs::create_directory(dir/"launcher.txt");
+    questions=0;answer=1;
+    Display other(false);
+    static fs::path place;
+    place=dir;
+    CHECK(read_profile(dir).unread);
+    retried=[] {fs::remove(place/"launcher.txt");fs::rename(place/"aside",place/"launcher.txt");};
+    CHECK(other.read_choices(dir).volume==70 && questions==1);
+    retried=nullptr;
+}
 void setup(const fs::path& dir) {
     test_video();
     Display display(false);
@@ -463,8 +563,8 @@ void setup(const fs::path& dir) {
                 m.advance(.25);
                 art.draw(r,m);
                 SDL_RenderPresent(r);
-                if(page==Page::Text) for(unsigned i=0;i<2;++i) {
-                    m.press(Key::Right);
+                if(page==Page::Text) for(auto k:{Key::Right,Key::Down,Key::Right,Key::Right}) {
+                    m.press(k);
                     art.draw(r,m);
                     SDL_RenderPresent(r);
                 }
@@ -493,8 +593,7 @@ void setup(const fs::path& dir) {
                         if(screen!=10) page.press(Key::Confirm);
                         if(!screen) page.press(Key::Right);
                         if(screen==2) {page.press(Key::Confirm);page.press(Key::Down);}
-                        if(screen==4) page.press(Key::Right);
-                        if(screen==5) page.press(Key::Left);
+                        if(screen==4 || screen==5) {page.press(Key::Down);page.press(screen==4?Key::Right:Key::Left);}
                         if(screen==6) {page.press(Key::Up);page.press(Key::Up);page.press(Key::Right);}
                         if(screen>=7 && screen<10) {
                             // Size, tube and volume, each away from its default.
@@ -536,7 +635,13 @@ void setup(const fs::path& dir) {
 
 // Exercise the real host event loop inside Output::frame with dummy devices.
 // The recorded pad is independent of the injected host commands.
-enum class Action { Reopen, Remap, Plain, Cancel, Apply, Shortcuts, Blocked, Translate, Move, DiscardMove, DirectMove };
+enum class Action { Reopen, Remap, Plain, Cancel, Apply, Shortcuts, Blocked, Translate, Move, DiscardMove, DirectMove, Touch, Leave, Speech };
+}
+void hold_phone(psii::Display&,bool on);
+void tap(psii::Display&,unsigned key);
+psii::app::Language spoken(const psii::Display&);
+std::function<void()> leave(psii::Display&,std::function<void()> outside,unsigned key);
+namespace {
 struct Probe final : Output {
     Display& display;
     Replay tape;
@@ -564,6 +669,8 @@ struct Probe final : Output {
         CHECK(SDL_PushEvent(&event)==1);
     }
     Options selection;
+    fs::path folder;
+    std::function<void()> returned;
     std::vector<Stereo> samples;
     std::vector<Image> saves;
     Probe(Display& d,Replay input):display(d),tape(std::move(input)) {}
@@ -651,8 +758,21 @@ struct Probe final : Output {
                 key(SDLK_F1);
             } else if(action==Action::Translate) {
                 CHECK(free_exploration(machine));
-                key(SDLK_F1);key(SDLK_UP);key(SDLK_RETURN);
+                key(SDLK_F1);key(SDLK_UP);key(SDLK_RETURN);key(SDLK_DOWN);
                 key(text_left?SDLK_LEFT:SDLK_RIGHT);key(SDLK_RETURN);
+            } else if(action==Action::Speech) {
+                CHECK(free_exploration(machine));
+                key(SDLK_F1);key(SDLK_UP);key(SDLK_RETURN);key(SDLK_RIGHT);key(SDLK_RETURN);key(SDLK_ESCAPE);
+            } else if(action==Action::Touch || action==Action::Leave) {
+                // The changes of Apply, made with the buttons on the glass.
+                CHECK(free_exploration(machine));
+                hold_phone(display,true);
+                for(unsigned touch:{unsigned(OptionsKey),unsigned(CKey),unsigned(DownKey),unsigned(LeftKey),unsigned(DownKey),
+                                    unsigned(RightKey),unsigned(DownKey),unsigned(RightKey),unsigned(CKey)}) tap(display,touch);
+                // Android takes the window with the menu open. What was
+                // applied is on disk, although the menu did not close yet.
+                if(action==Action::Leave) returned=leave(display,[this] {CHECK((read_profile(folder).gameplay==Options{2,2,2}));},BKey);
+                else tap(display,BKey);
             } else if(action!=Action::Plain && action!=Action::Reopen) {
                 CHECK(free_exploration(machine));
                 if(frames==4650) {
@@ -669,9 +789,11 @@ struct Probe final : Output {
                 }
             }
             CHECK(!display.poll(selection,&machine) && !display.quit && !display.reset);
-            CHECK(display.needs_flush()==(action==Action::Cancel || action==Action::Apply || action==Action::Translate || action==Action::Reopen || action==Action::Remap ||
+            if(returned) std::exchange(returned,{})();
+            CHECK(display.needs_flush()==(action==Action::Cancel || action==Action::Apply || action==Action::Touch || action==Action::Leave || action==Action::Speech || action==Action::Translate || action==Action::Reopen || action==Action::Remap ||
                    action==Action::Move || action==Action::DirectMove || action==Action::DiscardMove));
             CHECK(now==machine.time());
+            if(action==Action::Touch || action==Action::Leave) hold_phone(display,false);
         }
         auto input=tape.at(frames);
         if(action!=Action::Remap) return input;
@@ -869,6 +991,8 @@ void compare(Machine& machine,Probe& probe,const fs::path& dir,Action a,Action b
     machine.checkpoint(*start);
     const unsigned at=probe.frames;
     const auto profile=read_settings(dir);
+    probe.folder=dir;
+    if(b==Action::Leave) probe.display.remember(dir,probe.selection);
     auto run=[&](Action action) {
         probe.frames=at;
         probe.target=at+1;
@@ -893,12 +1017,20 @@ void compare(Machine& machine,Probe& probe,const fs::path& dir,Action a,Action b
     auto actual=run(b);
     CHECK(!samples.empty() && probe.samples==samples && saves==probe.saves);
     if(b==Action::Move || b==Action::DiscardMove) CHECK(probe.display.speed==(b==Action::Move?2:1));
-    if(b==Action::Move) {
-        CHECK(read_profile(dir).speed==2);
+    if(b==Action::Speech) {
+        // Only the language of the app changed, on the screen and on disk.
+        auto changed=profile;
+        changed.language=profile.language.value_or(system_language())==Language::English?Language::Portuguese:Language::English;
+        CHECK(spoken(probe.display)==changed.language && read_settings(dir)==changed);
         CHECK(write_settings(dir,profile));
         probe.display.configure(profile);
     }
-    CHECK((probe.selection==(b==Action::Apply?Options{2,2,2}:Options{})));
+    if(b==Action::Move || b==Action::Leave) {
+        CHECK(read_profile(dir).speed==(b==Action::Move?2:1));
+        CHECK(write_settings(dir,profile));
+        probe.display.configure(profile);
+    }
+    CHECK((probe.selection==(b==Action::Apply || b==Action::Touch || b==Action::Leave?Options{2,2,2}:Options{})));
     for(unsigned j=0;j<actual.size();++j) {
         CHECK(reference[j]->state==actual[j]->state);
         CHECK(reference[j]->cpu==actual[j]->cpu);
@@ -1070,6 +1202,7 @@ void r4_controls(const fs::path& dir) {
     profiles(dir);
     remap(dir);
     setup(dir/"first");
+    unreadable(dir/"unreadable");
     std::cout<<"R4 drafts, lock, restart, compact UI, focus and display passed\n";
 }
 
@@ -1105,7 +1238,7 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
             CHECK(write_settings(dir,config));
             Display display(false);
             key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);key(SDLK_UP);key(SDLK_RETURN);
-            key(SDLK_RIGHT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
+            key(SDLK_DOWN);key(SDLK_RIGHT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
             auto rom=display.launch(dir);
             config.edition=Edition::TecToy;
             config.gameplay=Options{};
@@ -1138,7 +1271,7 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
             CHECK(write_settings(dir,config));
             Display display(false);
             key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);key(SDLK_UP);key(SDLK_RETURN);
-            key(SDLK_LEFT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
+            key(SDLK_DOWN);key(SDLK_LEFT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
             auto rom=display.launch(dir);
             config.edition=Edition::NewPortuguese;
             config.gameplay=Options{};
@@ -1161,6 +1294,21 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
             CHECK(read_settings(dir)==config);
         }
         config={path,Language::English,false};
+    }
+    // The language of the app asks for no file, not even when the pack of the
+    // game text is gone.
+    for(auto language:{Language::English,Language::Portuguese}) {
+        Settings lost{path,language,false};
+        lost.edition=Edition::NewPortuguese;
+        lost.pack_path=dir/"gone.psiitext";
+        CHECK(write_settings(dir,lost));
+        Display display(false);
+        key(SDLK_DOWN);key(SDLK_DOWN);key(SDLK_RETURN);key(SDLK_UP);key(SDLK_RETURN);
+        key(SDLK_RIGHT);key(SDLK_RETURN);key(SDLK_ESCAPE);key(SDLK_UP);key(SDLK_UP);key(SDLK_RETURN);
+        CHECK(display.launch(dir));
+        lost.gameplay=Options{};
+        lost.language=language==Language::English?Language::Portuguese:Language::English;
+        CHECK(spoken(display)==lost.language && read_settings(dir)==lost);
     }
     CHECK(write_settings(dir,config));
     {
@@ -1242,6 +1390,9 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
                 if(source || pack) languages(*machine,probe,dir,text);
                 compare(*machine,probe,dir,Action::Plain,Action::Cancel);
                 compare(*machine,probe,dir,Action::Shortcuts,Action::Apply);
+                compare(*machine,probe,dir,Action::Shortcuts,Action::Touch);
+                compare(*machine,probe,dir,Action::Shortcuts,Action::Leave);
+                compare(*machine,probe,dir,Action::Plain,Action::Speech);
                 compare(*machine,probe,dir,Action::Plain,Action::DiscardMove);
                 compare(*machine,probe,dir,Action::DirectMove,Action::Move);
                 // Reuse the recorded area 37 straight walk and left turn
@@ -1401,6 +1552,9 @@ void r4_cartridge(const fs::path& dir,const fs::path& input,const fs::path& tape
                 if(source || pack) languages(*machine,probe,dir,text);
                 compare(*machine,probe,dir,Action::Plain,Action::Cancel);
                 compare(*machine,probe,dir,Action::Shortcuts,Action::Apply);
+                compare(*machine,probe,dir,Action::Shortcuts,Action::Touch);
+                compare(*machine,probe,dir,Action::Shortcuts,Action::Leave);
+                compare(*machine,probe,dir,Action::Plain,Action::Speech);
                 compare(*machine,probe,dir,Action::Plain,Action::DiscardMove);
                 compare(*machine,probe,dir,Action::DirectMove,Action::Move);
             } else compare(*machine,probe,dir,Action::Plain,Action::Blocked);

@@ -1,0 +1,90 @@
+plugins {
+    id 'com.android.application' version '9.1.0'
+}
+
+// Nothing here downloads the console's components. Prepare them as for Windows.
+def needed = { name ->
+    def value = providers.environmentVariable(name).getOrNull()
+    if (!value || !file(value).isDirectory()) throw new GradleException("Set ${name} to an existing folder")
+    return file(value)
+}
+def sdl = needed("PSII_SDL")        // SDL 2.32.10 sources
+def inputs = needed("PSII_INPUTS")  // made by tools/components.py
+// Optional: your own version of the sound library. See docs/build.md.
+def fm = providers.environmentVariable("PSII_FM_SOURCE").getOrNull()
+// Keep generated files out of the checkout when asked.
+def output = providers.environmentVariable("PSII_ANDROID_BUILD").getOrNull()
+if (output) layout.buildDirectory = file(output)
+
+// Android updates only to a larger number. A beta counts below its final version.
+def appVersion = providers.gradleProperty("PSII_VERSION").getOrElse("development")
+def parts = appVersion =~ /^(\d+)\.(\d\d?)\.(\d\d?)(?:-beta\.([1-9]\d?))?$/
+if (appVersion != "development" && !parts.matches()) throw new GradleException("PSII_VERSION is like 1.2.0 or 1.2.0-beta.1")
+def number = appVersion == "development" ? 1 : parts.group(1).toInteger() * 1000000 + parts.group(2).toInteger() * 10000 +
+    parts.group(3).toInteger() * 100 + (parts.group(4) ?: "99").toInteger()
+
+android {
+    namespace "org.psiimodern.game"
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+    ndkVersion "28.2.13676358"
+    defaultConfig {
+        applicationId "org.psiimodern.game"
+        minSdk 24
+        targetSdk 35
+        versionCode number
+        versionName appVersion
+        ndk { abiFilters "arm64-v8a" }
+        externalNativeBuild.cmake {
+            arguments "-DPSII_APP=ON", "-DPSII_SDL=" + sdl.absolutePath, "-DPSII_INPUTS=" + inputs.absolutePath,
+                      "-DPSII_VERSION=" + versionName, "-DANDROID_STL=c++_shared"
+            if (fm) arguments "-DPSII_FM_SOURCE=" + needed("PSII_FM_SOURCE").absolutePath
+            targets "main", "SDL2"
+        }
+    }
+    buildTypes {
+        release {
+            debuggable false
+            minifyEnabled false
+        }
+        // The release with an entry for recordings and save tests. It installs
+        // beside the player with files of its own and is never published.
+        trial {
+            initWith release
+            applicationIdSuffix ".trial"
+            signingConfig signingConfigs.debug
+            externalNativeBuild.cmake {
+                arguments "-DPSII_TRIAL=ON"
+                targets "main", "SDL2", "console_run", "save_tests", "platform_tests"
+            }
+        }
+    }
+    externalNativeBuild.cmake {
+        path file(fm ? "../extras/relink/CMakeLists.txt" : "../CMakeLists.txt")
+        version "3.22.1"
+        if (output) buildStagingDirectory file("${output}/cxx")
+    }
+    sourceSets.main.java.srcDir new File(sdl, "android-project/app/src/main/java")
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir("notices").get().asFile
+}
+
+// The licences travel inside the package.
+def notices = tasks.register("notices", Sync) {
+    into layout.buildDirectory.dir("notices")
+    from "notices"
+    from("../LICENSE") { rename { "LICENSE.txt" } }
+    into("licenses") {
+        from("../artwork/fonts") { include "*-LICENSE.txt" }
+        from(new File(inputs, "Nuked-OPN2/LICENSE")) { rename { "Nuked-OPN2-LGPL.txt" } }
+        from(new File(sdl, "LICENSE.txt")) { rename { "SDL2.txt" } }
+        from(androidComponents.sdkComponents.ndkDirectory.map { ndk ->
+            ndk.dir("toolchains/llvm/prebuilt").asFile.listFiles().collect { new File(it, "NOTICE") }.findAll { it.isFile() }
+        }) { rename { "Android-NDK.txt" } }
+    }
+}
+tasks.named("preBuild") { dependsOn notices }
+
+androidComponents {
+    // Android only runs programs that were unpacked during the installation.
+    onVariants(selector().withBuildType("trial")) { it.packaging.jniLibs.useLegacyPackaging.set(true) }
+}

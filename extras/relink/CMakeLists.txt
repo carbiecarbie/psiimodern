@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Optional downstream build. The normal player and tests use the pinned library.
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.22...3.24)
 project(PSIIModernAlternateFM LANGUAGES C CXX)
 
 set(PSII_FM_SOURCE "" CACHE PATH "Directory with your ym3438.c and ym3438.h")

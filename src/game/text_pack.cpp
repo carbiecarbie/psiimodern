@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "game/reading.h"
+#include "game/utf8.h"
 #include <charconv>
 #include <fstream>
 #include <set>
 #include <stdexcept>
-#include <windows.h>
 
 namespace psii::pt {
 namespace {
@@ -31,16 +31,14 @@ unsigned number(Field key,int base) {
 }
 Text lettering(Field value,bool message,bool multiline) {
     require(!value.empty() && value.size()<=16384 && value.front()!=' ' && value.back()!=' ');
-    std::wstring decoded(value.size(),0);
-    int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,value.data(),int(value.size()),
-                              decoded.data(),int(decoded.size()));
-    require(n>0);
+    const auto decoded=decode_utf8(value);
+    require(bool(decoded));
     Text result;
-    for(int i=0;i<n;++i) {
-        wchar_t c=decoded[i];
+    for(std::size_t i=0;i<decoded->size();++i) {
+        const char32_t c=(*decoded)[i];
         require(c>=32 && c!=127 && c<0xd800);
-        if(c==L'\\') {
-            require(multiline && ++i<n && decoded[i]==L'n');
+        if(c==U'\\') {
+            require(multiline && ++i<decoded->size() && (*decoded)[i]==U'n');
             result+=U'\n';
         } else result+=c;
     }

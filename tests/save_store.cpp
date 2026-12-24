@@ -1,15 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/save_store.h"
 #include "check.h"
+#include "app/platform.h"
+#include "app/preferences.h"
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#endif
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
 
 using namespace psii;
 namespace fs=std::filesystem;
+#ifndef _WIN32
+// The library allocates through these here, so memory can run out on request.
+static bool starved;
+void* operator new(std::size_t size) {
+    if(void* p=starved?nullptr:std::malloc(size?size:1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept {std::free(p);}
+void operator delete(void* p,std::size_t) noexcept {std::free(p);}
+#endif
 namespace {
 Image fixture(unsigned tag) {
     Image data{};
@@ -272,6 +290,361 @@ bool inject(Stage where) {
     if(crash && where==fault) std::_Exit(20);
     return where==fault;
 }
+
+// Every change to the disk, one at a time. Older is what the backup holds,
+// before is the last save and after the one being written.
+using platform::Step;
+constexpr const char* step_names[]{"create","write","flush","close","copy","replace","confirm","replaced"};
+const Image older=fixture(21),before=fixture(37),after=changed(before),later=fixture(88);
+unsigned steps,stop_at,placed;
+bool ending;
+std::string main_file;
+std::vector<std::string> trace;
+bool watched(Step step,const fs::path& path) {
+    auto name=path.filename().string();
+    if(step==Step::Replaced) {
+        if(name==main_file) placed|=1;
+        if(name=="psii.sav.bak") placed|=2;
+    }
+    if(step==Step::Confirm) name.clear();
+    if(const auto at=name.find(".tmp-");at!=name.npos) name.resize(at+4);
+    trace.push_back(step_names[unsigned(step)]+(name.empty()?"":" "+name));
+    if(++steps!=stop_at) return false;
+    if(ending) std::_Exit(20+int(placed));
+    return true;
+}
+void watch(std::string_view scene,unsigned step,bool end) {
+    main_file=scene=="settings"?"launcher.txt":scene=="maps"?"maps.dat":"psii.sav";
+    trace.clear();
+    steps=placed=0;stop_at=step;ending=end;
+    platform::watch=watched;
+}
+unsigned tag(const Image& image,unsigned slot) {
+    return image==older?20+slot:image==later?30+slot:image==after && !slot?8:slot;
+}
+// First, if given, replaces what the first slot has discovered.
+void put(SaveStore& s,const Image& image,unsigned first=0) {
+    s.maps.enable(true);
+    for(unsigned i=0;i<4;++i) {
+        *s.maps.active()=discovered(first && !i?first:tag(image,i));
+        event(s,SlotEvent::Save,i,image);
+    }
+    s.store(image);
+}
+// Exact: the map of each slot. Otherwise an empty one is allowed with a warning.
+void inspect(SaveStore& s,const Image& image,bool exact,unsigned first=0) {
+    CHECK(s.image()==image);
+    s.maps.enable(true);
+    for(unsigned i=0;i<4;++i) {
+        event(s,SlotEvent::Load,i,image);
+        const bool warned=s.maps.warning();
+        const bool right=*s.maps.active()==discovered(first && !i?first:tag(image,i));
+        CHECK(right || (!exact && warned && s.maps.active()->trail.empty()));
+        CHECK(!exact || !warned);
+    }
+}
+app::Settings choices(bool next) {
+    app::Settings s;
+    s.language=app::Language::Portuguese;
+    s.gameplay=Options{};
+    s.volume=next?30:70;
+    if(next) s.size=app::PictureSize::Fit;
+    return s;
+}
+void prepare(const fs::path& dir,std::string_view scene) {
+    fs::create_directories(dir);
+    if(scene=="settings") {CHECK(app::write_settings(dir,choices(false)));return;}
+    if(scene=="first") return;
+    {
+        SaveStore s(dir);
+        put(s,older);
+        put(s,before);
+        CHECK(!s.maps.warning() && disk(dir/"psii.sav.bak")==older);
+    }
+    if(scene=="recovery") write_image(dir/"psii.sav",blank_save());
+}
+bool perform(const fs::path& dir,std::string_view scene) {
+    if(scene=="settings") return app::write_settings(dir,choices(true));
+    SaveStore s(dir);
+    if(scene=="first") put(s,before);
+    else if(scene=="save") put(s,after);
+    else if(scene=="maps") put(s,before,9);
+    else CHECK(scene=="recovery");
+    return true;
+}
+// Whatever has the name of a preserved save is all of it.
+unsigned preserved(const fs::path& dir) {
+    unsigned n=0;
+    for(;fs::exists(dir/("psii.sav.damaged-"+std::to_string(n+1)));++n)
+        CHECK(disk(dir/("psii.sav.damaged-"+std::to_string(n+1)))==blank_save());
+    return n;
+}
+void tidy(const fs::path& dir) {
+    for(const auto& entry:fs::directory_iterator(dir)) {
+        const auto name=entry.path().filename().string();
+        CHECK(name.find(".tmp-")==name.npos && !name.ends_with(".part"));
+    }
+}
+void verify(const fs::path& dir,std::string_view scene,bool main,bool backup) {
+    if(scene=="settings") {CHECK(app::read_settings(dir)==choices(main));return;}
+    if(scene=="first") {
+        SaveStore s(dir);
+        if(main) inspect(s,before,true);
+        else CHECK(s.image()==blank_save() && !s.used_backup());
+        return;
+    }
+    if(scene=="recovery") {
+        const unsigned kept=preserved(dir);
+        CHECK(main?kept==1:disk(dir/"psii.sav")==blank_save());
+        SaveStore s(dir);
+        inspect(s,older,true);
+        CHECK(preserved(dir)>=1);
+        return;
+    }
+    if(scene=="maps") {
+        SaveStore s(dir);
+        inspect(s,before,true,main?9:0);
+        CHECK(disk(dir/"psii.sav.bak")==older);
+        return;
+    }
+    {SaveStore s(dir);CHECK(!s.used_backup());inspect(s,main?after:before,true);}
+    // The backup and its maps too, once the main file is lost.
+    write_image(dir/"psii.sav",blank_save());
+    SaveStore s(dir);
+    CHECK(s.used_backup());
+    inspect(s,backup?before:older,true);
+}
+int child(const fs::path& dir,int argc,char** argv) {
+    const std::string_view mode=argv[2];
+    if(mode=="hold") {
+        // Another process must find the profile busy until this one ends.
+        SaveStore s(dir);
+        std::cout<<"held"<<std::endl;
+        std::cin.get();
+        return 0;
+    }
+    const std::string_view scene=argv[3];
+    if(mode=="busy") {
+        app::Settings baseline;
+        const bool busy=app::publish(dir,baseline,baseline)==app::Result::Busy;
+        CHECK(busy==(scene=="yes"));
+        if(busy) fails([&]{SaveStore other(dir);});
+        return 0;
+    }
+    if(mode=="prepare") {prepare(dir,scene);return 0;}
+    CHECK(argc>=5);
+    if(mode=="cut") {
+        watch(scene,unsigned(std::stoi(argv[4])),true);
+        CHECK(perform(dir,scene));
+        platform::watch=nullptr;
+        for(const auto& step:trace) std::cout<<step<<'\n';
+        return 0;
+    }
+    CHECK(mode=="verify");
+    const int state=std::stoi(argv[4])-20;
+    verify(dir,scene,state&1,state&2);
+    return 0;
+}
+
+// The new file must not take its place after any of its own steps failed.
+bool stops(unsigned n) {
+    if(n>steps) return false;
+    const auto& step=trace[n-1];
+    return !step.starts_with("replaced") && step!="confirm" &&
+           (main_file=="maps.dat" || step.find("maps.")==step.npos);
+}
+// The same steps refused by the system instead of cut. The store must know
+// what is on the disk, and the next save must back that up.
+void refusals(const fs::path& root) {
+    unsigned total=0,failed=0;
+    // Once going on with the same store and once opening what is on the disk.
+    for(bool reopen:{false,true}) for(std::string_view scene:{"save","recovery","settings","maps"}) for(unsigned n=1;;++n) {
+        const auto dir=root/(reopen?"reopened":"same")/scene/std::to_string(n);
+        prepare(dir,scene);
+        if(scene=="settings") {
+            watch(scene,n,false);
+            const bool done=app::write_settings(dir,choices(true));
+            platform::watch=nullptr;
+            CHECK(done==bool(placed&1) && app::read_settings(dir)==choices(done) && done==!stops(n));
+            tidy(dir);
+            if(steps<n) {CHECK(done);break;}
+            ++total;failed+=!done;
+            continue;
+        }
+        std::unique_ptr<SaveStore> s;
+        if(scene=="recovery") {
+            watch(scene,n,false);
+            bool open=true;
+            try {s=std::make_unique<SaveStore>(dir);} catch(const std::exception&) {open=false;}
+            platform::watch=nullptr;
+            CHECK(open==bool(placed&1) && open==!stops(n));
+            CHECK(open?preserved(dir)==1:disk(dir/"psii.sav")==blank_save() && preserved(dir)<=1);
+            tidy(dir);
+            // A preserved copy that is not confirmed is said at the start.
+            const bool doubt=n>1 && n<=steps && trace[n-1]=="confirm" && (n==steps || trace[n-2]=="replaced psii.sav");
+            CHECK(!open || s->unconfirmed()==doubt);
+            if(!open) s=std::make_unique<SaveStore>(dir);
+            CHECK(disk(dir/"psii.sav")==older && s->used_backup());
+            if(steps<n) {inspect(*s,older,true);break;}
+            inspect(*s,older,false);
+            ++total;failed+=!open;
+            if(reopen) {
+                s.reset();
+                s=std::make_unique<SaveStore>(dir);
+                CHECK(!s->used_backup());
+                inspect(*s,older,false);
+            }
+        } else if(scene=="maps") {
+            s=std::make_unique<SaveStore>(dir);
+            watch(scene,n,false);
+            put(*s,before,9);
+            platform::watch=nullptr;
+            CHECK(disk(dir/"psii.sav")==before && disk(dir/"psii.sav.bak")==older && s->image()==before);
+            tidy(dir);
+            const bool kept=placed&1;
+            CHECK(s->maps.warning()==!kept && kept==!stops(n));
+            if(steps<n) {CHECK(kept && !s->unconfirmed());break;}
+            ++total;failed+=!kept;
+            if(reopen) {
+                s.reset();
+                s=std::make_unique<SaveStore>(dir);
+                inspect(*s,before,true,kept?9:0);
+            }
+        } else {
+            s=std::make_unique<SaveStore>(dir);
+            watch(scene,n,false);
+            bool saved=true;
+            try {put(*s,after);} catch(const std::exception&) {saved=false;}
+            platform::watch=nullptr;
+            CHECK(saved==bool(placed&1) && saved==!stops(n));
+            CHECK(disk(dir/"psii.sav")==(saved?after:before) && s->image()==(saved?after:before));
+            CHECK(disk(dir/"psii.sav.bak")==(placed&2?before:older));
+            tidy(dir);
+            if(reopen) {
+                // Nothing may show the wrong map, in the save or in its backup.
+                s.reset();
+                {SaveStore now(dir);CHECK(!now.used_backup());inspect(now,saved?after:before,steps<n);}
+                write_image(dir/"psii.sav",blank_save());
+                {SaveStore now(dir);CHECK(now.used_backup());inspect(now,placed&2?before:older,steps<n);}
+                if(steps<n) break;
+                ++total;failed+=!saved;
+                continue;
+            }
+            if(steps<n) {CHECK(saved && !s->unconfirmed() && !s->maps.warning());break;}
+            ++total;failed+=!saved;
+        }
+        const auto known=s->image();
+        put(*s,later);
+        CHECK(disk(dir/"psii.sav")==later && disk(dir/"psii.sav.bak")==known);
+        s.reset();
+        SaveStore again(dir);
+        inspect(again,later,true);
+    }
+    CHECK(total>20 && failed && failed<total);
+    // In place, but not confirmed. Only possible where the two are separate.
+    const auto dir=root/"unconfirmed";
+    prepare(dir,"save");
+    bool separate=false;
+    {
+        SaveStore s(dir);
+        static unsigned asked;
+        asked=0;
+        platform::watch=[](Step step,const fs::path&) {return step==Step::Confirm && ++asked;};
+        put(s,after);
+        CHECK(s.image()==after && disk(dir/"psii.sav")==after && disk(dir/"psii.sav.bak")==before);
+        separate=asked;
+        CHECK(s.unconfirmed()==separate && !s.unconfirmed());
+        const auto refuse=platform::watch;
+        platform::watch=nullptr;
+        s.store(after);
+        put(s,later);
+        CHECK(!s.unconfirmed() && disk(dir/"psii.sav.bak")==after);
+        // Said again after a save that was confirmed.
+        platform::watch=refuse;
+        put(s,after);
+        CHECK(s.unconfirmed()==separate && !s.unconfirmed() && disk(dir/"psii.sav.bak")==later);
+        platform::watch=nullptr;
+        put(s,later);
+        CHECK(!s.unconfirmed());
+        // Only the discoveries changed.
+        platform::watch=refuse;
+        put(s,later,9);
+        CHECK(s.unconfirmed()==separate && !s.maps.warning());
+        platform::watch=nullptr;
+    }
+    write_image(dir/"psii.sav",blank_save());
+    {
+        platform::watch=[](Step step,const fs::path&) {return step==Step::Confirm;};
+        SaveStore s(dir);
+        platform::watch=nullptr;
+        CHECK(s.used_backup() && s.image()==after && preserved(dir)==1);
+        CHECK(s.unconfirmed()==separate && !s.unconfirmed());
+    }
+#ifndef _WIN32
+    // No memory from the moment the save takes its place.
+    const auto poor=root/"memory";
+    prepare(poor,"save");
+    {
+        SaveStore s(poor);
+        platform::watch=[](Step step,const fs::path& name) {
+            if(step==Step::Replaced && name.native().ends_with("/psii.sav")) starved=true;
+            return false;
+        };
+        bool saved=true;
+        try {put(s,after);} catch(const std::bad_alloc&) {saved=false;}
+        starved=false;
+        platform::watch=nullptr;
+        CHECK(saved && s.image()==after && disk(poor/"psii.sav")==after);
+        put(s,later);
+        CHECK(disk(poor/"psii.sav.bak")==after);
+    }
+#endif
+    std::cout<<"Refused disk steps: "<<total<<", of which "<<failed<<" stopped the write\n";
+}
+
+// Settings that exist but cannot be read are not the same as none. A folder
+// with the name of the file fails to open on every system.
+void unread(const fs::path& dir) {
+    using namespace app;
+    fs::create_directories(dir);
+    Settings none;
+    none.size=first_size;
+    CHECK(read_settings(dir)==none && read_profile(dir/"absent").gameplay==Options{} && !read_profile(dir/"absent").unread);
+    const auto good=choices(true);
+    CHECK(write_settings(dir,good));
+    const auto file=dir/"launcher.txt",aside=dir/"aside";
+    fs::rename(file,aside);
+    fs::create_directory(file);
+    auto seen=read_profile(dir);
+    CHECK(seen.unread && seen.gameplay==Options{} && read_settings(dir).unread);
+    auto baseline=seen,next=seen;
+    next.volume=10;
+    CHECK(publish_profile(dir,baseline,next)==Result::Failed && baseline==seen);
+    CHECK(fs::remove(file));
+    fs::rename(aside,file);
+    // Readable again. Choices made without it must still not replace it.
+    CHECK(!write_settings(dir,next) && read_profile(dir)==good);
+    CHECK(publish_profile(dir,baseline,next)==Result::Conflict && baseline==good && read_profile(dir)==good);
+    next=good;next.volume=10;
+    CHECK(publish_profile(dir,baseline,next)==Result::Saved && read_profile(dir)==next);
+    // The older options file counts while the newer one does not cover it.
+    const auto old=dir/"old";
+    fs::create_directories(old/"options.txt");
+    CHECK(!read_settings(old).unread && read_profile(old).unread);
+    Settings start;
+    CHECK(publish_profile(old,start,next)==Result::Failed && !fs::exists(old/"launcher.txt"));
+    Options rules;
+    CHECK(publish(old,rules,Options{2,2,4})==Result::Failed);
+    // Damaged contents remain replaceable, as before.
+    std::ofstream(file,std::ios::binary|std::ios::trunc)<<"damaged";
+    CHECK(read_settings(dir)==none && write_settings(dir,good) && read_settings(dir)==good);
+#ifdef _WIN32
+    HANDLE held=CreateFileW(file.c_str(),GENERIC_READ,0,nullptr,OPEN_EXISTING,0,nullptr);
+    CHECK(held!=INVALID_HANDLE_VALUE && read_profile(dir).unread);
+    CHECK(CloseHandle(held) && read_profile(dir)==good);
+#endif
+    std::cout<<"Unreadable settings were preserved\n";
+}
 }
 
 int main(int argc,char** argv) try {
@@ -279,6 +652,7 @@ int main(int argc,char** argv) try {
     const fs::path dir=argv[1];
     const auto path=dir/"psii.sav",backup=dir/"psii.sav.bak";
     const auto a=fixture(37),b=fixture(59);
+    if(argc>=4 || (argc==3 && std::string_view(argv[2])=="hold")) return child(dir,argc,argv);
     if(argc==3) {
         SaveStore store(dir);
         const int index=std::stoi(argv[2]);
@@ -325,11 +699,14 @@ int main(int argc,char** argv) try {
             fails([&]{store.store(b,inject);});
             CHECK(disk(path)==a && store.image()==a);
         }
+#ifdef _WIN32
+        // Elsewhere a reader cannot stop a replacement. See refusals().
         HANDLE handle=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
         CHECK(handle!=INVALID_HANDLE_VALUE);
         fails([&]{store.store(b);});
         CHECK(CloseHandle(handle));
         CHECK(disk(path)==a && store.image()==a);
+#endif
         store.store(b);
         CHECK(disk(path)==b && disk(backup)==a);
     }
@@ -339,6 +716,8 @@ int main(int argc,char** argv) try {
     }
     recovery(dir/"recovery");
     maps(dir/"maps");
+    refusals(dir/"refusals");
+    unread(dir/"unread");
     empty_slot(dir/"empty");
     std::ofstream(path,std::ios::binary|std::ios::trunc)<<"damaged";
     {

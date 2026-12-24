@@ -246,6 +246,7 @@ struct WorkerConfig {
     bool dedicated{};
     bool synchronous{};
     bool speaker{};
+    unsigned spins{};                   // looks before sleeping, or the usual number
 #ifdef PSII_REFERENCE_BOARD
     DrumAudit* audit{};
 #endif

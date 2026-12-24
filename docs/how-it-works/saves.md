@@ -92,7 +92,7 @@ The [cross-release check](../../tests/cross_release.py) saves all four
 slots on each US release and opens each one with the other cartridge
 after a fresh start.
 
-## When the Windows file changes
+## When the file on disk changes
 
 **ROM run.** The virtual cartridge changes immediately, one byte at a
 time. The [console](../../src/console/machine.cpp) considers a disk update
@@ -101,7 +101,7 @@ their sums. The current instruction must finish successfully. A reset
 can cancel it. If the game has made no writes on an empty profile, there
 is no save file to create.
 
-The [Windows store](../../src/app/save_store.cpp) allows one writer.
+The [store](../../src/app/save_store.cpp) allows one writer.
 It keeps the previous consistent image as `psii.sav.bak`, writes and
 flushes a temporary file and replaces `psii.sav`. If the file cannot be
 used on the next launch, the store can preserve the suspect file and
@@ -122,6 +122,17 @@ In the [reset test](../../tests/cross_release.cpp), saving a different
 slot afterward succeeded in cartridge memory. The earlier disagreement
 still prevented a complete disk update. Closing reported the incomplete
 write and reopening the profile found the last complete file.
+
+**On Android.** The same store writes to the app's own folder. Its
+[file layer](../../src/app/platform.h) has one side for Windows and one
+for Linux and Android. The order of the steps belongs to the store, so
+the previous image is always safe before `psii.sav` is replaced. This
+matters more on a phone, where the system can end an app at any moment.
+The [interruption test](../../tests/save_store.py) ends the program at
+every step that changes the disk and opens the files again. It finds the
+old save or the new one, never a mixture. It passes on Windows, on Linux
+and inside the app on two phones. Leaving the game writes no save. Only
+the game itself does, at the desk.
 
 **Unknown.** A passing sum cannot tell which of two different records is
 newer. There is no reliable choice between them from that sum alone.

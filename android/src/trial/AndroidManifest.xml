@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="PSIIModern Trial" tools:replace="android:label">
+        <activity android:name=".TrialActivity" android:exported="true" android:launchMode="singleTask"
+            android:screenOrientation="fullUser"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|colorMode|grammaticalGender|fontScale|fontWeightAdjustment|assetsPaths" />
+    </application>
+    <instrumentation android:name="org.psiimodern.game.SaveTests" android:targetPackage="org.psiimodern.game.trial" />
+</manifest>

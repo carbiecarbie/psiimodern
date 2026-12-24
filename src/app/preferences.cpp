@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/preferences.h"
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "app/platform.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <SDL2/SDL_gamecontroller.h>
 #include <SDL2/SDL_scancode.h>
-#include <fstream>
 #include <string>
 
 namespace psii {
@@ -15,6 +13,19 @@ namespace fs=std::filesystem;
 namespace {
 constexpr std::string_view header="psiimodern-options 1\n";
 constexpr std::array<std::string_view,5> rates{"off","normal","half","double","quarter"};
+
+// Empty when the file is not there or is longer than any valid one. Nothing
+// when it exists and cannot be read: its contents must not be replaced.
+std::optional<std::string> contents(const fs::path& file,std::size_t limit) {
+    platform::File input;
+    if(!input.open(file,true)) return platform::missing(true)?std::optional(std::string{}):std::nullopt;
+    const auto size=input.size();
+    if(!size) return {};
+    if(*size>=limit) return std::string{};
+    std::string bytes(std::size_t(*size),'\0');
+    if(!input.read(bytes.data(),bytes.size())) return {};
+    return bytes;
+}
 }
 
 std::optional<Options> parse_options(std::string_view row) {
@@ -45,33 +56,29 @@ std::optional<Options> parse_options(std::string_view row) {
     return {};
 }
 
-Options read_options(const fs::path& directory) {
-    std::ifstream input(directory/"options.txt",std::ios::binary);
-    char data[64];
-    input.read(data,sizeof data);
-    if(input.bad() || !input.eof()) return {};
-    std::string_view text(data,input.gcount());
-    if(!text.starts_with(header) || !text.ends_with('\n')) return {};
+static std::optional<Options> load_options(const fs::path& directory) {
+    const auto bytes=contents(directory/"options.txt",64);
+    if(!bytes) return {};
+    std::string_view text(*bytes);
+    if(!text.starts_with(header) || !text.ends_with('\n')) return Options{};
     text.remove_prefix(header.size());
-    if(text.empty()) return {};
+    if(text.empty()) return Options{};
     text.remove_suffix(1);
     return parse_options(text).value_or(Options{});
 }
+Options read_options(const fs::path& directory) {return load_options(directory).value_or(Options{});}
 
 // The caller holds the profile lock. Never truncate the last good file.
 static bool replace(const fs::path& directory,const std::string& name,const std::string& text) {
     const auto target=directory/(name+".txt");
-    const auto tmp=directory/(name+".tmp-"+std::to_string(GetCurrentProcessId())+
-                              "-"+std::to_string(GetTickCount64()));
-    HANDLE file=CreateFileW(tmp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
-    if(file==INVALID_HANDLE_VALUE) return false;
-    DWORD written{};
-    const bool ready=WriteFile(file,text.data(),DWORD(text.size()),&written,nullptr) &&
-                     written==text.size() && FlushFileBuffers(file);
-    if(CloseHandle(file) && ready &&
-       MoveFileExW(tmp.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
-        return true;
-    DeleteFileW(tmp.c_str());
+    const auto tmp=directory/(name+".tmp-"+std::to_string(platform::process())+
+                              "-"+std::to_string(platform::ticks()));
+    platform::File file;
+    if(file.create(tmp)!=platform::File::Made::Yes) return false;
+    const bool ready=file.write(text.data(),text.size()) && file.flush();
+    // In place is enough here. A power cut would bring back the last choices.
+    if(file.close() && ready && platform::replace(tmp,target)!=platform::Replaced::No) return true;
+    platform::remove(tmp);
     return false;
 }
 
@@ -88,8 +95,7 @@ bool write_options(const fs::path& directory,Options value) {
 
 namespace app {
 Language system_language() {
-    return GetUserDefaultUILanguage()==MAKELANGID(LANG_PORTUGUESE,SUBLANG_PORTUGUESE_BRAZILIAN)
-           ? Language::Portuguese : Language::English;
+    return platform::brazilian()?Language::Portuguese:Language::English;
 }
 Bindings::Bindings():
     keyboard{SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,
@@ -176,16 +182,24 @@ static constexpr std::string_view bilingual="psiimodern-launcher 2\n";
 static constexpr std::string_view unified="psiimodern-launcher 3\n";
 static constexpr std::string_view editions="psiimodern-launcher 4\n";
 static bool safe(const fs::path& path) {
+    static constexpr fs::path::value_type breaks[]{0,'\r','\n'};
     return path.empty() || (path.is_absolute() && path.native().size()<32768 &&
-           path.native().find_first_of(L"\0\r\n",0,3)==std::wstring::npos);
+           path.native().find_first_of(breaks,0,3)==fs::path::string_type::npos);
 }
 
+static Settings fresh() {
+    Settings value;
+    value.size=first_size;
+    return value;
+}
 Settings read_settings(const fs::path& directory) {
-    std::ifstream input(directory/"launcher.txt",std::ios::binary);
-    std::string bytes(12*32768,'\0');
-    input.read(bytes.data(),bytes.size());
-    if(input.bad() || !input.eof()) return {};
-    std::string_view text(bytes.data(),input.gcount());
+    const auto bytes=contents(directory/"launcher.txt",12*32768);
+    if(!bytes) {
+        Settings unknown=fresh();
+        unknown.unread=true;
+        return unknown;
+    }
+    std::string_view text(*bytes);
     auto take=[&](std::string_view prefix) {
         if(!text.starts_with(prefix)) return false;
         text.remove_prefix(prefix.size());
@@ -196,34 +210,32 @@ Settings read_settings(const fs::path& directory) {
     const bool modern=packed?take("profile\n"):take(unified);
     const bool both=!packed && (modern?take("two\n"):take(bilingual));
     if(packed) {
-        if(!modern && !take("basic\n")) return {};
-    } else if(!both && !(modern?take("one\n"):take(version))) return {};
+        if(!modern && !take("basic\n")) return fresh();
+    } else if(!both && !(modern?take("one\n"):take(version))) return fresh();
     if(take("pt-BR\n")) value.language=Language::Portuguese;
     else if(take("en\n")) value.language=Language::English;
-    else if(!take("auto\n")) return {};
+    else if(!take("auto\n")) return fresh();
     if(take("fullscreen\n")) value.fullscreen=true;
-    else if(!take("window\n")) return {};
+    else if(!take("window\n")) return fresh();
     auto read_path=[&](fs::path& result) {
         const auto end=text.find('\n');
         if(end==text.npos) return false;
         const auto line=text.substr(0,end);
         text.remove_prefix(end+1);
         if(line.empty()) return true;
-        int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,line.data(),int(line.size()),nullptr,0);
-        if(!n || n>=32768) return false;
-        std::wstring path(n,0);
-        if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,line.data(),int(line.size()),path.data(),n)) return false;
-        result=path;
+        const auto path=platform::path(line);
+        if(!path) return false;
+        result=*path;
         return safe(result);
     };
-    if(!read_path(value.path)) return {};
+    if(!read_path(value.path)) return fresh();
     if(packed || both) {
         if(take("tec-toy\n")) value.edition=Edition::TecToy;
         else if(packed && take("pt-BR-ja\n")) value.edition=Edition::NewPortuguese;
-        else if(!take("original\n")) return {};
-        if(!read_path(value.text_path)) return {};
-        if((both || value.edition==Edition::TecToy) && value.text_path.empty()) return {};
-        if(packed && (!read_path(value.pack_path) || value.pack_path.empty())) return {};
+        else if(!take("original\n")) return fresh();
+        if(!read_path(value.text_path)) return fresh();
+        if((both || value.edition==Edition::TecToy) && value.text_path.empty()) return fresh();
+        if(packed && (!read_path(value.pack_path) || value.pack_path.empty())) return fresh();
     }
     value.reduce_flashes=take("reduce-flashes\n");
     take("transparent\n"); // An option of 1.0.0. The next save drops it.
@@ -239,17 +251,17 @@ Settings read_settings(const fs::path& directory) {
     for(unsigned n=0;n<100;n+=10)
         if(take("volume "+std::to_string(n)+"\n")) {value.volume=n;break;}
     if(modern) {
-        if(!take("gameplay ")) return {};
+        if(!take("gameplay ")) return fresh();
         if(take("4 ")) value.speed=4;
         else if(take("2 ")) value.speed=2;
-        else if(!take("1 ")) return {};
+        else if(!take("1 ")) return fresh();
         const auto end=text.find('\n');
-        if(end==text.npos) return {};
+        if(end==text.npos) return fresh();
         auto row=text.substr(0,end);
         const auto split=row.find(' ');
-        if(split==row.npos || row.size()!=split+4) return {};
+        if(split==row.npos || row.size()!=split+4) return fresh();
         value.gameplay=parse_options(row);
-        if(!value.gameplay) return {};
+        if(!value.gameplay) return fresh();
         text.remove_prefix(end+1);
     }
     if(take("controls 1\n")) read_bindings(text,value.bindings,9);
@@ -258,14 +270,16 @@ Settings read_settings(const fs::path& directory) {
     else if(take("controls 4\n")) read_bindings(text,value.bindings,11,false);
     else if(take("controls 5\n")) read_bindings(text,value.bindings,13,false);
     else if(take("controls 6\n")) read_bindings(text,value.bindings,BindingCount,false);
-    else if(!text.empty() && !text.starts_with("controls ")) return {};
+    else if(!text.empty() && !text.starts_with("controls ")) return fresh();
     return value;
 }
 
 Settings read_profile(const fs::path& directory) {
     auto value=read_settings(directory);
     if(!value.gameplay) {
-        auto old=read_options(directory);
+        const auto known=load_options(directory);
+        if(!known) value.unread=true;
+        const auto old=known.value_or(Options{});
         value.gameplay=Options{old.encounters,old.experience,old.meseta};
     }
     return value;
@@ -273,7 +287,7 @@ Settings read_profile(const fs::path& directory) {
 bool write_settings(const fs::path& directory,const Settings& value) {
     const bool both=!value.text_path.empty();
     const bool packed=!value.pack_path.empty();
-    if(!safe(value.path) || !safe(value.text_path) || !safe(value.pack_path) ||
+    if(value.unread || !safe(value.path) || !safe(value.text_path) || !safe(value.pack_path) ||
        (value.edition==Edition::TecToy && !both) ||
        (value.edition==Edition::NewPortuguese && !packed) ||
        unsigned(value.edition)>unsigned(Edition::NewPortuguese) ||
@@ -287,13 +301,9 @@ bool write_settings(const fs::path& directory,const Settings& value) {
     text+=value.fullscreen?"fullscreen\n":"window\n";
     auto append=[&](const fs::path& path) {
         if(!path.empty()) {
-            auto& name=path.native();
-            int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,name.data(),int(name.size()),nullptr,0,nullptr,nullptr);
-            if(!n) return false;
-            auto offset=text.size();
-            text.resize(offset+n);
-            if(!WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,name.data(),int(name.size()),text.data()+offset,n,nullptr,nullptr))
-                return false;
+            const auto name=platform::utf8(path);
+            if(!name) return false;
+            text+=*name;
         }
         text+='\n';
         return true;
@@ -339,28 +349,33 @@ static Result update(const fs::path& dir,T& baseline,const T& next,Read read,Wri
     std::error_code ec;
     fs::create_directories(dir,ec);
     if(ec) return Result::Failed;
-    HANDLE lock=CreateFileW((dir/"psii.sav.lock").c_str(),GENERIC_READ|GENERIC_WRITE,0,
-                            nullptr,OPEN_ALWAYS,0,nullptr);
-    if(lock==INVALID_HANDLE_VALUE)
-        return GetLastError()==ERROR_SHARING_VIOLATION?Result::Busy:Result::Failed;
-    struct Release { HANDLE handle; ~Release(){CloseHandle(handle);} } release{lock};
-    const auto current=read(dir);
-    if(current!=baseline) {
-        baseline=current;
+    platform::File lock;
+    const auto held=lock.lock(dir/"psii.sav.lock");
+    if(held!=platform::File::Held::Yes)
+        return held==platform::File::Held::Busy?Result::Busy:Result::Failed;
+    const std::optional<T> current=read(dir);
+    if(!current) return Result::Failed;
+    if(*current!=baseline) {
+        baseline=*current;
         return Result::Conflict;
     }
     if(!write(dir,next)) return Result::Failed;
     baseline=next;
     return Result::Saved;
 }
+template<auto Read> static std::optional<Settings> known(const fs::path& dir) {
+    auto value=Read(dir);
+    if(value.unread) return {};
+    return value;
+}
 Result publish(const fs::path& dir,Settings& baseline,const Settings& next) {
-    return update(dir,baseline,next,read_settings,write_settings);
+    return update(dir,baseline,next,known<read_settings>,write_settings);
 }
 Result publish_profile(const fs::path& dir,Settings& baseline,const Settings& next) {
-    return update(dir,baseline,next,read_profile,write_settings);
+    return update(dir,baseline,next,known<read_profile>,write_settings);
 }
 Result publish(const fs::path& dir,Options& baseline,Options next) {
-    return update(dir,baseline,next,read_options,write_options);
+    return update(dir,baseline,next,load_options,write_options);
 }
 } // namespace app
 } // namespace psii

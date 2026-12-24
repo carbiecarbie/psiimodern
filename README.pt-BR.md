@@ -4,6 +4,8 @@
 
 **[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Novidades da 1.1](docs/release.pt-BR.md)
 
+**[Baixar para Android (beta)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.1/PSIIModern-1.2.0-beta.1-Android-arm64.apk)** · [Guia para Android](docs/android.pt-BR.md)
+
 Jogue **Phantasy Star II em português do Brasil** no Windows, do sonho de Rolf até o fim da aventura. Na versão 1.1, você pode **lutar e explorar em 3D** com a arte original do Mega Drive.
 
 Nas batalhas, a câmera acompanha os ataques. Durante a exploração, os prédios de Paseo e as paredes dos labirintos ganham altura e projetam sombras. As regras, o ritmo e a música continuam os mesmos.
@@ -11,6 +13,8 @@ Nas batalhas, a câmera acompanha os ataques. Durante a exploração, os prédio
 O PSIIModern já vem com uma **nova tradução feita a partir do japonês**. [Veja como ativá-la em 20 segundos (vídeo)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4).
 
 Para jogar com a nova tradução, basta ter a sua **ROM dos EUA ou da Europa** (primeira edição ou Rev A), sem modificações e descompactada.
+
+A **versão beta para Android** tem botões na tela e a imagem original. Por enquanto, o 3D e o efeito CRT existem só no Windows.
 
 [Batalhas em 3D](docs/play.pt-BR.md#batalhas-em-3d) · [Exploração em 3D](docs/play.pt-BR.md#exploração-em-3d)
 
@@ -26,7 +30,7 @@ O **efeito CRT** simula uma tela de tubo tanto na visão original quanto em 3D. 
 
 1. Extraia o ZIP inteiro para uma pasta e abra `psiimodern.exe`.
 2. Se o aplicativo abrir em inglês, pressione **L**. Em **Selecionar ROM**, aperte **Enter** e escolha o arquivo descompactado.
-3. Para jogar em português, vá a **Opções → Texto**, escolha **Português · Do japonês** com as setas e aperte **Enter**. Abra o arquivo `.psiitext` da pasta `translations`.
+3. Para jogar em português, vá a **Opções → Idioma** (**Texto** até a versão 1.1.1) e, em **Texto do jogo**, escolha **Português · Do japonês** com as setas e aperte **Enter**. Abra o arquivo `.psiitext` da pasta `translations`.
 4. Se estiver nas opções, volte com **Esc**. Escolha **Jogar** e aperte **Enter** na tela de título. No jogo, use as **setas** para andar e **D** para confirmar.
 
 Vai jogar com controle? Use **A** para confirmar no aplicativo. Dentro do jogo, **B** faz o papel do botão C do Mega Drive. Você pode [trocar os botões](docs/play.pt-BR.md#controles) em **Opções → Controles**.

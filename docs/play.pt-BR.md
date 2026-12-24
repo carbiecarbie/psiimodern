@@ -77,9 +77,9 @@ Use o mesmo atalho enquanto anda. Durante uma luta ele muda a batalha, e fora de
 
 ## Idiomas
 
-Em um Windows configurado para português do Brasil, o aplicativo já abre em português. Nos demais idiomas, abre em inglês. **L** ou **Y** no controle troca o idioma do aplicativo. O jogo começa em inglês.
+Em um Windows configurado para português do Brasil, o aplicativo já abre em português. Nos demais idiomas, abre em inglês. **L** ou **Y** no controle troca o idioma do aplicativo. O jogo começa em inglês. As duas escolhas ficam em **Opções → Idioma**.
 
-Depois de selecionar a ROM dos EUA ou da Europa, abra **Opções → Texto**. Use as setas para a esquerda ou para a direita e confirme com **Enter**.
+Depois de selecionar a ROM dos EUA ou da Europa, abra **Opções → Idioma** e desça até **Texto do jogo**. Use as setas para a esquerda ou para a direita e confirme com **Enter**. Até a versão 1.1.1, essa página se chama **Texto** e só tem o texto do jogo.
 
 | Edição | Arquivo adicional |
 | --- | --- |

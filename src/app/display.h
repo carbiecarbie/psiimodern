@@ -7,6 +7,9 @@
 #include "app/r4.h"
 #include "app/windows.h"
 #include "app/dungeon.h"
+#include "app/pace.h"
+#include "app/touch.h"
+#include "app/host.h"
 #include "game/game_text.h"
 #include <array>
 #include <atomic>
@@ -35,6 +38,26 @@ class Display {
     app::Key navigate(bool suppress=false);
     std::optional<app::Bindings> pending_controls;
     void block_held(bool include_keyboard=true);
+    // A phone in the hand: no window to size, no keyboard page and buttons on
+    // the glass. The last device used decides whether they show.
+    bool phone=!host::windowed,touching=phone;
+    app::Fingers fingers;
+    app::TouchLayout touch;         // the buttons on screen now
+    unsigned tapped=app::TouchLayout::Nothing;       // by the event in hand
+    bool tap() const {return tapped!=app::TouchLayout::Nothing;}
+    host::Screen screen;
+    std::uint64_t screen_at{};
+    bool screen_read{};
+    // When each of these could last be used. See play_offers().
+    Clock::time_point walking{},inspecting{},exploring{};
+    bool finger(const SDL_Event&);
+    void leave_touch();
+    app::TouchLayout arrange(app::Offers={}) const;
+    bool backdrop();
+    void show_touch(app::Offers);
+    app::Offers playing_offers(bool settled);
+    app::Key pressed_key(const SDL_Event&) const;
+    void place(app::Menu&) const;
     std::unique_ptr<app::Artwork> artwork;
     app::Backend backend{};
     std::unique_ptr<app::ShaderPass> shaders;
@@ -91,6 +114,14 @@ class Display {
     void show();
     bool renderer_event(const SDL_Event&);
     bool drawable();
+    // Android can take the window, and end the program, at any moment.
+    bool background{};              // SDL says that the window is gone
+    std::atomic<bool> aside{};      // standing still until it is back
+    bool left() const {return host::away || background;}
+    void step_aside();
+    void store_choices();
+    std::filesystem::path home;     // where they are kept during play
+    const Options* rules{};
     app::Settings settings;
     app::GameWindows windows;
     bool windows_changed{};
@@ -109,7 +140,7 @@ class Display {
     void stop_audio();
     void resume();
     bool fullscreen(bool on);
-    void borderless();
+    void not_kept();
     bool event(const SDL_Event&);
     bool from_controller(const SDL_Event&) const;
     void draw_menu(app::Menu&,Clock::time_point&);
@@ -117,6 +148,9 @@ class Display {
     app::Intent menu_event(const SDL_Event&,app::Menu&);
     void pause(Options&);
     bool retry(app::Result);
+    bool ask(const char* message,const char* yes,const char* no);
+    bool unread_told{};
+    bool keep(const std::filesystem::path& profile,const app::Settings&);
     void error(const char* pt,const char* en);
     std::atomic<bool> ending{};
     std::array<Stereo,8192> ring{};
@@ -152,6 +186,7 @@ class Display {
     std::array<Mark,32> recent{};
     std::array<Activity,detail_limit> activity{};
     std::uint64_t produced{},since_hold{},sound_ns{};
+    app::Pace pace;                 // written down on a phone only
     void observe_delivery(unsigned rate,Clock::time_point now);
     void report_delivery() const;
     Clock::duration paced{};
@@ -193,12 +228,16 @@ public:
         running=&machine;maps=store;
         if(maps) maps->enable(settings.mapping);
     }
+    // Both outlive the display's last frame.
+    void remember(const std::filesystem::path& profile,const Options& selection) {home=profile;rules=&selection;}
     void reset_trail() {trail={};}
     void observe(unsigned pc) {
         if(settings.mapping) trail.instruction(pc);
     }
     void pause_for_storage() {hold();}
     void map_warning(bool failed);
+    void save_warning(bool playing=true);
+    app::Settings read_choices(const std::filesystem::path& profile);
     void title(Options);
     bool enhanced() const {return settings.enhanced;}
     bool reduce_flashes() const {return settings.reduce_flashes;}

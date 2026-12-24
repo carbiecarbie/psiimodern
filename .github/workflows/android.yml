@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Apart from the Windows checks on purpose: a Windows release never waits for this one.
+name: Android package and Linux saves
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  rom-free:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare pinned components outside Git
+        run: |
+          set -eu
+          python3 -B tools/components.py "$RUNNER_TEMP/inputs" --only Nuked-OPN2 --download
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -O https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz
+          echo "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165  SDL2-2.32.10.tar.gz" | sha256sum -c
+          tar -xf SDL2-2.32.10.tar.gz
+      - name: Saves, settings, digests and text on Linux
+        run: |
+          set -eu
+          cmake -S . -B "$RUNNER_TEMP/linux" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            "-DPSII_INPUTS=$RUNNER_TEMP/inputs" "-DPSII_SDL=$RUNNER_TEMP/SDL2-2.32.10"
+          cmake --build "$RUNNER_TEMP/linux" -j 4
+          ctest --test-dir "$RUNNER_TEMP/linux" --output-on-failure --no-tests=error | tee "$RUNNER_TEMP/linux.log"
+          # Both must have run. A test that disappeared is a failure too.
+          grep -Eq "^ *1/2 Test +#1: platform_tests \.+ +Passed" "$RUNNER_TEMP/linux.log"
+          grep -Eq "^ *2/2 Test +#2: save_tests \.+ +Passed" "$RUNNER_TEMP/linux.log"
+          grep -Fq "100% tests passed, 0 tests failed out of 2" "$RUNNER_TEMP/linux.log"
+      - name: Build and check the unsigned package
+        run: |
+          set -eu
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" > "$RUNNER_TEMP/sdk.log"
+          python3 -B tools/package_android.py build "$RUNNER_TEMP/package" --version 0.0.0-beta.1 \
+            --sdl "$RUNNER_TEMP/SDL2-2.32.10.tar.gz" --inputs "$RUNNER_TEMP/inputs"

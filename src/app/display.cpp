@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/display.h"
+#include "app/host.h"
 #include "app/scenery.h"
-#define WIN32_LEAN_AND_MEAN
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -16,14 +12,6 @@
 
 namespace psii {
 namespace {
-// Windows charges thread CPU in coarse increments. Compare a window
-// of frames, never use it as a deadline or a verdict about contention.
-std::uint64_t producer_cpu() {
-    FILETIME created,exited,kernel,user;
-    if(!GetThreadTimes(GetCurrentThread(),&created,&exited,&kernel,&user)) return 0;
-    auto ticks=[](FILETIME t){return (std::uint64_t(t.dwHighDateTime)<<32)|t.dwLowDateTime;};
-    return ticks(kernel)+ticks(user);
-}
 void check(bool good) {
     if(!good) throw std::runtime_error(std::string("SDL failure: ")+SDL_GetError());
 }
@@ -63,7 +51,7 @@ Display::Display(bool measure):test(measure) {
         const int n=test?1:first_scale();
         if(!test) {window_w=320*n;window_h=224*n;}
         window=SDL_CreateWindow("PSIIModern",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,320*n,224*n,
-                                test?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+                                (test?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE)|(host::windowed?0:SDL_WINDOW_FULLSCREEN_DESKTOP));
         check(window);
         // The UI works in output pixels.
         SDL_SetWindowMinimumSize(window,320,224);
@@ -86,6 +74,7 @@ Display::Display(bool measure):test(measure) {
 void Display::close() {
     if(audio) {
         SDL_CloseAudioDevice(audio);
+        if(host::records) pace.report();
         if(underruns.load() || (test && playing)) report_delivery();
     }
     if(controller) SDL_GameControllerClose(controller);
@@ -99,7 +88,7 @@ bool Display::build(app::Backend kind,bool art) {
     renderer=app::create_renderer(window,kind);
     try {
         check(renderer);
-        borderless(); // SDL can create the window again for OpenGL
+        host::borderless(window); // SDL can create the window again for OpenGL
         texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,224);
         check(texture);
         SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest);
@@ -224,10 +213,37 @@ void Display::show() {
 // crashes on them. Presenting or resizing the window can lose it. Every
 // screen asks here before it draws, whatever else waits in the queue.
 bool Display::drawable() {
+    step_aside();
     SDL_Event e;
     while(renderer && SDL_PeepEvents(&e,1,SDL_GETEVENT,SDL_RENDER_TARGETS_RESET,SDL_RENDER_DEVICE_RESET)>0)
         renderer_event(e);
-    return renderer!=nullptr;
+    // Android already took the drawing context of a program that must end.
+    return renderer && !(phone && quit);
+}
+// Between two pictures, while Android shows something else. The choices go to
+// storage first, because it may end the program without another word. Once the
+// window is gone, SDL sleeps inside its events until there is a new one.
+void Display::step_aside() {
+    if(aside || !left()) return;
+    const auto since=Clock::now();
+    const bool resumes=!held;
+    stop_audio();
+    store_choices();
+    if(host::records) pace.report();
+    aside=true;
+    // Whatever was pressed meanwhile is over. The touch that ends a pause
+    // comes before the news of its end, so look once more after those.
+    for(bool over=false;!quit;) {
+        SDL_Event e;
+        while(SDL_PollEvent(&e)) event(e);
+        if(over && !left()) break;
+        over=!left();
+        if(!over) SDL_Delay(5);
+    }
+    block_held();
+    if(resumes) resume();
+    aside=false;
+    std::cout<<"Away for "<<std::chrono::duration<double>(Clock::now()-since).count()<<" s"<<std::endl;
 }
 bool Display::renderer_event(const SDL_Event& e) {
     if(e.type!=SDL_RENDER_DEVICE_RESET && e.type!=SDL_RENDER_TARGETS_RESET) return false;
@@ -252,7 +268,7 @@ float loudness(unsigned volume) {return volume*volume/10000.f;}
 // After the queue, so nothing waits and the game's own samples stay as they
 // are. A change takes 20 ms, too short to notice and too long to click.
 void Display::amplify(std::span<Stereo> samples) {
-    const float target=loudness(volume.load(std::memory_order_relaxed));
+    const float target=host::away?0:loudness(volume.load(std::memory_order_relaxed));
     if(gain==1 && target==1) return;
     constexpr float step=1.f/(Mixer::rate/50);
     for(auto& s:samples) {
@@ -265,7 +281,15 @@ void Display::amplify(std::span<Stereo> samples) {
 void SDLCALL Display::callback(void* ctx,Uint8* data,int bytes) {
     static_assert(sizeof(Stereo)==4);
     auto& d=*static_cast<Display*>(ctx);
-    const bool draining=d.ending.load();
+    // The sound fades at once, even if the game is busy at that moment, and
+    // what is left in the queue waits for the return.
+    const bool leaving=host::away;
+    if(leaving && !d.gain) {
+        std::memset(data,0,bytes);
+        d.previous_callback={};
+        return;
+    }
+    const bool draining=d.ending.load() || leaving;
     const auto now=Clock::now();
     auto at=d.consumed.load(std::memory_order_relaxed);
     auto available=d.written.load(std::memory_order_acquire)-at;
@@ -302,7 +326,7 @@ void SDLCALL Display::callback(void* ctx,Uint8* data,int bytes) {
 }
 void Display::observe_delivery(unsigned rate,Clock::time_point now) {
     const auto count=underruns.load();
-    const Mark mark{now,paced,producer_cpu(),sound_ns};
+    const Mark mark{now,paced,host::thread_time(),sound_ns};
     const auto frames=std::min<std::uint64_t>(since_hold,recent.size());
     const auto& start=frames ? recent[(since_hold-frames)%recent.size()] : mark;
     ++produced;
@@ -345,7 +369,8 @@ void Display::report_delivery() const {
 
 void Display::enqueue(std::span<const Stereo> samples,unsigned rate) {
     const auto at=written.load(std::memory_order_relaxed);
-    if(at+samples.size()-consumed.load()>ring.size())
+    const auto left=at-consumed.load();
+    if(left+samples.size()>ring.size())
         throw std::runtime_error("Audio ring full");
     for(std::size_t i=0;i<samples.size();i++) ring[(at+i)%ring.size()]=samples[i];
     written.store(at+samples.size(),std::memory_order_release);
@@ -354,13 +379,16 @@ void Display::enqueue(std::span<const Stereo> samples,unsigned rate) {
         playing=true;
     }
     auto before=Clock::now();
-    while(playing && written.load()-consumed.load()>3072) {
+    if(host::records && since_hold)
+        pace.frame(before,rate,double(samples.size())/Mixer::rate,left,underruns.load());
+    while(playing && !host::away && written.load()-consumed.load()>3072) {
         if(Clock::now()-before>std::chrono::seconds(2))
             throw std::runtime_error("Audio device stalled");
         SDL_Delay(1);
     }
     const auto after=Clock::now();
     paced+=after-before;
+    if(host::records) pace.resume(after);
     observe_delivery(rate,after);
 }
 
@@ -503,6 +531,11 @@ bool Display::draw_field(const SDL_Rect& dest) {
 // holds play for a moment. If OpenGL fails the plain picture stays.
 bool Display::choose_3d() {
     if(shaders) return true;
+    if(!host::shaders) {
+        error("As visões 3D e o efeito CRT ainda não funcionam no Android.",
+              "The 3D views and the CRT effect do not work on Android yet.");
+        return false;
+    }
     if(rebuild(true)) return true;
     if(!quit) error(("Não foi possível ligar o 3D e o efeito CRT, que precisam de OpenGL 3.3. A imagem original continua.\n\nMotivo: "+refusal).c_str(),
                     ("The 3D views and the CRT effect need OpenGL 3.3 and could not be turned on. The original picture stays.\n\nReason: "+refusal).c_str());
@@ -514,7 +547,7 @@ void Display::prepare_video(app::Menu& m) {
     if(shaders || !(m.preview_battle || m.preview_field || m.preview_tube!=app::Tube::Off)) return;
     const bool views=(m.preview_battle && !m.battle_3d) || (m.preview_field && !m.field_3d);
     const bool tube=m.preview_tube!=app::Tube::Off && m.preview_tube!=m.tube;
-    if(views || tube?choose_3d():rebuild(true)) return;
+    if(views || tube?choose_3d():!host::shaders || rebuild(true)) return;
     m.preview_battle&=m.battle_3d;
     m.preview_field&=m.field_3d;
     if(tube) m.preview_tube=m.tube;
@@ -523,11 +556,18 @@ void Display::prepare_video(app::Menu& m) {
 std::optional<SDL_Rect> Display::viewport(app::PictureSize size) const {
     int width{},height{};
     if(SDL_GetRendererOutputSize(renderer,&width,&height)) return {};
-    SDL_Rect screen{};
+    if(touching) {
+        const auto free=arrange().picture;
+        auto place=app::picture_area(free.w,free.h,size);
+        place.x+=free.x;
+        place.y+=free.y;
+        return place;
+    }
+    SDL_Rect monitor{};
     if((SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN) &&
-       !SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(window),&screen)) {
-        width=std::min(width,screen.w);
-        height=std::min(height,screen.h);
+       !SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(window),&monitor)) {
+        width=std::min(width,monitor.w);
+        height=std::min(height,monitor.h);
     }
     return app::picture_area(width,height,size);
 }
@@ -595,8 +635,7 @@ bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
     const auto place=viewport();
     if(!place) return false;
     const auto dest=*place;
-    SDL_SetRenderDrawColor(renderer,0,0,0,255);
-    if(SDL_RenderClear(renderer)) return false;
+    if(!backdrop()) return false;
     if(!picture(dest,panes)) return false;
     if(shaders && battle && battle->staged) panes=battle->windowed?&battle->panes:nullptr;
     else if(shaders && field && field->staged) panes=field->windowed?&field->panes:nullptr;
@@ -651,7 +690,50 @@ bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
                 }
         }
     }
+    if(touching) show_touch(playing_offers(settled));
     return true;
+}
+// Black around the picture. Where the buttons are, the color of the panels'
+// own shadow.
+bool Display::backdrop() {
+    if(phone && (!screen_read || presented-screen_at>=60)) {
+        if(auto now=host::screen(window)) screen=std::move(*now);
+        screen_at=presented;
+        screen_read=true;
+    }
+    SDL_SetRenderDrawColor(renderer,0,0,0,255);
+    if(!touching) return !SDL_RenderClear(renderer);
+    const auto free=arrange().picture;
+    SDL_SetRenderDrawColor(renderer,2,5,15,255);
+    if(SDL_RenderClear(renderer)) return false;
+    SDL_SetRenderDrawColor(renderer,0,0,0,255);
+    return !SDL_RenderFillRect(renderer,&free);
+}
+app::TouchLayout Display::arrange(app::Offers offers) const {
+    int w{},h{};
+    SDL_GetRendererOutputSize(renderer,&w,&h);
+    constexpr double largest=1.35/25.4;     // inches, for the unit of a tablet
+    return app::touch_layout(w,h,screen.dpi*largest,screen.holes,std::move(offers));
+}
+void Display::show_touch(app::Offers offers) {
+    if(!touching || !artwork || !renderer) return;
+    touch=arrange(std::move(offers));
+    artwork->touch(renderer,touch,fingers);
+}
+// Between two steps of a walk the game is busy for a moment. Without a short
+// memory the buttons that depend on it would blink.
+app::Offers Display::playing_offers(bool settled) {
+    const auto now=Clock::now();
+    if(settled && running) {
+        const auto& s=running->state();
+        const bool free=app::free_exploration(*running);
+        if(free) walking=now;
+        if(settings.enhanced && text && (free || app::GameWindows::can_inspect(s))) inspecting=now;
+        if(free && maps && maps->active() && app::dungeon(s.word(0xc640))) exploring=now;
+    }
+    const auto recent=[&](Clock::time_point at) {return now-at<std::chrono::milliseconds(300);};
+    return app::play_offers(language,{recent(walking),settings.enhanced,settings.enhanced && recent(inspecting),
+                                      recent(exploring),speed});
 }
 void Display::title(Options options) {
     if(!options.valid()) throw std::logic_error("Invalid window settings");
@@ -712,7 +794,7 @@ void Display::flush(const std::filesystem::path& profile,Options options,bool ru
         next.bindings=*pending_controls;
         pending_controls.reset();
         while(next!=settings) {
-            if(app::write_settings(profile,next)) {
+            if(keep(profile,next)) {
                 settings=next;
                 display_changed=false;
                 break;
@@ -726,7 +808,7 @@ void Display::flush(const std::filesystem::path& profile,Options options,bool ru
         switch_pending.reset();
         if(!quit && !reset && choose_text(next,text)) {
             for(;;) {
-                if(app::write_settings(profile,next)) {
+                if(keep(profile,next)) {
                     text->switch_field(*running,next.edition);
                     settings=next;
                     display_changed=false;
@@ -737,7 +819,7 @@ void Display::flush(const std::filesystem::path& profile,Options options,bool ru
         }
     }
     if(display_changed) {
-        while(!app::write_settings(profile,settings)) {
+        while(!keep(profile,settings)) {
             hold();
             if(!retry(app::Result::Failed)) break;
         }

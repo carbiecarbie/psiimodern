@@ -61,7 +61,7 @@ struct Menu {
     Page page=Page::Setup;
     Focus start,category,row,dialog;
     CartridgeChoice cartridge;
-    Language language=Language::English;
+    Language language=Language::English,draft_language=Language::English;
     Options applied{},draft{};
     unsigned speed=1,draft_speed=1;
     bool expanded{};
@@ -76,6 +76,12 @@ struct Menu {
     Edition edition=Edition::Original,draft_edition=Edition::Original;
     bool reduce_flashes{},preview_flashes{};
     bool fullscreen{},preview{},paused{},pad{},enhanced{},preview_enhanced{};
+    // On a phone there is no window to size, no 3D and no CRT. The buttons of
+    // a gamepad have a page only while one is connected. `touch` means that
+    // the buttons on the glass are showing. They leave this area for the menu.
+    bool phone{},touch{};
+    std::optional<SDL_Rect> area;
+    double dot=1;                       // output pixels in one of a desktop screen
     bool mapping{},draft_mapping{};
     bool battle_3d{},battle_light{},preview_battle{},preview_light{};
     bool field_3d{},preview_field{};
@@ -99,12 +105,16 @@ struct Menu {
     unsigned choice(unsigned index) const {return choice(draft,index);}
     unsigned section() const;           // of the five pages of options
     bool video() const {return section()==1 || section()==2;}
+    bool listed(unsigned index) const {return index!=3 || !phone || connected;}
+    void plug(bool gamepad);
     void applied_page();
 };
 bool free_exploration(const Machine&);
 
 struct Atlas;
 struct WindowDraw;
+struct TouchLayout;
+class Fingers;
 class Artwork {
     SDL_Texture* sheet{};
 public:
@@ -115,5 +125,6 @@ public:
     void windows(SDL_Renderer*,SDL_Texture*,SDL_Rect,std::span<const WindowDraw>) const;
     void map(SDL_Renderer*,const Menu&,const Atlas&,const psii::ConsoleState&) const;
     void draw(SDL_Renderer*,const Menu&,SDL_Texture* game=nullptr) const;
+    void touch(SDL_Renderer*,const TouchLayout&,const Fingers&) const;
 };
 } // namespace psii::app

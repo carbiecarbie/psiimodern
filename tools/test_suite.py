@@ -18,7 +18,7 @@ import coverage as cov
 
 PORTABLE = set("""
 player_link battle_tests field_view_tests drum_synthetic
-control_tests reference_probe reference_checks group_tests replay_faults save_tests video_trial
+control_tests reference_probe reference_checks group_tests replay_faults save_tests platform_tests video_trial
 reference_tools clock_tests bus_tests video_tests processor_tests sound_tests
 main_vectors sound_vectors nmos_signals refresh_signals video_pins sound_signals
 ownership offline_psg_audio offline_audio

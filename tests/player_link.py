@@ -8,6 +8,12 @@ import subprocess
 import sys
 
 
+# Parts of the player that took the place of both processors.
+NATIVE = ('psii::Drums::advance(', 'psii::Machine::dispatch(', 'psii::NativeMain::service_interrupt(',
+          'psii::NativeMain::reload_vectors(', 'psii::execute_routine(', 'psii::SoundWorker::advance(',
+          'psii::Machine::reset_pulse(')
+
+
 def require(ok, error):
     if not ok:
         raise ValueError(error)
@@ -26,7 +32,7 @@ def check_loads(link, build, objs):
                                         'drums', 'sound', 'opn2', 'video')}
     system = set('''crt2u.o crtbegin.o crtend.o default-manifest.o libSDL2.dll.a
         libgcc.a libgcc_s.a libstdc++.dll.a libpthread.dll.a libmingw32.a libmingwex.a
-        libmsvcrt.a libbcrypt.a libkernel32.a libuser32.a libgdi32.a libwinspool.a
+        libmsvcrt.a libkernel32.a libuser32.a libgdi32.a libwinspool.a
         libshell32.a libole32.a liboleaut32.a libuuid.a libcomdlg32.a libadvapi32.a'''.split())
     loads = re.findall(r'^LOAD (.+)$', link, re.M)
     require(libraries <= set(loads), 'Missing player archive')
@@ -47,6 +53,24 @@ def check_loads(link, build, objs):
                 'Unaccounted archive members in '+lib)
 
 
+def references(deps, inputs, symbols):
+    """Traces of either reference processor in headers, compiled inputs and linked symbols."""
+    bad = set()
+    if re.search(r'/(?:moira/|Moira\w*\.h\b|processors\.h\b)', deps, re.I):
+        bad.add('main_headers')
+    if re.search(r'lib(?:main_cpu|moira)\.a\b|/(?:processors|Moira\w*)\.cpp\b|/moira/|\bMOIRA_\w+', inputs, re.I):
+        bad.add('main_inputs')
+    if re.search(r'\b(?:moira::|MainCpu\b|m68k_(?:decode|disasm)|Moira\b)|Machine::original_step\(', symbols, re.I):
+        bad.add('main_symbols')
+    if re.search(r'/(?:z80-from-schematics|phase-tables)/|/(?:z80\w*|phases)\.h\b', deps, re.I):
+        bad.add('headers')
+    if re.search(r'librz80\.a|libprocessors\.a|PSII_REFERENCE_BOARD|phases\.c|sound_cpu\.cpp|z80_fast_', inputs):
+        bad.add('inputs')
+    if re.search(r'\b(?:z80f?_\w+|run_phases|SoundCpu|SoundState)\b', symbols.replace('::z80_event(', '::sound(')):
+        bad.add('symbols')
+    return bad
+
+
 def audit(nm, ninja, path):
     build = path.parent
     name = path.stem
@@ -59,25 +83,10 @@ def audit(nm, ninja, path):
     symbols = capture(nm, '-C', path)
     link = (build/(name+'.map')).read_text(errors='replace').replace('\\', '/')
     require(symbols and link and name+'.exe' in link, 'Missing binary identity')
-    bad = set()
-    if re.search(r'/(?:moira/|Moira\w*\.h\b|processors\.h\b)', deps, re.I):
-        bad.add('main_headers')
-    if re.search(r'lib(?:main_cpu|moira)\.a\b|/(?:processors|Moira\w*)\.cpp\b|/moira/|\bMOIRA_\w+', commands+link, re.I):
-        bad.add('main_inputs')
-    if re.search(r'\b(?:moira::|MainCpu\b|m68k_(?:decode|disasm)|Moira\b)|Machine::original_step\(', symbols, re.I):
-        bad.add('main_symbols')
-    if re.search(r'/(?:z80-from-schematics|phase-tables)/|/(?:z80\w*|phases)\.h\b', deps, re.I):
-        bad.add('headers')
-    if re.search(r'librz80\.a|libprocessors\.a|PSII_REFERENCE_BOARD|phases\.c|sound_cpu\.cpp|z80_fast_', commands+link):
-        bad.add('inputs')
-    if re.search(r'\b(?:z80f?_\w+|run_phases|SoundCpu|SoundState)\b', symbols.replace('::z80_event(', '::sound(')):
-        bad.add('symbols')
+    bad = references(deps, commands+link, symbols)
     if not bad:
         check_loads(link, build, objs)
-        for marker in ('psii::Drums::advance(', 'psii::Machine::dispatch(',
-                       'psii::NativeMain::service_interrupt(', 'psii::NativeMain::reload_vectors(',
-                       'psii::execute_routine(',
-                       'psii::SoundWorker::advance(', 'psii::Machine::reset_pulse('):
+        for marker in NATIVE:
             require(marker in symbols, 'Missing path '+marker)
         require('libdrums.a' in link and 'libplayer_console.a' in link, 'Missing native board')
     record = {label: sha256(data).hexdigest() for label, data in (

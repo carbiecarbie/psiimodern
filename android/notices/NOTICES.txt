@@ -1,0 +1,47 @@
+PSIIModern for Android
+
+PSIIModern is an independent fan project. It has no affiliation with SEGA.
+Phantasy Star II, its story and original game material belong to SEGA and
+the respective rights holders. No cartridge image is included. The game
+reads graphics, maps, music and other data from your US/Europe cartridge.
+
+Project source and licence
+
+PSIIModern and its adaptation of the PSModern programmable sound
+generator are distributed under GNU GPL version 3 or later, without
+warranty. See LICENSE.txt. The code licence does not grant rights to
+the original game's story or other third-party material.
+
+https://github.com/carbiecarbie/psiimodern
+https://github.com/carbiecarbie/psmodern
+
+The source of each published version, with build instructions and
+editable launcher artwork, is on the page it was published on.
+https://github.com/carbiecarbie/psiimodern/releases
+
+Libraries and licence files
+
+Nuked-OPN2 by Alexey Khokholov (Nuke.YKT), 2017-2022
+https://github.com/nukeykt/Nuked-OPN2/tree/335747d78cb0abbc3b55b004e62dad9763140115
+Statically linked into libmain.so. GNU LGPL version 2.1 or later.
+See licenses/Nuked-OPN2-LGPL.txt. You may modify the library and
+reverse engineer the combined work to debug those modifications.
+Instructions to rebuild with your own modified copy are in
+docs/build.md in the source.
+
+libSDL2.so and its Java classes. SDL 2.32.10, Sam Lantinga and contributors
+https://libsdl.org/
+zlib licence. See licenses/SDL2.txt.
+
+libc++_shared.so and the compiler's support code. LLVM, from the
+Android NDK 28.2.13676358
+https://developer.android.com/ndk
+Apache License 2.0 with LLVM Exceptions, and the other notices of that
+toolchain. See licenses/Android-NDK.txt.
+
+The launcher uses Latin faces from Fontsource, under the
+SIL Open Font License 1.1. See the copyright and licence for each face.
+Jersey 20 400          licenses/jersey-20-LICENSE.txt
+Cinzel Decorative 900  licenses/cinzel-decorative-LICENSE.txt
+Cinzel 700             licenses/cinzel-LICENSE.txt
+IBM Plex Mono 500      licenses/ibm-plex-mono-LICENSE.txt

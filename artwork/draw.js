@@ -545,7 +545,13 @@ async function render() {
   shade.addColorStop(1, "#030b3200");
   box(0, 0, 860, 548, shade);
   g.drawImage(stage, 0, 448, 758, 161, 56, 185, 758, 161);
+  const icons = androidIcon.files();
+  for (const [folder, name, picture] of icons) {
+    picture.title = folder + "/" + name;
+    document.querySelector("#icons").append(picture);
+  }
   for (const [id, action] of [
+    ["icon", () => icons.forEach(([, name, c]) => c.toBlob((b) => download(b, name)))],
     ["bmp", () => download(sheetBitmap(), "r4.bmp")],
     ["png", () => banner.toBlob((b) => download(b, "PSIIModern.png"))],
   ]) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/display.h"
+#include "app/play.h"
 #include "app/playback.h"
 #include "app/replay.h"
 #include "app/preferences.h"
@@ -56,7 +57,7 @@ struct Session final : Output {
         delivered+=pending.size();
         pending.clear();
         const auto before=selection;
-        auto buttons=display?display->poll(selection,&m):0;
+        auto buttons=display?display->poll(selection,replay?nullptr:&m):0;
         if(display) {
             if(mixed) {
                 constexpr unsigned cycle[]{4,1,2,4,2,1};
@@ -115,14 +116,20 @@ struct Session final : Output {
 };
 }
 
-int wmain(int argc,wchar_t** argv) try {
-    const bool playback=argc==4 || (argc==6 && std::wstring_view(argv[4])==L"--initial");
-    const auto mode=playback?std::wstring_view(argv[1]):std::wstring_view{};
-    const bool mixed=mode==L"--benchmark-mixed";
-    const unsigned rate=mode==L"--benchmark-2"?2:mode==L"--benchmark-4" || mixed?4:1;
-    const bool test=mode==L"--benchmark" || rate>1;
-    const bool headless=playback && std::wstring_view(argv[1])==L"--headless";
-    if(argc!=1 && argc!=2 && !test && !headless) {
+int psii::app::play(std::span<const std::filesystem::path> argv) try {
+    const auto argc=argv.size();
+    const bool playback=argc==4 || (argc==6 && argv[4]=="--initial");
+    const auto mode=playback?argv[1]:std::filesystem::path{};
+    const bool mixed=mode=="--benchmark-mixed";
+    const unsigned rate=mode=="--benchmark-2"?2:mode=="--benchmark-4" || mixed?4:1;
+    const bool test=mode=="--benchmark" || rate>1;
+    const bool headless=mode=="--headless";
+#ifdef PSII_TRIAL
+    const bool watching=mode=="--watch";
+#else
+    constexpr bool watching=false;
+#endif
+    if(argc!=1 && argc!=2 && !test && !headless && !watching) {
         std::cerr<<"Usage: psiimodern [CARTRIDGE] or psiimodern [--headless|--benchmark|--benchmark-2|--benchmark-4|--benchmark-mixed] CARTRIDGE RECORDING [--initial SAVE]\n";
         return 2;
     }
@@ -135,10 +142,21 @@ int wmain(int argc,wchar_t** argv) try {
         if(!rom) return 0;
     } else rom=Cartridge::load(argv[argc==2?1:2]);
     auto save=blank_save();
-    if(test || headless) {
+    if(test || headless || watching) {
         if(argc==6) save=Replay::initial(argv[5]);
         host.replay=Replay::load(argv[3],save,rom->id());
         host.selection=host.replay->options_at(0);
+#ifdef PSII_TRIAL
+        if(watching) {
+            host.display=std::make_unique<Display>(false);
+            Settings choices;
+            choices.size=PictureSize::Fit;
+            choices.enhanced=watch.enhanced;
+            choices.speed=watch.rate;
+            choices.gameplay=host.selection;
+            host.display->configure(choices);
+        }
+#endif
     } else {
         host.profile=SaveStore::standard();
         try {
@@ -150,9 +168,10 @@ int wmain(int argc,wchar_t** argv) try {
         // Another launcher may have finished a write between validation and
         // the exclusive lock. Keep the locked settings for later toggles.
         if(!host.display) host.display=std::make_unique<Display>(false);
-        const auto profile=app::read_profile(host.profile);
+        const auto profile=host.display->read_choices(host.profile);
         host.display->configure(profile);
         host.selection=*profile.gameplay;
+        if(host.store->unconfirmed()) host.display->save_warning(false);
         save=host.store->image();
         if(host.store->used_backup()) std::cout<<"Restored the last good save from backup.\n";
     }
@@ -160,15 +179,18 @@ int wmain(int argc,wchar_t** argv) try {
         host.display=std::make_unique<Display>(test);
     }
     GameText text(std::move(*rom));
-    if(host.store && !host.display->start_text(text,host.profile)) return 0;
+    if((host.store || watching) && !host.display->start_text(text,host.profile)) return 0;
     auto machine=std::make_unique<Machine>(text.cartridge(),save,host);
-    if(host.store) host.display->bind(*machine,&host.store->maps);
+    if(host.store || watching) host.display->bind(*machine,host.store?&host.store->maps:nullptr);
     host.mixed=mixed;
     if(test) host.display->speed=rate;
     if(host.display) host.playback.select(0,host.display->speed);
     machine->pipeline(nullptr,host.display ? host.display->sound_config() : WorkerConfig{});
     machine->options(host.selection);
-    if(host.store) host.display->title(host.selection);
+    if(host.store) {
+        host.display->title(host.selection);
+        host.display->remember(host.profile,host.selection);
+    }
     if(host.replay) machine->buttons(host.replay->at(0));
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
@@ -177,6 +199,7 @@ int wmain(int argc,wchar_t** argv) try {
         if(text.translation()) text.before(*machine);
         machine->step();
         if(host.store) {
+            if(host.map_notice && host.store->unconfirmed()) host.display->save_warning();
             auto pc=machine->instruction();
             if(pc>=0x6fc2 && pc<=0x7110) host.display->observe(pc);
             if(host.map_notice || host.display->needs_flush()) {
@@ -211,10 +234,11 @@ int wmain(int argc,wchar_t** argv) try {
            (mixed && (!host.spans[2] || !host.spans[4] || !host.spans[1])))
             throw std::runtime_error("Missing accelerated playback");
     }
-    if(test) host.display->finish(host.frames,host.delivered,duration,rate>1);
+    if(test || watching) host.display->finish(host.frames,host.delivered,duration,rate>1);
     if(host.replay && host.frames!=host.replay->limit) throw std::runtime_error("Replay interrupted");
     if(headless) std::cout<<"Outputs "<<sha256(host.pictures)<<' '<<sha256(host.audio)
                           <<' '<<sha256(final->state.image)<<'\n';
+    if(watching) std::cout<<"Save "<<sha256(final->state.image)<<'\n';
     std::cout<<host.frames<<" frames, "<<host.picture<<" enabled H40 frames, "<<host.combat
              <<" combat frames, "<<host.messages<<" combat messages, "<<host.field_after
              <<" field frames after combat, "<<host.audible<<" nonzero samples, "<<duration<<" s\n";

@@ -4,6 +4,8 @@
 
 **[Download for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip)** · [Player guide](docs/play.md) · [What's new in 1.1](docs/release.md)
 
+**[Download for Android (beta)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.1/PSIIModern-1.2.0-beta.1-Android-arm64.apk)** · [Android guide](docs/android.md)
+
 Play **Phantasy Star II** on Windows, from Rolf’s dream to the end of the adventure. In version 1.1, you can **battle and explore in 3D** with the original Mega Drive and Genesis artwork.
 
 In battle, the camera follows the action as you attack. As you explore, buildings in Paseo and dungeon walls rise from the map and cast shadows. The rules, pace and music stay the same.
@@ -11,6 +13,8 @@ In battle, the camera follows the action as you attack. As you explore, building
 The download includes a **new Brazilian Portuguese translation from Japanese**. [See how to turn it on (20-second video)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Portuguese.mp4).
 
 You’ll need your own **US/Europe ROM** (first release or Rev A), unmodified and uncompressed. The translation works with either release.
+
+The **Android beta** has touch buttons and the original picture. The 3D views and the CRT effect are only on Windows for now.
 
 [Battles in 3D](docs/play.md#battles-in-3d) · [Exploration in 3D](docs/play.md#exploration-in-3d)
 
@@ -40,7 +44,7 @@ The game starts with the original settings. Open **Options** before playing or p
 - **Game speed.** Tap **Tab** to cycle through 1×, 2× and 4×. The music keeps its usual tempo.
 - **Battles.** Adjust random encounters, experience and mesetas separately. Story battles still happen.
 - **Picture and sound.** Choose the picture size, the CRT effect and the volume.
-- **Read in Portuguese.** Under **Text**, choose **PT-BR · From Japanese** and open the file in `translations`. The [TecToy edition](docs/play.md#languages) is also supported.
+- **Read in Portuguese.** Under **Options → Language** (**Text** up to version 1.1.1), choose **PT-BR · From Japanese** as the game text and open the file in `translations`. The [TecToy edition](docs/play.md#languages) is also supported.
 
 [See the controls, save location and all settings](docs/play.md) · [Download the 1.0.0 trailer (MP4)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.0.0/PSIIModern-Trailer-EN.mp4)
 

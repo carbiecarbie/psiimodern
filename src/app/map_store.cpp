@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/map_store.h"
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "app/platform.h"
 #include <algorithm>
 #include <fstream>
 #include <set>
 #include <stdexcept>
+#include <utility>
 
 namespace psii {
 namespace {
@@ -17,7 +17,7 @@ struct Entry {
     bool operator==(const Entry&) const = default;
 };
 using Table=std::array<Entry,4>;
-using Identity=std::array<unsigned,3>;
+using platform::Identity,platform::identity;
 const Map empty=std::make_shared<const Discoveries>();
 std::string digest(const Image& bytes,unsigned slot) {
     return sha256(std::span(bytes).subspan(slot*1024,1024));
@@ -25,16 +25,6 @@ std::string digest(const Image& bytes,unsigned slot) {
 bool paired(const Image& image,unsigned slot) {
     const auto base=image.begin()+1024*slot;
     return valid_slot(image,slot) && std::equal(base,base+1024,base+4096);
-}
-Identity identity(const fs::path& path) {
-    HANDLE f=CreateFileW(path.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-                         nullptr,OPEN_EXISTING,0,nullptr);
-    if(f==INVALID_HANDLE_VALUE) return {};
-    BY_HANDLE_FILE_INFORMATION i{};
-    const bool ok=GetFileInformationByHandle(f,&i);
-    CloseHandle(f);
-    if(!ok || (!i.nFileIndexHigh && !i.nFileIndexLow)) return {};
-    return {i.dwVolumeSerialNumber,i.nFileIndexHigh,i.nFileIndexLow};
 }
 void require(bool ok) { if(!ok) throw std::runtime_error("Invalid map metadata"); }
 
@@ -123,8 +113,8 @@ struct Journal {
     fs::path file,cartridge;
     Table current,next;
     Identity pending{};
-    bool prepared{};
-    bool save(MapStore::Hook fault,MapStore::Stage stage,Identity id={}) const {
+    bool prepared{},unsure{};
+    bool save(MapStore::Hook fault,MapStore::Stage stage,Identity id={}) {
         if(fault && fault(stage)) return false;
         Codec stream;
         stream.word(0x014d3250);
@@ -135,14 +125,16 @@ struct Journal {
         auto hash=sha256(b);
         b.insert(b.end(),hash.begin(),hash.end());
         auto tmp=file;
-        tmp+=L".tmp-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64());
-        HANDLE f=CreateFileW(tmp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
-        if(f==INVALID_HANDLE_VALUE) return false;
-        DWORD written=0;
-        bool ok=WriteFile(f,b.data(),DWORD(b.size()),&written,nullptr) && written==b.size() && FlushFileBuffers(f);
-        if(CloseHandle(f) && ok && MoveFileExW(tmp.c_str(),file.c_str(),
-                         MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) return true;
-        DeleteFileW(tmp.c_str());
+        tmp+=".tmp-"+std::to_string(platform::process())+"-"+std::to_string(platform::ticks());
+        platform::File f;
+        if(f.create(tmp)!=platform::File::Made::Yes) return false;
+        const bool ok=f.write(b.data(),b.size()) && f.flush();
+        if(f.close() && ok) {
+            const auto placed=platform::replace(tmp,file);
+            unsure=placed==platform::Replaced::Unconfirmed;
+            if(placed!=platform::Replaced::No) return true;
+        }
+        platform::remove(tmp);
         return false;
     }
     void read() {
@@ -320,6 +312,7 @@ bool MapStore::warning() {
     data->warn=data->lost=false;
     return w;
 }
+bool MapStore::unconfirmed() {return std::exchange(data->main.unsure,false);}
 bool MapStore::has_metadata() const {return data->enabled();}
 bool MapStore::write_failed() const {return data->lost;}
 

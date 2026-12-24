@@ -64,6 +64,38 @@ cmake --build build-fm --target psiimodern --parallel 5
 
 The second build prints the selected source path. Its executable and DLLs live under `build-fm\player`. Changes to the library may change the sound, timing or compatibility. The verification results for the distributed player apply to the original library.
 
+## Build the Android package
+
+The [package script](../tools/package_android.py) needs Python 3.11 or later, JDK 21, Git and the Android SDK with `platforms;android-36`, `build-tools;36.0.0`, `ndk;28.2.13676358` and `cmake;3.22.1`. Download [SDL2-2.32.10.tar.gz](https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz) and set `$inputs` as [above](#prepare-the-source). The script checks the SDL file, copies the committed source to a new folder outside the repository and builds there.
+
+```powershell
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+python -B tools/package_android.py build C:\psii-package --version 1.2.0-beta.1 --sdl C:\Downloads\SDL2-2.32.10.tar.gz --inputs "$inputs"
+```
+
+It then checks the package: the exact list of files, permissions, version, licences, 16 KiB pages and the absence of both reference processors, keys and folders of your computer. Add `--cartridge` with a ROM to prove that none of its data is inside. A phone only installs a signed package. Create a key once with `keytool`, which comes with the JDK, and keep it outside the repository. The script never sees its password. Android's own tool asks for it.
+
+```powershell
+python -B tools/package_android.py sign C:\psii-package --key C:\keys\my-key.p12
+```
+
+Android accepts an update only with the same key. Yours is not the project's, so uninstall the published app first. [That deletes its saves](android.md#saves).
+
+### With your own Nuked-OPN2
+
+Make the copy described in [the section above](#link-your-own-version-of-nuked-opn2), then run Gradle yourself. `PSII_SDL` is the folder extracted from the SDL archive. Sign the result with `apksigner` from the build tools.
+
+```powershell
+$env:PSII_SDL = 'C:\SDL2-2.32.10'
+$env:PSII_INPUTS = $inputs
+$env:PSII_FM_SOURCE = $fm
+$env:PSII_ANDROID_BUILD = 'C:\psii-android'
+cd android
+.\gradlew assembleRelease
+```
+
 ## Launcher artwork
 
 Open [artwork/index.html](../artwork/index.html) locally in a Chromium-based browser. It draws the skyline, planets, logo, icons and text atlas from the included source and font files. Use **Save r4.bmp** to export the sheet. Text rasterization and color rounding can differ between browsers. Compare the output with the [shipped bitmap](../src/app/art/r4.bmp) before replacing it. If you change the glyphs, check the widths in [artwork.cpp](../src/app/artwork.cpp) and rebuild.
+
+**Save Android icon** exports the icon of the Android player. Its three files belong in the `drawable-nodpi` and `mipmap-xxxhdpi` folders of [the Android resources](../android/src/main/res).

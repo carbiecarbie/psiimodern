@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/r4.h"
 #include "app/dungeon.h"
+#include "app/touch.h"
 #include "app/windows.h"
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,11 @@ namespace {
 // Offline application artwork and glyphs. No cartridge pixels or font service.
 // Build with the project's GCC toolchain. The replay path never decodes this.
 constexpr unsigned char atlas[]{
+#ifdef PSII_ARTWORK
+#include PSII_ARTWORK // the same bytes, for a compiler without #embed
+#else
 #embed "art/r4.bmp"
+#endif
 };
 using Color=unsigned;
 using Text=std::string_view;
@@ -56,6 +61,25 @@ struct Canvas {
     double scale{},ox{},oy{};
     double narrow=1;                // width of a pixel against its height
     Text t(Text pt,Text en) const {return m.language==Language::Portuguese?pt:en;}
+    // The names of the inputs that confirm, go back and change the language.
+    Text confirm() const {return m.touch?"C":m.pad?"A":"Enter";}
+    Text cancel() const {return m.touch || m.pad?"B":"Esc";}
+    Text other() const {return m.touch?"A":m.pad?"Y":"L";}
+    // The whole window, or the part that the buttons on the glass leave.
+    bool begin() {
+        SDL_GetRendererOutputSize(r,&w,&h);
+        SDL_SetRenderDrawColor(r,2,6,21,255);
+        if(!m.area) {
+            if(w>0 && h>0) SDL_RenderClear(r);
+        } else {
+            w=m.area->w;h=m.area->h;
+            SDL_RenderSetViewport(r,&*m.area);
+            const SDL_Rect all{0,0,w,h};
+            SDL_RenderFillRect(r,&all);
+        }
+        return w>0 && h>0;
+    }
+    void end() {if(m.area) SDL_RenderSetViewport(r,nullptr);}
     SDL_Rect rect(double x,double y,double dx,double dy) const {
         const double across=scale*narrow;
         int l=std::lround(ox+x*across),top=std::lround(oy+y*scale);
@@ -163,7 +187,119 @@ struct Canvas {
     void map(const Atlas&,const ConsoleState&);
     void restore();
     void draw();
+    // The buttons on the glass, in output pixels.
+    using Outline=std::vector<SDL_FPoint>;
+    void solid(const Outline&,Color top,Color bottom);
+    void face(const SDL_FRect&,double cut,double unit,bool lit,bool main,double strength);
+    void name(Text,double x,double y,double size,double room,Color);
+    void touch(const TouchLayout&,const Fingers&);
 };
+// A convex shape or a cross, shaded from top to bottom.
+void Canvas::solid(const Outline& points,Color top,Color bottom) {
+    const auto [low,high]=std::minmax_element(points.begin(),points.end(),[](auto a,auto b) {return a.y<b.y;});
+    const auto [left,right]=std::minmax_element(points.begin(),points.end(),[](auto a,auto b) {return a.x<b.x;});
+    const float y0=low->y,span=std::max(1.f,high->y-low->y);
+    std::vector<SDL_Vertex> vertices;
+    const auto add=[&](SDL_FPoint p) {
+        const float k=(p.y-y0)/span;
+        const auto a=rgb(top),b=rgb(bottom);
+        const auto mix=[&](Uint8 u,Uint8 v) {return Uint8(std::lround(u+(v-u)*k));};
+        vertices.push_back({p,{mix(a.r,b.r),mix(a.g,b.g),mix(a.b,b.b),255},{}});
+    };
+    add({(left->x+right->x)/2,(low->y+high->y)/2});
+    for(auto& p:points) add(p);
+    // SDL's software drawing takes a diamond cut at its middle for two squares.
+    std::vector<int> order{1,2,3,1,3,4};
+    if(points.size()!=4) {
+        order.clear();
+        for(int i=0,n=int(points.size());i<n;++i) order.insert(order.end(),{0,1+i,1+(i+1)%n});
+    }
+    SDL_RenderGeometry(r,nullptr,vertices.data(),int(vertices.size()),order.data(),int(order.size()));
+}
+namespace {
+constexpr Color night=0x02050f;     // around the picture, see Display::backdrop
+Color blend(Color c,double k) {     // toward the night
+    Color result=0;
+    for(int s:{16,8,0}) {
+        const int a=int(night>>s)&255,b=int(c>>s)&255;
+        result|=Color(std::lround(a+(b-a)*k))<<s;
+    }
+    return result;
+}
+// Smaller by `in` on every side.
+std::vector<SDL_FPoint> octagon(SDL_FRect b,double cut,double in=0,double dy=0) {
+    const float c=float(std::max(0.,cut-.586*in)),i=float(in);
+    const float l=b.x+i,t=b.y+i+float(dy),r=b.x+b.w-i,d=b.y+b.h-i+float(dy);
+    return {{l+c,t},{r-c,t},{r,t+c},{r,d-c},{r-c,d},{l+c,d},{l,d-c},{l,t+c}};
+}
+std::vector<SDL_FPoint> cross(SDL_FRect b,double cut,double in=0,double dy=0) {
+    const float s=b.w-2*float(in),arm=b.w/3-2*float(in),c=float(std::max(0.,cut-.586*in));
+    const float x=b.x+float(in),y=b.y+float(in+dy),a=(s-arm)/2,e=a+arm;
+    std::vector<SDL_FPoint> p{{a+c,0},{e-c,0},{e,c},{e,a},{s-c,a},{s,a+c},{s,e-c},{s-c,e},{e,e},{e,s-c},
+                              {e-c,s},{a+c,s},{a,s-c},{a,e},{c,e},{0,e-c},{0,a+c},{c,a},{a,a},{a,c}};
+    for(auto& q:p) {q.x+=x;q.y+=y;}
+    return p;
+}
+}
+void Canvas::face(const SDL_FRect& at,double cut,double u,bool lit,bool main,double strength) {
+    const double edge=(main?.42:.3)*u;
+    if(!lit) solid(octagon(at,cut,0,.75*u),blend(0x010410,strength),blend(0x010410,strength));
+    solid(octagon(at,cut,-edge/2),blend(lit?white:main?cyan:0x5384b9,strength),blend(lit?white:main?cyan:0x5384b9,strength));
+    solid(octagon(at,cut,edge/2),blend(lit?cyan:0x0f3c74,strength),blend(lit?cyan:0x071839,strength));
+}
+// The letters of the atlas have square pixels. Keep them sharp when large.
+void Canvas::name(Text s,double x,double y,double size,double room,Color c) {
+    if(const double wide=measure(s,size);wide>room) size*=room/wide;
+    text(s,x,y,size,c,room+1,1);
+}
+void Canvas::touch(const TouchLayout& l,const Fingers& fingers) {
+    scale=1;
+    const double u=l.unit;
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(art,u>12?SDL_ScaleModeNearest:SDL_ScaleModeLinear);
+    const auto& p=l.pad;
+    const double cut=1.7*u,edge=.3*u;
+    solid(cross(p,cut,0,.75*u),0x010410,0x010410);
+    solid(cross(p,cut,-edge/2),0x5384b9,0x5384b9);
+    solid(cross(p,cut,edge/2),0x0f3c74,0x071839);
+    const float a=p.w/3,mx=p.x+p.w/2,my=p.y+p.h/2;
+    constexpr int ways[][2]{{0,-1},{0,1},{-1,0},{1,0}};
+    for(int i=0;i<4;++i) {
+        const float dx=float(ways[i][0]),dy=float(ways[i][1]);
+        const bool lit=fingers.direction()&(1u<<i);
+        // Along the arm and across it, from the middle of the pad.
+        const auto at=[&](double along,double side) {
+            return SDL_FPoint{mx+float(dx*along-dy*side),my+float(dy*along+dx*side)};
+        };
+        if(lit) {
+            const double in=edge/2,far=1.5*a-in,half=a/2-in,c=cut-.586*in;
+            solid({at(a/2,-half),at(far-c,-half),at(far,-half+c),at(far,half-c),at(far-c,half),at(a/2,half)},cyan,cyan);
+        }
+        const double k=a*.2;
+        solid({at(a+k,0),at(a-k*.8,k*1.1),at(a-k*.8,-k*1.1)},lit?ink:white,lit?ink:white);
+    }
+    for(auto [size,color]:{std::pair{.24,cyan},{.17,Color(0x071c3e)},{.09,cyan}}) {
+        const float d=float(a*size);
+        solid({{mx-d,my},{mx,my-d},{mx+d,my},{mx,my+d}},color,color);
+    }
+    for(unsigned key=AKey;key<TouchCount;++key) {
+        const auto& offer=l.offers[key];
+        if(!offer.shown) continue;
+        const auto& b=l.at[key];
+        const bool letter=key<=CKey,main=key==CKey,lit=fingers.held(key) && !offer.off;
+        const double strength=offer.off?.34:1;
+        face(b,letter?b.w*.27:cut,u,lit,main && !offer.off,strength);
+        const double x=b.x+b.w/2,y=b.y+b.h/2;
+        const Color words=blend(lit?ink:white,strength);
+        if(!letter) {name(offer.text,x,y,3.7*u,b.w-1.6*u,words);continue;}
+        const bool caption=!offer.text.empty();
+        constexpr Text letters[]{"A","B","C"};
+        name(letters[key-AKey],x,y-(caption?b.h*.15:0),b.w*(caption?.58:.74),b.w,
+             blend(lit?ink:main?cyan:white,strength));
+        if(caption) name(offer.text,x,y+b.h*.2,b.w*.245,b.w*.8,words);
+    }
+    SDL_SetTextureScaleMode(art,SDL_ScaleModeLinear);
+}
 void Canvas::start() {
     const auto& s=start_strings(m.language);
     const bool ready=m.page==Page::Start,bad=m.page==Page::Rejected;
@@ -211,9 +347,10 @@ void Canvas::start() {
         Text title=bad?t("ARQUIVO INCOMPATÍVEL","FILE NOT ACCEPTED"):t("PRIMEIRO ACESSO","FIRST LAUNCH");
         Text choose=bad?t("Escolher outro arquivo","Choose another file"):s.select_rom;
         note=bad?t("Nenhum save foi aberto ou alterado.","No saves were opened or changed."):
+        m.phone?t("A ROM será copiada.","The ROM will be copied."):
                  t("O caminho da ROM será lembrado.","The ROM path will be remembered.");
         if(bad && m.cartridge.problem==Problem::Brazilian)
-            note=t("Depois, use Opções > Texto para a TecToy.","Then use Options > Text for TecToy.");
+            note=t("Depois, use Opções > Idioma para a TecToy.","Then use Options > Language for TecToy.");
         go=t("Escolher","Choose");
         if(small) {
             panel(8,51,304,122);tab(17,51,title,bad?211:167);
@@ -237,15 +374,16 @@ void Canvas::start() {
     if(small) {
         box(0,183,320,41,0x041331);
         text(ready?t("Cartucho verificado","Cartridge verified"):note,10,195,16,ready?cyan:ice,156);
-        text(ready?edition:std::string(m.pad?"B  ":"Esc  ")+std::string(back),10,213,16,ice,150);
-        text(std::string(m.pad?"A  ":"Enter  ")+std::string(go),309,195,16,white,135,2);
-        text(std::string(m.pad?"Y  ":"L  ")+std::string(s.language),309,213,16,cyan,143,2);
+        if(ready || !m.touch || previous)
+            text(ready?edition:std::string(cancel())+"  "+std::string(back),10,213,16,ice,150);
+        text(std::string(confirm())+"  "+std::string(go),309,195,16,white,135,2);
+        text(std::string(other())+"  "+std::string(s.language),309,213,16,cyan,143,2);
     } else {
         box(0,420,796,28,0x020719);box(0,420,796,1,0x315886);
         text(note,44,435,17,ice,312);
-        hint(376,435,m.pad?"Y":"L",s.language,163);
-        hint(552,435,m.pad?"A":"Enter",ready?t("Abrir","Open"):go,118);
-        hint(685,435,m.pad?"B":"Esc",back,97);
+        hint(376,435,other(),s.language,163);
+        hint(552,435,confirm(),ready?t("Abrir","Open"):go,118);
+        if(!m.touch || previous) hint(685,435,cancel(),back,97);
     }
 }
 void Canvas::controls() {
@@ -279,19 +417,20 @@ void Canvas::controls() {
     const auto& map=m.edited.device(pad);
     const unsigned row=m.action(m.row.selected());
     const double mid=small?160:482, left=small?14:214, right=2*mid-left;
-    const auto enter=m.pad?"A":"Enter",esc=m.pad?"B":"Esc";
+    const auto enter=confirm(),esc=cancel();
     const auto device=pad?t("Controle","Gamepad"):t("Teclado","Keyboard");
     std::string help;
-    Text detail=t("Voltar descarta as alterações nos dois dispositivos.","Back discards changes on both devices.");
+    Text detail=m.phone?t("Voltar descarta as alterações.","Back discards changes."):
+        t("Voltar descarta as alterações nos dois dispositivos.","Back discards changes on both devices.");
     Text command=t("Alterar","Change");
     if(list) {
         command=t("Abrir","Open");
-        help=std::string(actions[8])+"   "+name(false,m.bindings.keyboard[8])+"  /  "+name(true,m.bindings.controller[8]);
+        help=std::string(actions[8])+"   "+(m.phone?"":name(false,m.bindings.keyboard[8])+"  /  ")+name(true,m.bindings.controller[8]);
         detail=t("A navegação nos menus continua igual.","Menu navigation stays the same.");
         if(!small) {
             text(actions[8],mid,92,25,white,460,1);
-            for(bool p:{false,true}) {
-                const int x=p?610:354;
+            for(bool p:{false,true}) if(p || !m.phone) {
+                const int x=m.phone?482:p?610:354;
                 text(p?t("Controle","Gamepad"):t("Teclado","Keyboard"),x,146,20,ice,230,1);
                 pill(x-96,185,192,name(p,m.bindings.device(p)[8]),true);
             }
@@ -318,13 +457,13 @@ void Canvas::controls() {
         text(std::to_string(int(std::ceil(m.capture_time)))+" s",mid,small?125:223,22,ice,100,1);
         text(m.reserved?t("Entrada indisponível. Tente outra.","Unavailable input. Try another."):
              t("Aguarde para cancelar.","Wait to cancel."),left,small?190:355,17,m.reserved?warning:ice,290);
-        hint(left,small?211:393,"Esc",t("Cancelar","Cancel"),146);
+        if(m.touch || !m.phone) hint(left,small?211:393,m.touch?"B":"Esc",t("Cancelar","Cancel"),146);
         return;
     } else {
         const unsigned visible=small?5:10;
         const auto position=m.row.selected();
         const unsigned first=std::clamp(int(position)-int(visible/2),0,int(m.control_count()-visible));
-        if(small) text("<   "+std::string(device)+"   >",mid,39,18,cyan,200,1);
+        if(small) text(m.phone?std::string(t("Botões do controle","Gamepad buttons")):"<   "+std::string(device)+"   >",mid,39,18,cyan,200,1);
         for(unsigned j=first;j<first+visible;++j) {
             const auto i=m.action(j);
             const int y=(small?63:62)+(j-first)*(small?23:26);
@@ -338,7 +477,7 @@ void Canvas::controls() {
                 if(!small) text(t("Direcional + analógico esq.","D-pad + left stick"),636,y,17,ice,208,1);
             } else if(i<BindingCount) {
                 for(bool p:{false,true}) {
-                    if(small && p!=pad) continue;
+                    if((small || m.phone) && p!=pad) continue;
                     const auto code=m.edited.device(p)[i];
                     const auto label=name(p,code);
                     if(small) text(label,right-8,y,17,active?cyan:white,132,2);
@@ -355,13 +494,16 @@ void Canvas::controls() {
         if(row==Menu::ApplyDevice) command=t("Aplicar","Apply");
         if(row==Menu::RestoreDevice) command=t("Restaurar","Restore");
         help=row==WindowsKey?t("Alterna a interface durante o jogo.","Switch game windows during play."):
-             row==ViewKey?t("Alterna o 3D da cena que está na tela.","Switch the scene on screen to 3D and back."):
+             row==ViewKey?m.phone?t("O 3D ainda não funciona no Android.","3D is not available on Android yet."):
+                                  t("Alterna o 3D da cena que está na tela.","Switch the scene on screen to 3D and back."):
              row==BagsKey?t("Na interface nova, consulte as bolsas.","Inspect bags in Enhanced."):
              row==9?t("Um toque alterna entre 1×, 2× e 4×.","Press once to cycle through 1×, 2× and 4×."):
              row==Menu::Movement?t("O analógico esquerdo também move o grupo.","The left stick also moves the party."):
-             row==Menu::ApplyDevice?t("Salvar teclado e controle.","Save keyboard and gamepad."):
+             row==Menu::ApplyDevice?m.phone?t("Salvar os botões do controle.","Save the gamepad buttons."):
+                                            t("Salvar teclado e controle.","Save keyboard and gamepad."):
              row==Menu::RestoreDevice?t("Restaurar apenas este dispositivo.","Restore just this device."):
              pad && !m.connected?t("Conecte um controle para alterar.","Connect a gamepad to edit."):
+             m.phone?t("Os botões na tela não mudam.","The buttons on screen stay the same."):
              t("Use < > para trocar de dispositivo.","Use < > to switch devices.");
     }
     text(help,left,small?190:353,small?16:18,white,right-left);
@@ -375,8 +517,10 @@ void Canvas::options() {
     const bool edition=m.page==Page::Text || (categories && m.category.selected()==4);
     const bool controls_page=m.page==Page::Controls || (categories && m.category.selected()==3);
     const unsigned section=m.section();
-    const Text headings[]{t("JOGABILIDADE","GAMEPLAY"),t("IMAGEM E SOM","PICTURE AND SOUND"),t("INTERFACE E 3D","WINDOWS AND 3D"),t("CONTROLES","CONTROLS"),t("TEXTO","TEXT")};
-    const Text labels[]{t("Jogabilidade","Gameplay"),t("Imagem e som","Picture and sound"),t("Interface e 3D","Windows and 3D"),t("Controles","Controls"),t("Texto","Text")};
+    const Text headings[]{t("JOGABILIDADE","GAMEPLAY"),t("IMAGEM E SOM","PICTURE AND SOUND"),t("INTERFACE E 3D","WINDOWS AND 3D"),
+                          m.phone?t("CONTROLE","GAMEPAD"):t("CONTROLES","CONTROLS"),t("IDIOMA","LANGUAGE")};
+    const Text labels[]{t("Jogabilidade","Gameplay"),t("Imagem e som","Picture and sound"),t("Interface e 3D","Windows and 3D"),
+                        m.phone?t("Controle","Gamepad"):t("Controles","Controls"),t("Idioma","Language")};
     const Text names[]{t("Velocidade","Speed"),t("Encontros","Encounters"),t("Experiência","Experience"),
         t("Mesetas","Meseta"),t("Mapa da dungeon","Dungeon map"),
         t("Restaurar regras originais","Restore original rules")};
@@ -392,8 +536,8 @@ void Canvas::options() {
     const Text gains[]{"1×","2×","4×"};
     const Text modes[]{t("Janela","Windowed"),t("Tela cheia","Fullscreen")};
     const Text change=t("Mudar","Change"),apply=t("Aplicar","Apply"),back=t("Voltar","Back");
-    const Text enter=m.pad?"A":"Enter",esc=m.pad?"B":"Esc";
-    const unsigned pending=edition?unsigned(m.draft_edition!=m.edition):video?m.video_changes():
+    const Text enter=confirm(),esc=cancel();
+    const unsigned pending=edition?(m.draft_edition!=m.edition)+(m.draft_language!=m.language):video?m.video_changes():
                            m.differences(m.applied);
     auto shortcut=[&](unsigned index) {
         const auto key=SDL_GetScancodeName(SDL_Scancode(m.bindings.keyboard[index]));
@@ -403,36 +547,41 @@ void Canvas::options() {
                            code==SDL_CONTROLLER_BUTTON_LEFTSTICK?"L3":
                            code==SDL_CONTROLLER_BUTTON_RIGHTSTICK?"R3":
                            SDL_GameControllerGetStringForButton(SDL_GameControllerButton(code));
+        if(m.phone) return std::string(m.touch || !button?"":button);
         return std::string(*key?key:"?")+"  /  "+(button?button:"?");
     };
     std::string badge;
     if(controls_page) {
-        badge=categories?t("Teclado e controle","Keyboard and gamepad"):
+        if(m.phone) badge=m.bindings!=m.edited?t("Falta aplicar","Not applied"):"";
+        else badge=categories?t("Teclado e controle","Keyboard and gamepad"):
               m.editing_pad?t("< Controle >","< Gamepad >"):t("< Teclado >","< Keyboard >");
-        if(m.bindings!=m.edited) badge+=" *";
+        if(!m.phone && m.bindings!=m.edited) badge+=" *";
     }
     else if(pending) badge=std::to_string(pending)+std::string(pending==1?t(" alteração pendente"," pending change"):
                                                                     t(" alterações pendentes"," pending changes"));
-    else if(edition) badge=m.edition==Edition::NewPortuguese?"PT-BR · JP":m.edition==Edition::TecToy?"TecToy":"US / Europe";
-    else if(video) badge=section==1?std::string("Alt + Enter"):shortcut(m.row.selected()?ViewKey:WindowsKey);
+    else if(edition) badge=small?"":m.edition==Edition::NewPortuguese?"PT-BR · JP":m.edition==Edition::TecToy?"TecToy":"US / Europe";
+    else if(video) badge=section==1?std::string(m.phone?"":"Alt + Enter"):shortcut(m.row.selected()?ViewKey:WindowsKey);
     else badge=shortcut(m.row.selected()==4?10:9);
     if(small) {
         panel(5,15,310,159);
         tab(13,15,categories?t("OPÇÕES","OPTIONS"):headings[section],113);
-        shape(134,6,172,22,4,ink,ink,0x315886);
+        if(!badge.empty()) shape(134,6,172,22,4,ink,ink,0x315886);
         text(badge,298,17,16,cyan,155,2);
     } else {
         panel(28,32,154,380);tab(40,32,t("OPÇÕES","OPTIONS"),104);
         panel(197,32,571,287);tab(210,32,headings[section],160);
         panel(197,333,571,79);
-        shape(528,19,223,26,4,ink,ink,0x7591b4);jewel(542,32);
+        if(!badge.empty()) {shape(528,19,223,26,4,ink,ink,0x7591b4);jewel(542,32);}
         text(badge,555,32,17,cyan,186);
         sprite({0,616,288,232},33,292,144,116);
     }
     if(!small || categories) {
-        select(small?13:40,(small?42:64)+m.category.position()*(small?23:39),small?294:128,small?22:28);
+        // Without the page of the gamepad, the last one moves up.
+        const auto place=[&](double at) {return (small?42:64)+(m.listed(3) || at<2?at:1+at/2)*(small?23:39);};
+        select(small?13:40,place(m.category.position()),small?294:128,small?22:28);
         for(unsigned j=0;j<5;j++) {
-            double y=(small?42:64)+j*(small?23:39);
+            if(!m.listed(j)) continue;
+            const double y=place(j);
             if(categories || j>=2) lamp(small?23:47,y,j==m.category.selected());
             else sprite({468+40*int(j),648,22,18},51,y-4,11,9);
             text(labels[j],small?49:72,y,20,j==m.category.selected()?white:ice,89);
@@ -443,29 +592,39 @@ void Canvas::options() {
     std::string context;
     unsigned row=m.row.selected();
     const bool restoring=!video && !edition && row==5;
+    bool choices=!categories && !restoring;
     if(categories) {
-        help=edition?t("Escolha o idioma do jogo.","Choose the game language."):section==1?t("Tela, tamanho, CRT, volume e flashes.","Screen, size, CRT, volume and flashes."):
+        help=edition?t("Idioma do aplicativo e do texto do jogo.","Language of the app and of the game text."):section==1?m.phone?t("Tamanho, volume e flashes.","Size, volume and flashes."):
+                                                                                     t("Tela, tamanho, CRT, volume e flashes.","Screen, size, CRT, volume and flashes."):
                    section==2?t("Janelas do jogo e visões em 3D.","Game windows and 3D views."):
                    t("Velocidade, encontros, ganhos e exploração.","Speed, encounters, rewards and exploration.");
         detail=m.paused?t("Voltar retoma a partida.","Back resumes play."):t("Voltar retorna ao início.","Back returns to the launcher.");
     }
     if(edition && (!small || !categories)) {
-        const double x=small?160:481;
-        text(t("Texto do jogo","Game text"),x,small?49:78,22,white,276,1);
-        if(!categories) select(small?13:224,small?89:130,small?294:515,36);
-        text("<",small?21:243,small?89:130,21,cyan,20);
-        text(">",small?286:700,small?89:130,21,cyan,20);
+        const auto line=[&](unsigned index,Text title,Text value) {
+            const bool active=!categories && row==index;
+            const double left=small?13:224,wide=small?294:515,high=small?27:36;
+            const double top=small?48+62.*index:70+98.*index,y=top+(small?24:35);
+            text(title,left+(small?6:8),top,small?17:20,active?cyan:ice,280);
+            if(active) {
+                select(left,y,wide,high);
+                text("<",left+(small?8:19),y,21,cyan,20);
+                text(">",left+wide-(small?21:39),y,21,cyan,20);
+            } else shape(left,y-high/2,wide,high,6,ink,ink,0x315886);
+            text(value,left+wide/2,y,small?18:22,active?white:ice,small?243:424,1);
+        };
         const bool pack=m.draft_edition==Edition::NewPortuguese;
         const bool toy=m.draft_edition==Edition::TecToy;
-        text(pack?t("Português · Do japonês","PT-BR · From Japanese"):
-             toy?t("Português do Brasil · TecToy","Brazilian Portuguese · TecToy"):
-                           t("Inglês · Original","English · Original"),
-             x,small?89:130,small?18:22,white,small?243:424,1);
-        text(t("O idioma do aplicativo é independente.","App language is independent."),
-             x,small?139:192,small?16:19,ice,small?284:493,1);
+        line(0,t("Aplicativo","App"),m.draft_language==Language::Portuguese?"Português do Brasil":"English");
+        line(1,t("Texto do jogo","Game text"),pack?t("Português · Do japonês","PT-BR · From Japanese"):
+             toy?t("Português do Brasil · TecToy","Brazilian Portuguese · TecToy"):t("Inglês · Original","English · Original"));
         if(!small) text(t("O jogo continua usando o cartucho dos EUA / Europa.",
-                          "The game still runs on the US / Europe cartridge."),x,225,17,ice,500,1);
-        if(!categories) {
+                          "The game still runs on the US / Europe cartridge."),481,268,17,ice,500,1);
+        if(!categories && !row) {
+            help=m.phone?t("Menus, avisos e botões na tela.","Menus, notices and on-screen buttons."):
+                         t("Menus e avisos do PSIIModern.","PSIIModern's own menus and notices.");
+            detail=t("O texto do jogo não muda.","The game text stays the same.");
+        } else if(!categories) {
             help=pack?t("Usa o pacote local .psiitext.","Uses a local .psiitext pack."):
                  toy?t("Requer a ROM brasileira da TecToy.","Requires the Brazilian TecToy ROM."):
                      t("Texto original em inglês.","Original English text.");
@@ -484,7 +643,7 @@ void Canvas::options() {
         const Text glass[]{t("Pixels nítidos, sem efeito.","Sharp pixels, no effect."),
                            t("Linhas finas e cores nítidas.","Fine lines and crisp colors."),
                            t("Cores suaves e pontos de fósforo.","Soft colors and phosphor dots.")};
-        const Row rows[]{
+        Row rows[]{
             {t("Modo de exibição","Display mode"),t("Alt + Enter alterna durante o jogo.","Alt + Enter toggles fullscreen during play."),
              t("A imagem do jogo permanece em 320 × 224 pixels.","The game picture stays at 320 × 224 pixels."),{modes[0],modes[1]},m.preview,m.fullscreen},
             {t("Tamanho da imagem","Picture size"),shapes[unsigned(m.preview_size)],
@@ -492,35 +651,48 @@ void Canvas::options() {
             {t("Efeito CRT","CRT effect"),glass[unsigned(m.preview_tube)],
              t("A interface nova e os menus continuam nítidos.","Enhanced windows and menus stay sharp."),{tubes[0],tubes[1],tubes[2]},unsigned(m.preview_tube),unsigned(m.tube)},
             {t("Volume","Volume"),t("Muda a música e os efeitos do jogo.","Changes the game's music and effects."),
-             t("O volume do Windows não muda.","The Windows volume stays the same."),{},m.preview_volume,m.volume},
+             m.phone?t("O volume do telefone não muda.","The phone's volume stays the same."):
+                     t("O volume do Windows não muda.","The Windows volume stays the same."),{},m.preview_volume,m.volume},
             {t("Reduzir flashes","Reduce flashes"),t("Suaviza golpes e pisos perigosos.","Soften hits and hazardous floors."),
              t("O dano, o som e o ritmo continuam iguais.","Damage, sound and timing stay the same."),{toggles[0],toggles[1]},m.preview_flashes,m.reduce_flashes},
-            {t("Interface do jogo","Game windows"),t("Troque sem sair da janela atual.","Switch in place while playing."),
-             t("Veja os atalhos em Controles.","See shortcuts under Controls."),{t("Original","Original"),t("Nova","Enhanced")},m.preview_enhanced,m.enhanced},
+            {t("Interface do jogo","Game windows"),
+             m.phone?t("Janelas e menus do jogo redesenhados.","Redrawn windows and menus for the game."):
+                     t("Troque sem sair da janela atual.","Switch in place while playing."),
+             m.phone?t("A Nova também mostra as bolsas.","Enhanced also shows the bags."):
+                     t("Veja os atalhos em Controles.","See shortcuts under Controls."),{t("Original","Original"),t("Nova","Enhanced")},m.preview_enhanced,m.enhanced},
             {t("Visão das batalhas","Battle view"),t("As batalhas originais, vistas em 3D.","The original battles, seen in 3D."),
              t("Regras, ritmo e som não mudam.","Rules, pace and sound do not change."),views,m.preview_battle,m.battle_3d},
             {t("Visão da exploração","Exploration view"),t("Canos, paredes e máquinas ganham volume.","Pipes, walls and machines gain depth."),
              t("O chão e o grupo ficam no mesmo lugar.","The ground and the party stay in place."),views,m.preview_field,m.field_3d},
             {t("Qualidade do 3D","3D quality"),t("Leve pede menos da placa de vídeo.","Light asks less of the graphics card."),
              t("Sem reflexos, brilho e bordas suaves.","No reflections, glow or smooth edges."),{t("Alta","High"),t("Leve","Light")},m.preview_light,m.battle_light}};
-        const auto page=scenes?std::span(rows).subspan(5):std::span(rows).first(5);
+        const auto missing=[&](const Row& q) {return m.phone && (&q==rows+2 || &q>rows+5);};
+        for(auto& q:rows) if(missing(q)) {
+            q.help=t("Ainda não funciona no Android.","Not available on Android yet.");
+            q.detail="";
+            q.list={t("Indisponível","Unavailable")};
+            q.choice=q.saved=0;
+        }
+        const auto page=scenes?std::span(rows).subspan(5):std::span(rows).subspan(m.phone,5-m.phone);
+        const unsigned item=row+(scenes?5:m.phone);
         const int top=small?44:64,step=small?25:31;
         if(!categories) {
             help=page[row].help;
             detail=page[row].detail;
+            choices=!missing(page[row]);
             select(small?12:210,top+step*m.row.position(),small?296:544,small?21:28);
         }
         for(unsigned j=0;j<page.size();++j) {
             const auto& q=page[j];
-            const bool active=!categories && j==row,changed=q.choice!=q.saved;
+            const bool active=!categories && j==row,changed=q.choice!=q.saved,absent=missing(q);
             const double y=top+step*int(j);
             lamp(small?19:219,y,active);
-            auto end=text(q.title,small?42:241,y,small?18:20,active?cyan:white,small?142:166);
+            auto end=text(q.title,small?42:241,y,small?18:20,absent?0x7f9dc2:active?cyan:white,small?142:166);
             if(changed) jewel(end+10,y);
             const auto percent=std::to_string(q.choice)+"%";
             if(small) {
-                if(active) {text("<",201,y,18,white,12);text(">",293,y,18,white,12);}
-                text(q.list.empty()?Text(percent):q.list[q.choice],252,y,18,active?cyan:white,77,1);
+                if(active && !absent) {text("<",201,y,18,white,12);text(">",293,y,18,white,12);}
+                text(q.list.empty()?Text(percent):q.list[q.choice],252,y,18,absent?0x7f9dc2:active?cyan:white,77,1);
             } else if(q.list.empty()) {
                 for(unsigned k=0;k<10;++k) {
                     const double x=432+24.5*k,tall=6+1.4*k;
@@ -528,7 +700,8 @@ void Canvas::options() {
                     if(changed && 10*(k+1)==q.saved) box(x,y+11,20,2,white);
                 }
                 text(percent,741,y,19,active?cyan:white,56,2);
-            } else {
+            } else if(absent) text(q.list[0],432,y,17,0x7f9dc2,300);
+            else {
                 const int n=int(q.list.size()),width=315/n;
                 for(int k=0;k<n;++k) {
                     const int x=428+k*width;
@@ -547,11 +720,11 @@ void Canvas::options() {
                 SDL_Rect sky{110,0,640,448};
                 SDL_RenderCopy(r,art,&sky,&preview);
             }
-            const bool battles=!categories && scenes && row==1,depth=!categories && scenes && row>0;
+            const bool battles=!categories && item==6 && !m.phone,depth=!categories && item>5 && !m.phone;
             text(depth?"3D":t("PRÉVIA","PREVIEW"),412,250,17,cyan,276);
             text(battles?t("A cena ocupa a janela inteira.","The scene fills the whole window."):
                  depth?t("Dungeons, com luz e sombra.","Dungeons, with light and shadow."):
-                 !scenes && !categories && row==2?t("O efeito aparece ao voltar ao jogo.","The effect shows when you return to play."):
+                 !categories && item==2 && !m.phone?t("O efeito aparece ao voltar ao jogo.","The effect shows when you return to play."):
                          t("Imagem inteira, sem cortes.","The full picture, nothing cut."),412,275,19,ice,316);
         }
     } else if(!video && (!small || !categories)) {
@@ -563,7 +736,7 @@ void Canvas::options() {
             const int y=top+j*step;
             lamp(small?19:217,y,active);
             text(names[j],small?40:241,y,small?16:19,active?cyan:white,j==5?245:small?148:165);
-            if(j==5) {text("F5",small?296:736,y,16,ice,44,2);break;}
+            if(j==5) {if(!m.phone) text("F5",small?296:736,y,16,ice,44,2);break;}
             const Text* list=j==1?rates:j==4?toggles:gains;
             unsigned n=j==1?5:j==4?2:3;
             unsigned selected=j==0?m.draft_speed/2:j==4?m.draft_mapping:m.choice(j-1);
@@ -578,7 +751,8 @@ void Canvas::options() {
         if(!categories) {
             help=descriptions[row];
             if(row==0 || row==4) {
-                context=std::string(row?t("Abrir mapa","Open map"):t("Velocidade","Speed"))+"    "+shortcut(row?10:9);
+                context=shortcut(row?10:9);
+                if(!context.empty()) context=std::string(row?t("Abrir mapa","Open map"):t("Velocidade","Speed"))+"    "+context;
                 detail=context;
             } else detail=t("Voltar descarta as alterações.","Back discards changes.");
         }
@@ -587,10 +761,10 @@ void Canvas::options() {
         text(help,13,190,16,ice,295);
         hint(13,211,enter,categories?t("Abrir","Open"):restoring?t("Escolher","Select"):apply,118);
         hint(139,211,esc,back,94);
-        if(!categories && !restoring) text(t("< > Mudar","< > Change"),307,211,15,cyan,77,2);
+        if(choices) text(t("< > Mudar","< > Change"),307,211,15,cyan,77,2);
     } else {
         text(help,215,353,18,white,532);text(detail,215,375,16,ice,530);
-        if(!categories && !restoring) hint(385,395,"< >",change,108);
+        if(choices) hint(385,395,"< >",change,108);
         hint(504,395,enter,categories?t("Abrir","Open"):restoring?t("Escolher","Select"):apply,124);
         hint(639,395,esc,back,113);
     }
@@ -620,26 +794,25 @@ void Canvas::restore() {
 }
 
 void Canvas::map(const Atlas& view,const ConsoleState& state) {
-    SDL_GetRendererOutputSize(r,&w,&h);
-    if(w<=0 || h<=0) return;
-    SDL_SetRenderDrawColor(r,2,6,21,255);
-    SDL_RenderClear(r);
+    if(!begin()) return;
     scale=std::min(w/796.,h/448.);
-    small=scale<.8;
+    small=scale<.8*m.dot;
     const double width=small?400:796,height=small?280:448;
     scale=std::min(w/width,h/height);
     ox=(w-width*scale)/2;oy=(h-height*scale)/2;
     sprite({0,0,796,448},0,0,width,height);
     fill({0,0,w,h},0x030721,202);
     const double side=small?270:538,sz=small?14:18;
-    const double left=small?14:32,top=small?38:56,bottom=height-(small?90:123);
+    // The buttons on the glass say what they do, so nothing below has to.
+    const int foot=m.touch?0:small?47:64;
+    const double left=small?14:32,top=small?38:56,bottom=height-(small?43:59)-foot;
     const double right=side-left;
     const double cx=(left+right)/2,cy=(top+bottom)/2;
     auto floor=[&](unsigned a){
         auto it=std::find(view.floors.begin(),view.floors.end(),a);
         return std::string(t("Andar ","Floor "))+std::to_string(1+(it-view.floors.begin()));
     };
-    panel(left/2,top-21,side-left,height-top-(small?42:60));
+    panel(left/2,top-21,side-left,height-top+(small?5:4)-foot);
     tab(left+2,top-21,t("MAPA","MAP"),small?70:94);
     shape(right-(small?120:170),top-32,small?123:173,23,5,ink,ink,0x6395c0);
     text(floor(view.cursor.area),right-49,top-20,sz,cyan,small?91:154,2);
@@ -765,15 +938,16 @@ void Canvas::map(const Atlas& view,const ConsoleState& state) {
     SDL_RenderSetClipRect(r,nullptr);
     text(floor(focus.area),mx,sy+sh-12,sz,cyan,sw-6,1);
     double ly=sy+sh+9;
-    panel(sx,ly,sw,height-ly-(small?63:81));
+    panel(sx,ly,sw,height-ly-(small?16:17)-foot);
     Text names[]{t("Grupo","Party"),t("Entrada","Entrance"),t("Passagem","Passage"),t("Só descida","Drop only"),
                  t("Perigo","Hazard"),t("Baú fechado","Closed chest"),t("Baú aberto","Open chest"),t("Marca","Marker")};
     Text symbols[]{"^","E","A","v","!","+","-","*"};
     for(int i=0;i<8;++i) {
-        double y=ly+(small?11:16)+i*(small?12.3:21);
+        double y=ly+(small?11:16)+i*(small?m.touch?17.2:12.3:21);
         text(symbols[i],sx+sw*.14,y,sz,i==3||i==4?warning:cyan,14,1);
         text(names[i],sx+sw*.25,y,sz,white,sw*.7);
     }
+    if(m.touch) return;
     double fy=height-(small?53:69);
     panel(left/2,fy,width-left,small?47:58);
     Text keys[]{"Q E","- +","Enter","H","R","Esc"};
@@ -786,14 +960,11 @@ void Canvas::map(const Atlas& view,const ConsoleState& state) {
 }
 
 void Canvas::draw() {
-    SDL_GetRendererOutputSize(r,&w,&h);
-    if(w<=0 || h<=0) return;
+    if(!begin()) return;
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(r,2,6,21,255);
-    SDL_RenderClear(r);
     scale=std::min(w/796.,h/448.);
     // Below nine output pixels for help capitals use one column.
-    small=scale*16*.6<9;
+    small=scale*16*.6<9*m.dot;
     if(small) scale=std::min(w/320.,h/224.);
     ox=(w-(small?320:796)*scale)*.5;
     oy=(h-(small?224:448)*scale)*.5;
@@ -829,7 +1000,13 @@ Artwork::Artwork(SDL_Renderer* renderer) {
     SDL_SetTextureScaleMode(sheet,SDL_ScaleModeLinear);
 }
 void Artwork::map(SDL_Renderer* r,const Menu& menu,const Atlas& view,const ConsoleState& s) const {
-    Canvas{r,sheet,menu,nullptr}.map(view,s);
+    Canvas c{r,sheet,menu,nullptr};
+    c.map(view,s);
+    c.end();
+}
+void Artwork::touch(SDL_Renderer* r,const TouchLayout& layout,const Fingers& fingers) const {
+    const Menu menu{};
+    Canvas{r,sheet,menu,nullptr}.touch(layout,fingers);
 }
 double window_width(std::string_view s,double size) {return measure(s,size);}
 
@@ -875,6 +1052,8 @@ void Artwork::windows(SDL_Renderer* r,SDL_Texture* game,SDL_Rect dest,std::span<
 }
 Artwork::~Artwork() {SDL_DestroyTexture(sheet);}
 void Artwork::draw(SDL_Renderer* renderer,const Menu& menu,SDL_Texture* game) const {
-    Canvas{renderer,sheet,menu,game}.draw();
+    Canvas c{renderer,sheet,menu,game};
+    c.draw();
+    c.end();
 }
 } // namespace psii::app

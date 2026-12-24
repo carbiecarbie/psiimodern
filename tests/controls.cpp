@@ -4,8 +4,11 @@
 #include "app/replay.h"
 #include "console/board.h"
 #include "check.h"
+#include <exception>
 #include <fstream>
+#include <functional>
 #include <iostream>
+#include <thread>
 
 namespace psii {
 // Drive the actual worker and compare it to the individual pins. Split
@@ -260,7 +263,370 @@ struct DeliveryProof {
         display.playing=false;
         SDL_PauseAudioDevice(display.audio,1);
     }
+    static app::Language spoken(const Display& display) {return display.language;}
+    // The same program as on a phone, with its buttons on a dummy window.
+    static void hold_phone(Display& display,bool on,int w=1560,int h=720) {
+        SDL_SetWindowSize(display.window,on?w:960,on?h:672);
+        SDL_FlushEvent(SDL_WINDOWEVENT);
+        display.phone=display.touching=on;
+        display.focused=true;
+        display.pad=false;
+        display.touch={};
+        display.fingers={};
+        if(on) display.show_touch(app::play_offers(display.language,{true,true,true,true,display.speed}));
+    }
+    static SDL_Event finger(const Display& display,unsigned key,bool down) {
+        const auto& l=display.touch;
+        const bool way=key<app::AKey;
+        const auto& r=way?l.pad:l.at[key];
+        float x=r.x+r.w/2,y=r.y+r.h/2;
+        if(way) (key<app::LeftKey?y:x)+=(key==app::UpKey || key==app::LeftKey?-1:1)*r.w/3;
+        SDL_Event e{};
+        e.tfinger={Uint32(down?SDL_FINGERDOWN:SDL_FINGERUP),0,1,SDL_FingerID(key+1),x/l.w,y/l.h,0,0,1,0};
+        return e;
+    }
+    static void glass(Display& display) {
+        using namespace app;
+        const auto whole=display.viewport();
+        // Windows has nothing of this.
+        CHECK(!display.phone && !display.touching && !display.event(finger(display,CKey,true)) && !display.touch.w);
+        hold_phone(display,true);
+        const auto beside=display.viewport();
+        CHECK(whole && beside && beside->h==672 && display.touch.w==1560 && display.touch.unit>0);
+        CHECK(beside->x>=display.touch.pad.x+display.touch.pad.w);
+
+        Menu menu;
+        auto last=Display::Clock::now();
+        const auto draw=[&] {display.draw_menu(menu,last);};
+        const auto down=[&](unsigned key) {return display.menu_event(finger(display,key,true),menu);};
+        const auto up=[&](unsigned key) {CHECK(display.menu_event(finger(display,key,false),menu)==Intent::None);};
+        const auto tap=[&](unsigned key) {const auto got=down(key);up(key);return got;};
+        SDL_Event back{};
+        back.type=SDL_KEYDOWN;
+        back.key.keysym.sym=SDLK_AC_BACK;
+        back.key.keysym.scancode=SDL_SCANCODE_AC_BACK;
+        const auto system_back=[&] {return display.menu_event(back,menu);};
+        menu.open(Page::Start);
+        draw();
+        CHECK(menu.touch && menu.phone && menu.area);
+        CHECK(tap(AKey)==Intent::Language && tap(BKey)==Intent::None && tap(StartKey)==Intent::None);
+        CHECK(system_back()==Intent::None && menu.page==Page::Start && !display.quit && display.touching);
+        CHECK(tap(DownKey)==Intent::None && menu.start.action()==StartAction::SelectRom);
+        tap(DownKey);
+        CHECK(menu.start.action()==StartAction::Options && tap(CKey)==Intent::None && menu.page==Page::Categories);
+        CHECK(system_back()==Intent::None && menu.page==Page::Start);
+        tap(CKey);
+        draw();
+        // A thumb that opens a page does not move its cursor.
+        tap(CKey);
+        CHECK(menu.page==Page::Rules);
+        tap(BKey);
+        CHECK(menu.page==Page::Categories);
+        for(int i=0;i<3;++i) tap(DownKey);
+        CHECK(tap(CKey)==Intent::None && menu.page==Page::Text);       // no gamepad here
+        tap(RightKey);
+        CHECK(menu.draft_language!=menu.language && tap(CKey)==Intent::ApplyText);
+        tap(BKey);
+        CHECK(menu.page==Page::Categories && menu.draft_language==menu.language);
+        menu.editing_pad=true;
+        menu.open(Page::Controls);
+        tap(DownKey);
+        draw();
+        // A capture waits for the gamepad. The glass can only give it up.
+        menu.connected=true;
+        menu.press(Key::Confirm);
+        CHECK(menu.capture_time>0);
+        draw();
+        CHECK(tap(DownKey)==Intent::None && menu.capture_time>0);
+        tap(BKey);
+        CHECK(!menu.capture_time && menu.page==Page::Controls);
+        menu.connected=true;
+        menu.press(Key::Confirm);
+        CHECK(menu.capture_time>0);
+        CHECK(system_back()==Intent::None && !menu.capture_time && menu.page==Page::Controls);
+
+        // Play reads the same bits as from a pad, and none of the menu's.
+        display.block_held();
+        display.show_touch(play_offers(display.language,{true,true,true,true,1}));
+        const auto game=[&](unsigned key,bool on) {auto e=finger(display,key,on);CHECK(SDL_PushEvent(&e)==1);};
+        Options options;
+        CHECK(!display.poll(options));
+        for(unsigned key=UpKey;key<=StartKey;++key) {
+            game(key,true);
+            CHECK(display.poll(options)==1u<<key && display.poll(options)==1u<<key);
+            game(key,false);
+            CHECK(!display.poll(options));
+            game(key,true);game(key,false);
+            CHECK(display.poll(options)==1u<<key && !display.poll(options));
+        }
+        game(LeftKey,true);game(CKey,true);
+        CHECK(display.poll(options)==(4|64));
+        game(LeftKey,false);game(CKey,false);
+        CHECK(!display.poll(options));
+        for(unsigned speed:{2,4,1}) {
+            game(SpeedKey,true);game(SpeedKey,false);
+            CHECK(!display.poll(options) && display.speed==speed);
+        }
+        // Another program in front, and a phone that turns.
+        game(RightKey,true);
+        CHECK(display.poll(options)==8);
+        SDL_Event e{};
+        e.type=SDL_WINDOWEVENT;
+        e.window.event=SDL_WINDOWEVENT_FOCUS_LOST;
+        display.event(e);
+        CHECK(!display.poll(options));
+        e.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;
+        display.event(e);
+        CHECK(!display.poll(options));
+        game(RightKey,false);game(RightKey,true);
+        CHECK(display.poll(options)==8);
+        const auto old=finger(display,CKey,true);
+        SDL_SetWindowSize(display.window,720,1560);
+        CHECK(!display.poll(options) && !display.touch.w);
+        CHECK(!display.event(old));
+        display.show_touch(play_offers(display.language,{true,true,true,true,1}));
+        CHECK(display.touch.h==1560 && display.viewport()->w<=720 && display.viewport()->y+display.viewport()->h<=display.touch.pad.y);
+        display.fingers={};
+        game(CKey,true);
+        CHECK(display.poll(options)==64);
+
+        // A keyboard or a gamepad hides the buttons. The first touch only
+        // brings them back.
+        const auto press=[&](SDL_Scancode code) {
+            SDL_Event k{};
+            k.type=SDL_KEYDOWN;
+            k.key.keysym.scancode=code;
+            k.key.keysym.sym=SDL_GetKeyFromScancode(code);
+            return display.event(k);
+        };
+        CHECK(!press(SDL_SCANCODE_VOLUMEUP) && !press(SDL_SCANCODE_AUDIOPLAY) && !press(SDL_SCANCODE_UNKNOWN) && display.touching);
+        CHECK(press(SDL_SCANCODE_X) && !display.touching && !display.poll(options));
+        CHECK(display.viewport()->y+display.viewport()->h/2==780);     // the middle of the glass
+        game(CKey,false);
+        CHECK(!display.poll(options) && !display.touching);
+        game(SpeedKey,true);
+        CHECK(!display.poll(options) && display.touching && display.speed==1);
+        display.show_touch(play_offers(display.language,{true,true,true,true,1}));
+        CHECK(!display.poll(options));
+        game(SpeedKey,false);game(SpeedKey,true);
+        CHECK(!display.poll(options) && display.speed==2);
+        display.speed=1;
+
+        SDL_VirtualJoystickDesc desc{};
+        desc.version=SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+        desc.type=SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+        desc.vendor_id=0x1234;
+        desc.product_id=0x5678;
+        desc.nbuttons=SDL_CONTROLLER_BUTTON_MAX;
+        desc.naxes=SDL_CONTROLLER_AXIS_MAX;
+        const auto id=SDL_JoystickAttachVirtualEx(&desc);
+        CHECK(id>=0 && !display.poll(options) && display.controller && display.touching);
+        auto* stick=SDL_JoystickOpen(id);
+        const auto controller=[&](SDL_GameControllerButton button,bool on) {
+            CHECK(!SDL_JoystickSetVirtualButton(stick,button,on));
+            SDL_JoystickUpdate();
+        };
+        display.place(menu);
+        menu.open(Page::Categories);
+        menu.category.reset(3);
+        display.place(menu);
+        CHECK(menu.connected && menu.category.selected()==3);
+        controller(SDL_CONTROLLER_BUTTON_B,true);
+        CHECK(display.poll(options)==64 && !display.touching && display.pad);
+        controller(SDL_CONTROLLER_BUTTON_B,false);
+        CHECK(!display.poll(options));
+        game(SpeedKey,false);game(SpeedKey,true);
+        CHECK(!display.poll(options) && display.touching && !display.pad && display.speed==1);
+        CHECK(!SDL_JoystickSetVirtualAxis(stick,SDL_CONTROLLER_AXIS_LEFTX,-32000));
+        SDL_JoystickUpdate();
+        CHECK(display.poll(options)==4 && !display.touching);
+        SDL_JoystickClose(stick);
+        CHECK(!SDL_JoystickDetachVirtual(id));
+        CHECK(!display.poll(options) && !display.controller);
+        display.place(menu);
+        CHECK(!menu.connected && menu.category.selected()==4);
+        std::cout<<"Buttons on the glass: menus, play, focus, turning and other devices verified\n";
+    }
+    // Android's part, from a thread of its own as on a phone: act once the
+    // display stands still and then give the window back, whatever happened.
+    class System {
+        std::exception_ptr failure;
+        std::thread thread;
+    public:
+        System(Display& d,std::function<void()> outside,std::vector<SDL_Event> after={}):thread([=,this,&d] {
+            try {
+                for(int i=0;i<2000 && !d.aside;++i) SDL_Delay(5);
+                CHECK(d.aside);
+                outside();
+            } catch(...) {failure=std::current_exception();}
+            host::away=false;
+            tell(SDL_APP_DIDENTERFOREGROUND);
+            while(d.aside) SDL_Delay(1);
+            for(auto e:after) SDL_PushEvent(&e);
+        }) {}
+        ~System() {if(thread.joinable()) thread.join();}
+        void done() {
+            thread.join();
+            if(failure) std::rethrow_exception(failure);
+        }
+        static void tell(Uint32 type) {
+            SDL_Event e{};
+            e.type=type;
+            SDL_PushEvent(&e);
+        }
+    };
+    static void leaving(Display& display,const std::filesystem::path& dir) {
+        using namespace app;
+        // The sound fades by itself, even while the game is busy. Then it
+        // takes nothing from the queue and its silence is no gap.
+        Block in{},out{};
+        in.fill({20000,-20000});
+        const auto falls=[&](bool down) {
+            for(int i=1;i<512;++i) if(down?out[i].left>out[i-1].left:out[i].left<out[i-1].left) return false;
+            return true;
+        };
+        for(int i=0;i<3;++i) display.enqueue(in);
+        read(display,out);
+        CHECK(in==out);
+        host::away=true;
+        read(display,out);
+        CHECK(falls(true) && out[0].left>19900 && out[511].left<10000);
+        read(display,out);
+        CHECK(falls(true) && out[511]==Stereo{} && !display.gain && display.consumed==3*512);
+        display.enqueue(in);
+        for(int i=0;i<3;++i) {read(display,out);CHECK(out==Block{});}
+        CHECK(display.consumed==3*512 && !display.underruns && !display.missing);
+        host::away=false;
+        read(display,out);
+        CHECK(falls(false) && out[0].left<100 && out[511].left>10000 && display.consumed==4*512 && !display.underruns);
+        // An empty queue is no gap either, and a full one no reason to wait.
+        display.gain=1;
+        host::away=true;
+        read(display,out);
+        CHECK(out==Block{} && !display.underruns);
+        display.playing=true;
+        for(int i=0;i<10;++i) display.enqueue(in);
+        host::away=false;
+        display.playing=false;
+        display.consumed=display.written.load();
+
+        // From here on with the device of the test, in play at 1x.
+        Options options;
+        hold_phone(display,true);
+        display.block_held();
+        for(int i=0;i<7;++i) display.enqueue(in);
+        CHECK(display.playing);
+        const auto game=[&](unsigned key,bool on) {auto e=finger(display,key,on);CHECK(SDL_PushEvent(&e)==1);};
+        game(RightKey,true);
+        CHECK(display.poll(options)==8);
+        const auto pictures=display.presented;
+        std::uint64_t queue{};
+        auto since=Display::Clock::now();
+        host::away=true;
+        {
+            System android(display,[&] {
+                queue=display.consumed;
+                game(CKey,true);game(CKey,false);game(SpeedKey,true);game(SpeedKey,false);
+                SDL_Delay(100);
+                CHECK(display.held && display.consumed==queue && display.presented==pictures);
+            });
+            CHECK(display.drawable());
+            android.done();
+        }
+        CHECK(Display::Clock::now()-since>=std::chrono::milliseconds(100) && !display.held && !display.aside);
+        // Nothing pressed meanwhile counts, and a thumb that never left the
+        // glass has to come back first.
+        CHECK(!display.poll(options) && display.speed==1 && !display.quit);
+        game(RightKey,false);game(RightKey,true);
+        CHECK(display.poll(options)==8);
+        game(RightKey,false);
+        CHECK(!display.poll(options));
+        // SDL's own news, when only the drawing surface is lost.
+        since=Display::Clock::now();
+        {
+            System android(display,[] {SDL_Delay(50);});
+            System::tell(SDL_APP_WILLENTERBACKGROUND);
+            System::tell(SDL_APP_DIDENTERBACKGROUND);
+            CHECK(!display.poll(options));
+            android.done();
+        }
+        CHECK(!display.poll(options) && !display.left() && Display::Clock::now()-since>=std::chrono::milliseconds(50));
+        // A pause of the player's own stays one.
+        display.hold();
+        host::away=true;
+        {
+            System android(display,[] {});
+            CHECK(display.drawable());
+            android.done();
+        }
+        CHECK(display.held);
+        display.resume();
+
+        // Choices that wait for a stop of the game are on disk by then.
+        std::filesystem::create_directories(dir);
+        const auto file=dir/"launcher.txt";
+        Settings before;
+        before.language=Language::English;
+        before.gameplay=options;
+        display.configure(before);
+        const auto leave=[&](std::function<void()> outside) {
+            host::away=true;
+            System android(display,std::move(outside));
+            CHECK(display.drawable());
+            android.done();
+        };
+        options.encounters=Options::half;
+        display.speed=2;
+        leave([&] {CHECK(!exists(file));});      // nobody said where they go
+        display.remember(dir,options);
+        display.settings.enhanced=display.windows_changed=true;
+        display.pending_controls=display.settings.bindings;
+        std::swap(display.pending_controls->controller[AKey],display.pending_controls->controller[BKey]);
+        auto expected=display.settings;
+        expected.gameplay=options;
+        expected.speed=2;
+        expected.bindings=*display.pending_controls;
+        leave([&] {CHECK(read_profile(dir)==expected);});
+        CHECK(display.needs_flush() && display.windows_changed && display.pending_controls);
+        display.hold();
+        display.flush(dir,options,true);
+        CHECK(read_profile(dir)==expected && display.settings==expected && !display.needs_flush());
+        // Nothing new writes nothing, and unreadable choices stay as they are.
+        CHECK(std::filesystem::remove(file));
+        leave([&] {CHECK(!exists(file));});
+        display.settings.unread=display.display_changed=true;
+        leave([&] {CHECK(!exists(file));});
+        display.settings.unread=display.display_changed=false;
+
+        // Android can also end the program there. No picture and no question.
+        host::away=true;
+        {
+            System android(display,[] {System::tell(SDL_QUIT);while(SDL_HasEvent(SDL_QUIT)) SDL_Delay(1);});
+            CHECK(!display.drawable() && display.quit && !display.ask("","",""));
+            display.error("","The window is gone");
+            android.done();
+        }
+        std::cout<<"Leaving: sound, pictures, input, choices and the end verified\n";
+    }
 };
+}
+psii::app::Language spoken(const psii::Display& display) {return psii::DeliveryProof::spoken(display);}
+void hold_phone(psii::Display& display,bool on) {psii::DeliveryProof::hold_phone(display,on);}
+void tap(psii::Display& display,unsigned key) {
+    for(bool down:{true,false}) {
+        auto e=psii::DeliveryProof::finger(display,key,down);
+        CHECK(SDL_PushEvent(&e)==1);
+    }
+}
+// Leave once the events so far were handled. Tap the key after coming back.
+// Call the result at the end.
+std::function<void()> leave(psii::Display& display,std::function<void()> outside,unsigned key) {
+    using namespace psii;
+    std::vector<SDL_Event> after{DeliveryProof::finger(display,key,true),DeliveryProof::finger(display,key,false)};
+    DeliveryProof::System::tell(SDL_APP_WILLENTERBACKGROUND);
+    DeliveryProof::System::tell(SDL_APP_DIDENTERBACKGROUND);
+    auto system=std::make_shared<DeliveryProof::System>(display,std::move(outside),std::move(after));
+    return [system] {system->done();};
 }
 
 namespace {
@@ -395,6 +761,8 @@ void controls(const fs::path& dir) {
     { Display isolated(false);DeliveryProof::renderers(isolated); }
     { Display isolated(false);DeliveryProof::loudness(isolated); }
     { Display isolated(false);DeliveryProof::sizes(isolated); }
+    { Display isolated(false);DeliveryProof::glass(isolated); }
+    { Display isolated(false);DeliveryProof::leaving(isolated,dir/"leaving"); }
     {
         Display display(false);
         SDL_VirtualJoystickDesc desc{};
@@ -560,6 +928,7 @@ void controls(const fs::path& dir) {
 
 void r4_controls(const std::filesystem::path&);
 void reading_controls();
+void touch_controls();
 void r4_cartridge(const std::filesystem::path&,const std::filesystem::path&,const std::filesystem::path&);
 
 int main(int argc,char** argv) try {
@@ -580,6 +949,7 @@ int main(int argc,char** argv) try {
     psii::speaker_board(true);
     psii::speaker_board(false);
     reading_controls();
+    touch_controls();
     r4_controls(dir);
     std::cout<<"Input identities and ordering, 45 preferences, title, function keys and virtual pad verified\n";
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

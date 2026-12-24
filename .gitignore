@@ -1,6 +1,10 @@
 /build/
 /build-*/
 /out/
+/android/build/
+/android/.gradle/
+/android/.cxx/
+/android/local.properties
 __pycache__/
 *.bin
 *.gen

@@ -32,6 +32,12 @@ struct Bindings {
     bool operator==(const Bindings&) const = default;
 };
 enum class PictureSize { Exact, Fit, Television };
+// A profile that chose nothing yet. A file without a size keeps meaning Exact.
+#ifdef __ANDROID__
+inline constexpr PictureSize first_size=PictureSize::Fit;
+#else
+inline constexpr PictureSize first_size=PictureSize::Exact;
+#endif
 enum class Tube { Off, Monitor, Television };
 struct Settings {
     std::filesystem::path path;
@@ -48,6 +54,7 @@ struct Settings {
     unsigned volume=100;                // 0 to 100 in steps of ten
     unsigned speed=1;
     std::optional<Options> gameplay;
+    bool unread{};                      // the files exist and could not be read. Never written over
     bool operator==(const Settings&) const = default;
 };
 Language system_language();

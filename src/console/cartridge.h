@@ -17,6 +17,7 @@ inline constexpr std::string_view first_us="fcd032ded2235171f51db316ad1b7688fbbd
 inline constexpr std::string_view rev_a="0711080e968490a6b8c5fafbb9db3e62ba597231";
 
 std::string sha256(std::span<const std::uint8_t> bytes);
+std::string sha1(std::span<const std::uint8_t> bytes);
 
 class Sha256 {
     std::array<std::uint32_t, 8> state;

@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "console/cartridge.h"
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <bcrypt.h>
 #include <algorithm>
 #include <bit>
 #include <cstring>
@@ -36,19 +33,38 @@ std::string to_hex(const unsigned char* hash, unsigned length) {
     return id;
 }
 
-std::string sha1_digest(std::span<const std::uint8_t> bytes) {
-    static const BCRYPT_ALG_HANDLE provider=[] {
-        BCRYPT_ALG_HANDLE h{};
-        if(BCryptOpenAlgorithmProvider(&h,BCRYPT_SHA1_ALGORITHM,nullptr,0))
-            throw std::runtime_error("Hash provider unavailable");
-        return h;
-    }();
-    unsigned char hash[20]{};
-    if(BCryptHash(provider,nullptr,0,const_cast<PUCHAR>(bytes.data()),
-                  static_cast<ULONG>(bytes.size()),hash,20))
-        throw std::runtime_error("Hash computation failed");
-    return to_hex(hash,20);
 }
+
+// Identifies a dump by the digest that catalogs publish. Not for security.
+std::string sha1(std::span<const std::uint8_t> bytes) {
+    std::array<std::uint32_t,5> h{0x67452301u,0xefcdab89u,0x98badcfeu,0x10325476u,0xc3d2e1f0u};
+    const auto block=[&](const std::uint8_t* p) {
+        std::array<std::uint32_t,80> w;
+        for(unsigned i=0;i<16;++i,p+=4)
+            w[i]=std::uint32_t(p[0])<<24|std::uint32_t(p[1])<<16|std::uint32_t(p[2])<<8|p[3];
+        for(unsigned i=16;i<80;++i) w[i]=std::rotl(w[i-3]^w[i-8]^w[i-14]^w[i-16],1);
+        auto [a,b,c,d,e]=h;
+        for(unsigned i=0;i<80;++i) {
+            const auto mix=i<20?(b&c)|(~b&d):i<40?b^c^d:i<60?(b&c)|(b&d)|(c&d):b^c^d;
+            const auto add=i<20?0x5a827999u:i<40?0x6ed9eba1u:i<60?0x8f1bbcdcu:0xca62c1d6u;
+            const auto next=std::rotl(a,5)+mix+e+add+w[i];
+            e=d;d=c;c=std::rotl(b,30);b=a;a=next;
+        }
+        h[0]+=a;h[1]+=b;h[2]+=c;h[3]+=d;h[4]+=e;
+    };
+    const auto whole=bytes.size()/64*64;
+    for(std::size_t at=0;at<whole;at+=64) block(bytes.data()+at);
+    // One or two last blocks: the rest, a set bit, zeros and the length in bits.
+    std::array<std::uint8_t,128> tail{};
+    const auto rest=bytes.size()-whole;
+    std::copy_n(bytes.data()+whole,rest,tail.begin());
+    tail[rest]=0x80;
+    const auto size=rest<56?64u:128u;
+    for(unsigned i=0;i<8;++i) tail[size-1-i]=std::uint8_t(std::uint64_t(bytes.size())*8>>(8*i));
+    for(unsigned at=0;at<size;at+=64) block(tail.data()+at);
+    unsigned char hash[20];
+    for(unsigned i=0;i<20;++i) hash[i]=std::uint8_t(h[i/4]>>(24-8*(i%4)));
+    return to_hex(hash,20);
 }
 
 Sha256::Sha256()
@@ -217,13 +233,13 @@ static bool brazilian(std::string_view id) {
 
 Bytes Cartridge::brazilian_data(const std::filesystem::path& path) {
     auto data=read_file(path);
-    if(!brazilian(sha1_digest(data))) throw std::runtime_error("Expected the original Tec Toy cartridge");
+    if(!brazilian(sha1(data))) throw std::runtime_error("Expected the original Tec Toy cartridge");
     return data;
 }
 
 Cartridge Cartridge::load(const std::filesystem::path& path) {
     auto bytes=read_file(path);
-    const auto id=sha1_digest(bytes);
+    const auto id=sha1(bytes);
     if(bytes.size()==786432 && (id==rev_a || id==first_us)) return Cartridge(std::move(bytes),id);
     if(id=="fc186c681e110723b4be5590f242c73d5004c8a7")
         throw std::runtime_error("Japanese cartridge. Use either US/Europe release.");
