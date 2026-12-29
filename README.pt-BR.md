@@ -4,7 +4,7 @@
 
 **[Baixar para Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip)** · [Guia do jogador](docs/play.pt-BR.md) · [Novidades da 1.1](docs/release.pt-BR.md)
 
-**[Baixar para Android (beta)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.1/PSIIModern-1.2.0-beta.1-Android-arm64.apk)** · [Guia para Android](docs/android.pt-BR.md)
+**[Baixar para Android (beta)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.2/PSIIModern-1.2.0-beta.2-Android-arm64.apk)** · [Guia para Android](docs/android.pt-BR.md)
 
 Jogue **Phantasy Star II em português do Brasil** no Windows, do sonho de Rolf até o fim da aventura. Na versão 1.1, você pode **lutar e explorar em 3D** com a arte original do Mega Drive.
 
@@ -14,7 +14,7 @@ O PSIIModern já vem com uma **nova tradução feita a partir do japonês**. [Ve
 
 Para jogar com a nova tradução, basta ter a sua **ROM dos EUA ou da Europa** (primeira edição ou Rev A), sem modificações e descompactada.
 
-A **versão beta para Android** tem botões na tela e a imagem original. Por enquanto, o 3D e o efeito CRT existem só no Windows.
+A **versão beta para Android** tem botões na tela, batalhas em 3D e exploração em 3D. Por enquanto, o efeito CRT existe só no Windows.
 
 [Batalhas em 3D](docs/play.pt-BR.md#batalhas-em-3d) · [Exploração em 3D](docs/play.pt-BR.md#exploração-em-3d)
 

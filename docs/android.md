@@ -13,7 +13,7 @@ This version was tested on a Galaxy S24 Ultra. A Galaxy A54 ran an earlier build
 
 ## Install
 
-1. On the phone, [download the app](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.1/PSIIModern-1.2.0-beta.1-Android-arm64.apk). Other versions are on the [releases page](https://github.com/carbiecarbie/psiimodern/releases).
+1. On the phone, [download the app](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.2/PSIIModern-1.2.0-beta.2-Android-arm64.apk). Other versions are on the [releases page](https://github.com/carbiecarbie/psiimodern/releases).
 2. Open the downloaded file. Android asks whether your browser may install apps. Allow it, go back and choose **Install**.
 3. Open **PSIIModern**. Tap **C** on **Select ROM** and pick your file.
 4. Choose **Play** and tap **Start** at the title screen.
@@ -54,8 +54,6 @@ To read the story in Brazilian Portuguese, download the [translation from Japane
 
 ## 3D views
 
-> The beta you can download now, 1.2.0-beta.1, doesn't have these views yet. They come with the next version.
-
 [Battles](play.md#battles-in-3d) and [exploration](play.md#exploration-in-3d) can be seen in 3D, as on Windows. Orders, luck, pace and sound stay the same. Both start off. Turn them on in **Options → Windows and 3D**, under **Battle view** and **Exploration view**.
 
 - **Sideways**, a 3D battle fills the screen behind the buttons. **Upright**, it stays above them.
@@ -87,7 +85,7 @@ Leave `launcher.txt` where it is. It holds the settings and file locations of ea
 ## Limits of the beta
 
 - **No CRT effect.** It is only on Windows for now.
-- **4× is too much for many phones.** On the A54 the sound breaks up. At 1× and 2× it keeps pace. The S24 Ultra manages 4× too, but after a few minutes in a row its sound may break up as well. If 2× stutters, turn off the phone's power saving.
+- **4× is too much for many phones.** With the first beta, the sound broke up on the A54, and on the S24 Ultra after a few minutes in a row. This version is lighter and kept its pace on the S24 Ultra in short sessions at 4×. Longer ones haven't been tried. If 2× stutters, turn off the phone's power saving.
 - **No suspend.** The game can't store the exact point where you stopped. Save at a desk.
 
 ## Reporting a problem

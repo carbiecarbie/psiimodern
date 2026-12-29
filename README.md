@@ -4,7 +4,7 @@
 
 **[Download for Windows x64](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/PSIIModern-1.1.1-Windows-x64.zip)** · [Player guide](docs/play.md) · [What's new in 1.1](docs/release.md)
 
-**[Download for Android (beta)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.1/PSIIModern-1.2.0-beta.1-Android-arm64.apk)** · [Android guide](docs/android.md)
+**[Download for Android (beta)](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.2/PSIIModern-1.2.0-beta.2-Android-arm64.apk)** · [Android guide](docs/android.md)
 
 Play **Phantasy Star II** on Windows, from Rolf’s dream to the end of the adventure. In version 1.1, you can **battle and explore in 3D** with the original Mega Drive and Genesis artwork.
 
@@ -14,7 +14,7 @@ The download includes a **new Brazilian Portuguese translation from Japanese**. 
 
 You’ll need your own **US/Europe ROM** (first release or Rev A), unmodified and uncompressed. The translation works with either release.
 
-The **Android beta** has touch buttons and the original picture. The 3D views and the CRT effect are only on Windows for now.
+The **Android beta** has touch buttons and both 3D views. The CRT effect is only on Windows for now.
 
 [Battles in 3D](docs/play.md#battles-in-3d) · [Exploration in 3D](docs/play.md#exploration-in-3d)
 

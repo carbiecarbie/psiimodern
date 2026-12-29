@@ -70,7 +70,7 @@ The [package script](../tools/package_android.py) needs Python 3.11 or later, JD
 
 ```powershell
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-python -B tools/package_android.py build C:\psii-package --version 1.2.0-beta.1 --sdl C:\Downloads\SDL2-2.32.10.tar.gz --inputs "$inputs"
+python -B tools/package_android.py build C:\psii-package --version 1.2.0-beta.2 --sdl C:\Downloads\SDL2-2.32.10.tar.gz --inputs "$inputs"
 ```
 
 It then checks the package: the exact list of files, permissions, version, licences, 16 KiB pages and the absence of both reference processors, keys and folders of your computer. Add `--cartridge` with a ROM to prove that none of its data is inside. A phone only installs a signed package. Create a key once with `keytool`, which comes with the JDK, and keep it outside the repository. The script never sees its password. Android's own tool asks for it.

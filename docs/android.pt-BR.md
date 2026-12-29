@@ -13,7 +13,7 @@ Esta versão foi testada em um Galaxy S24 Ultra. Um Galaxy A54 rodou uma versão
 
 ## Instalar
 
-1. No celular, [baixe o aplicativo](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.1/PSIIModern-1.2.0-beta.1-Android-arm64.apk). As outras versões ficam na [página de downloads](https://github.com/carbiecarbie/psiimodern/releases).
+1. No celular, [baixe o aplicativo](https://github.com/carbiecarbie/psiimodern/releases/download/v1.2.0-beta.2/PSIIModern-1.2.0-beta.2-Android-arm64.apk). As outras versões ficam na [página de downloads](https://github.com/carbiecarbie/psiimodern/releases).
 2. Abra o arquivo baixado. O Android pergunta se o navegador pode instalar aplicativos. Permita, volte e escolha **Instalar**.
 3. Abra o **PSIIModern**. Toque em **C** na opção **Selecionar ROM** e escolha o seu arquivo.
 4. Escolha **Jogar** e toque em **Start** na tela de título.
@@ -54,8 +54,6 @@ Para ler a história em português, baixe no celular a [tradução feita do japo
 
 ## Visão em 3D
 
-> A beta que está para baixar hoje, a 1.2.0-beta.1, ainda não tem o 3D. Ele chega na próxima versão.
-
 As [batalhas](play.pt-BR.md#batalhas-em-3d) e a [exploração](play.pt-BR.md#exploração-em-3d) podem ser vistas em 3D, como no Windows. Ordens, sorte, ritmo e som continuam iguais. As duas começam desligadas. Ligue em **Opções → Interface e 3D**, em **Visão das batalhas** e **Visão da exploração**.
 
 - **Com o celular deitado**, a batalha em 3D ocupa a tela toda, atrás dos botões. **Em pé**, ela fica acima deles.
@@ -87,7 +85,7 @@ Deixe `launcher.txt` onde está. Ele guarda os ajustes e os caminhos de cada apa
 ## Limites da beta
 
 - **Sem efeito CRT.** Por enquanto ele só existe no Windows.
-- **4× é demais para muitos celulares.** No A54 o som falha. Em 1× e 2× ele acompanha. O S24 Ultra também aguenta 4×, mas, depois de alguns minutos seguidos, o som dele pode falhar. Se o 2× engasgar, desligue a economia de energia do celular.
+- **4× é demais para muitos celulares.** Na primeira beta, o som falhava no A54 e, depois de alguns minutos seguidos, também no S24 Ultra. Esta versão é mais leve e manteve o ritmo no S24 Ultra em sessões curtas em 4×. As mais longas ainda não foram testadas. Se o 2× engasgar, desligue a economia de energia do celular.
 - **Sem pausa que fica guardada.** O jogo não grava o ponto exato em que você parou. Salve no balcão de gravação.
 
 ## Relatar um problema
