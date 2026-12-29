@@ -1,7 +1,9 @@
 from pathlib import Path
 import random
 import sys
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import package_android as pack
@@ -66,6 +68,38 @@ class PackageTests(unittest.TestCase):
                          ("game.PlayerActivity", "game.TrialActivity")):
             self.assertIn(old, MANIFEST)
             self.refuses(pack.manifest, MANIFEST.replace(old, new), "1.2.0-beta.1")
+
+    def test_the_player_has_its_parts_and_no_reference_processor(self):
+        # The names stay as they are, so no mangled form is needed here.
+        def entry(name, place, tag="inlined_subroutine"):
+            return f'0x01:   DW_TAG_{tag}\n    DW_AT_abstract_origin\t(0x02 "{name}")\n    {place}\n    DW_AT_call_line\t(9)\n\n'
+        pair = "DW_AT_low_pc\t(0x{:x})\n    DW_AT_high_pc\t(0x{:x})"
+        ranges = "DW_AT_ranges\t(0x5\n      [0x{:x}, 0x{:x})\n      [0x{:x}, 0x{:x}))"
+        inside, listed = pair.format(0x1100, 0x1110), ranges.format(1, 5, 0x1ff0, 0x2000)
+        hidden = {f"part{i}": marker for i, marker in enumerate(pack.NATIVE)}
+        def check(debug, table="SDL_main PlayerActivity_setAway\n", others=()):
+            plain = {**hidden, **dict(others)}
+            def run(tool, *_, given=""):
+                return {"nm": table, "dwarf": debug, "demangle": "".join(plain[n] + ")\n" for n in given.split()),
+                        "readelf": "  [14] .text   PROGBITS   0000000000001000 000000 001000 00  AX  0   0 16\n"}[tool]
+            with patch.object(pack, "run", run):
+                pack.player(SimpleNamespace(nm="nm", dwarf="dwarf", demangle="demangle", readelf="readelf"), "library", "", "")
+        good = [entry(name, listed if i % 2 else inside) for i, name in enumerate(hidden)]
+        check("".join(good))
+        check("", "SDL_main PlayerActivity_setAway " + ") ".join(pack.NATIVE) + ")\n")
+        self.refuses(check, "")
+        nowhere = [ranges.split("\n")[0] + ")", pair.format(1, 5), pair.format(0x1100, 0x1100), pair.format(0x1ff0, 0x2001),
+                   ranges.format(1, 5, 0x1100, 0x1100), "DW_AT_call_file\t(\"a.cpp\")"]
+        for i, name in enumerate(hidden):
+            rest = "".join(good[:i] + good[i + 1:])
+            self.refuses(check, rest)
+            for place in nowhere:
+                self.refuses(check, rest + entry(name, place))
+            self.refuses(check, rest + entry(name, inside, "GNU_call_site"))
+        self.refuses(check, "".join(good[1:]) + entry("other", inside), "SDL_main PlayerActivity_setAway\n",
+                     {"other": "psii::Playback::advance("})
+        for name in ("psii::MainCpu::service_interrupt(", "psii::Machine::original_step(", "psii::SoundCpu::step("):
+            self.refuses(check, "".join(good) + entry("other", inside), "SDL_main PlayerActivity_setAway\n", {"other": name})
 
     def test_a_piece_of_a_cartridge_is_found_anywhere(self):
         cartridge = random.Random(1).randbytes(4096) + bytes(4096) + bytes(range(256)) * 4

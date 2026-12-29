@@ -65,9 +65,9 @@ def only(found, what):
     return found[0]
 
 
-def run(*command, **options):
+def run(*command, given="", **options):
     done = subprocess.run([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          stdin=subprocess.DEVNULL, **options)
+                          input=given.encode(), **options)
     text = done.stdout.decode("utf-8", "replace").replace("\r", "")
     require(done.returncode == 0, f"{Path(str(command[0])).name} ended with {done.returncode}\n{text[-3000:]}")
     return text
@@ -91,8 +91,10 @@ class Sdk:
         self.notice = llvm.parent / "NOTICE"
         self.aapt, self.align, self.sign = build / f"aapt2{exe}", build / f"zipalign{exe}", build / f"apksigner{bat}"
         self.nm, self.readelf = llvm / f"llvm-nm{exe}", llvm / f"llvm-readelf{exe}"
+        self.dwarf, self.demangle = llvm / f"llvm-dwarfdump{exe}", llvm / f"llvm-cxxfilt{exe}"
         self.ninja = self.home / "cmake" / CMAKE / f"bin/ninja{exe}"
-        for tool in (self.aapt, self.align, self.sign, self.nm, self.readelf, self.ninja, self.notice):
+        for tool in (self.aapt, self.align, self.sign, self.nm, self.readelf, self.dwarf,
+                     self.demangle, self.ninja, self.notice):
             require(tool.is_file(), f"Missing {tool}")
 
 
@@ -178,6 +180,35 @@ def private_paths(output, sdk):
             yield text.encode()
 
 
+INLINED = re.compile(r'''DW_TAG_inlined_subroutine\s+DW_AT_abstract_origin\s+\(0x\w+\s"(\w+)"\)\s+
+    DW_AT_(?:low_pc\s+\((0x\w+)\)\s+DW_AT_high_pc\s+\((0x\w+)\) | ranges\s+\(0x\w+((?:\s+\[0x\w+,\s0x\w+\))*)\))''', re.X)
+
+
+def inlined(debug, start, end):
+    """Functions that the compiler placed inside others, with at least one address in the program's code."""
+    found = set()
+    for name, low, high, ranges in INLINED.findall(debug):
+        places = [(low, high)] if low else re.findall(r"\[(0x\w+), (0x\w+)\)", ranges)
+        if any(start <= int(a, 16) < int(b, 16) <= end for a, b in places):
+            found.add(name)
+    return found
+
+
+def player(sdk, library, deps, commands):
+    """Every function in the library, with a symbol or inside another one. Refuses a reference
+    processor and the absence of a part that took the place of one."""
+    symbols = run(sdk.nm, "-C", library)
+    start, size = (int(x, 16) for x in only(
+        re.findall(r" \.text +PROGBITS +(\w+) \w+ (\w+) ", run(sdk.readelf, "-SW", library)), "code section"))
+    names = inlined(run(sdk.dwarf, "--debug-info", library), start, start + size)
+    symbols += run(sdk.demangle, given="\n".join(sorted(names)) + "\n")
+    found = references(deps, commands, symbols)
+    require(not found, f"A reference processor is in the player: {sorted(found)}")
+    for marker in (*NATIVE, "SDL_main", "PlayerActivity_setAway"):
+        require(marker in symbols, f"Missing {marker}")
+    return symbols
+
+
 def libraries(sdk, apk, folder, native, built):
     """Page size, wanted libraries and the link between what is packed and what was compiled."""
     folder.mkdir(exist_ok=True)
@@ -201,11 +232,7 @@ def libraries(sdk, apk, folder, native, built):
     objects = set(re.findall(r" -o (\S+\.o) -c ", commands))
     deps = run(sdk.ninja, "-C", native, "-t", "deps", *sorted(o for o in objects if "sdl2/" not in o)).replace("\\", "/")
     require(len(objects) > 90 and deps.count("(VALID)") > 80 and "(STALE)" not in deps, "Missing compilation records")
-    symbols = run(sdk.nm, "-C", built / "libmain.so")
-    found = references(deps, commands, symbols)
-    require(not found, f"A reference processor is in the player: {sorted(found)}")
-    for marker in (*NATIVE, "SDL_main", "PlayerActivity_setAway"):
-        require(marker in symbols, f"Missing {marker}")
+    symbols = player(sdk, built / "libmain.so", deps, commands)
     require("rial" not in "".join(re.findall(r"Java_\S+|PSII_TRIAL", symbols + commands)), "The entry for recordings is in the player")
     return dict(build=identity["libmain.so"][0], units=len(objects))
 
