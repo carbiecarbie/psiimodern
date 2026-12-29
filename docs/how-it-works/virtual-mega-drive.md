@@ -121,6 +121,27 @@ in that stretch fell from 135 ms to 16 ms on the test PC. A separate
 comparison of the entire battle found the same sound samples before
 and after this change.
 
+## Doing the same work in less time
+
+**ROM run.** Most of what the game does is wait. When its work for a picture
+is done, it stays at $6B90 and checks again and again whether its request
+is still open. The interrupt from the video chip clears it. In the recordings this was about 70% of all
+instructions. Each turn of the wait leaves the game as it was. Only time
+passes. The [machine](../../src/console/machine.cpp) takes many turns
+together. It stops before the first moment when the video chip, the
+controller or the sound board could notice, and still counts the small
+delays that memory causes. A [test](../../tests/native_wait.cpp) plays the
+same battle with and without this shortcut and compares the two.
+
+The FM synthesizer repeats a pattern of 24 small steps. The player can
+[work out the whole pattern at once](../../src/console/fm_fast.cpp).
+Another [test](../../tests/sound.cpp) compares every output and everything
+the chip remembers with the original library.
+
+These shortcuts change how long the computer takes. They do not change
+how long the console takes. The game sees the same clock, so an update
+that was late is still late, and the next random number is the same.
+
 ## What a save remembers
 
 **Reference emulator.** The program and the save occupy different parts

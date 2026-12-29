@@ -24,7 +24,7 @@ main_vectors sound_vectors nmos_signals refresh_signals video_pins sound_signals
 ownership offline_psg_audio offline_audio
 """.split())
 PRIVATE = set("""
-native_board
+native_board native_wait native_wait_reset
 frame_lineup frame_lineup_timing frame_choices frame_choices_timing
 frame_fighters frame_fighters_timing frame_strikes frame_strikes_timing
 frame_enemies frame_enemies_timing frame_cast frame_cast_timing

@@ -20,7 +20,7 @@ The original English text comes from your US/Europe cartridge. The TecToy option
 | [MinGW-w64](https://www.mingw-w64.org/) | 14.0.0.r353.g6df76fa52-4 | C runtime. ZPL 2.1 and individual notices. |
 | [winpthreads](https://www.mingw-w64.org/) | 14.0.0.r353.g6df76fa52-2 | MIT and BSD-3-Clause-Clear. |
 
-The Windows ZIP contains the library notices and licence texts in `licenses`. To replace the FM library, see [Link your own version of Nuked-OPN2](build.md#link-your-own-version-of-nuked-opn2). You may modify the library and reverse engineer the combined work to debug those modifications.
+The Windows ZIP contains the library notices and licence texts in `licenses`. To replace the FM library, see [Link your own version of Nuked-OPN2](build.md#link-your-own-version-of-nuked-opn2). You may modify the library and reverse engineer the combined work to debug those modifications. The version in development also steps the chip with [a faster arrangement of this library](../src/console/fm_fast.cpp). Neither release named here contains it.
 
 The matching [MSYS2 GCC source package](https://github.com/carbiecarbie/psiimodern/releases/download/v1.1.1/mingw-w64-gcc-16.2.0-3.src.tar.zst) includes the upstream source, local patches and `PKGBUILD` used for the two GCC DLLs. The [original package](https://repo.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-3.src.tar.zst) and its [detached signature](https://repo.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-3.src.tar.zst.sig) come from MSYS2. The recipe builds the UCRT64 variant with the dependencies listed in `.SRCINFO`. You don’t have to rebuild GCC to build the game.
 

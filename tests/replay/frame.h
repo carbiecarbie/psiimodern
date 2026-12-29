@@ -79,7 +79,7 @@ static_assert(std::endian::native==std::endian::little && sizeof(unsigned)==4);
 static_assert(std::is_trivially_copyable_v<ConsoleState>);
 // These two pointer-free embedded cores have no general portable interchange
 // format here. Restrict their value representations to this pinned build.
-static_assert(std::is_standard_layout_v<Fm> && std::is_trivially_copyable_v<Fm>);
+static_assert(std::is_standard_layout_v<FmState> && std::is_trivially_copyable_v<FmState>);
 static_assert(std::is_standard_layout_v<z80_t> && std::is_trivially_copyable_v<z80_t>);
 struct Codec {
     Sha256 hash;
@@ -119,8 +119,8 @@ struct Codec {
     }
     template<class... T> void fields(T&... xs) { (item(xs),...); }
     template<class T> void core(T& obj) {
-        static_assert(std::is_same_v<T,z80_t> || std::is_same_v<T,Fm>);
-        T copy=obj;
+        static_assert(std::is_same_v<T,z80_t> || std::is_same_v<T,const FmState>);
+        std::remove_const_t<T> copy=obj;
         __builtin_clear_padding(&copy);
         block(&copy,sizeof(T));
     }
@@ -145,7 +145,7 @@ struct Codec {
         auto z=b.cpu.checkpoint();
         core(z.core); fields(z.pins,z.reading,z.writing);
         fields(b.pins.request,b.pins.reset,b.pins.grant,b.ram);
-        core(b.fm);
+        core(b.fm.state());
         auto& p=b.psg;
         fields(p.latch,p.attenuation,p.period,p.timer,p.phase,p.noise,p.shift,p.output);
         auto& m=b.mixer;

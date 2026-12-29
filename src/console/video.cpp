@@ -270,34 +270,6 @@ void Video::skip_idle(Time through) {
     next=later(next,n*period);
 }
 
-// A compact table of the last 26 H40 slots. Nonuniform subperiods in slots
-// 230..246 use exactly the reference arithmetic, down to half ticks.
-static constexpr auto sync_times=[]{
-    std::array<unsigned,26*8+1> a{};
-    for(unsigned i=0;i<26*8;i++){
-        const unsigned slot=230+i/8, sub=i%8;
-        unsigned extra=slot>246?0:(slot==230||slot==246?6:((slot-230)%4==0?4:8));
-        a[i+1]=a[i]+4+((sub+1)*extra/8)-(sub*extra/8);
-    }
-    return a;
-}();
-Time Video::next_observable() const {
-    if(!wide() || used || writing || reading || available!=never || claim!=never ||
-       granted || fill || request || receiving || release || armed || half_read) return next;
-    if((changes[0].when & changes[1].when & changes[2].when & changes[3].when)!=never) return next;
-    const unsigned pw=reg[16]&3, ph=(reg[16]>>4)&3;
-    if(pw==2 || ph==2 || pw+ph>3) return next;
-    unsigned distance;
-    if(slot>=6 && slot<165)distance=165-slot;
-    else if(slot>=166 && slot<178)distance=178-slot;
-    else if(slot>=1 && slot<5)distance=5-slot;
-    else if(slot>=179 && slot<=182)distance=184-slot;
-    else if(slot==229)distance=1;
-    else if(slot>=230 && slot<=255)
-        return later(next,sync_times.back()-sync_times[8*(slot-230)+sub]);
-    else return next;
-    return later(next,4*(distance*8-sub));
-}
 void Video::finish_span(Time until) {
     if(next>=until) return;
     if(until>next_observable()) throw std::logic_error("Video span crosses observable activity");

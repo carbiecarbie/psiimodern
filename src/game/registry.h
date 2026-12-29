@@ -593,6 +593,16 @@ struct Entry {
     }
 };
 const Site* region(unsigned pc,Processor=Processor::Main,Space=Space::Cartridge);
+// Same-256-byte-page fast path: book.sites stores each active ROM page as 128
+// contiguous word slots, so an even destination on the same page as a known
+// registered site resolves in O(1) pointer arithmetic with no table lookup.
+inline const Site* region_near(unsigned pc,const Site* site,unsigned dest) {
+    if(site && (((dest^pc)&~255u)==0) && !(dest&1u)) [[likely]] {
+        const Site* cand=site+(int(dest&255u)-int(pc&255u))/2;
+        return cand->size ? cand : nullptr;
+    }
+    return region(dest);
+}
 // A mode can finish by handing its one physical return to an original
 // routine. Authorize the full route, including the selected startup slot.
 // The contract alone never registers an instruction.

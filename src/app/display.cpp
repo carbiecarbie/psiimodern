@@ -415,10 +415,14 @@ void Display::present(const Video& v,std::span<const Stereo> samples,unsigned ra
 void Display::upload(const Video& v,bool settled) {
     if(!drawable()) return;
     skipped=false;
-    for(unsigned y=0;y<224;y++) for(unsigned x=0;x<320;x++) {
-        const unsigned src=x*v.columns()/320;
-        pixels[320*y+x]=y<v.lines()?color(v.image[320*y+src]):0xff000000u;
+    const unsigned cols=v.columns(),rows=std::min(v.lines(),224u);
+    for(unsigned y=0;y<rows;++y) {
+        const auto* from=v.image.data()+320*y;
+        auto* to=pixels.data()+320*y;
+        if(cols==320) for(unsigned x=0;x<320;++x) to[x]=color(from[x]);
+        else for(unsigned x=0;x<320;++x) to[x]=color(from[x*cols/320]);
     }
+    std::fill(pixels.begin()+320*rows,pixels.end(),0xff000000u);
     // The defeat caption has no backing window. Draw its new rendition
     // once, directly from the reader, so it can clear with the scenery.
     const bool enhanced=settled && running && text && artwork && settings.enhanced &&

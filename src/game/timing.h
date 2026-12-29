@@ -16,18 +16,85 @@ struct Timing {
     Working& r;
     MainBus& bus;
     void lines() {
-        auto level=bus.interrupt_level();
+        std::uint8_t level;
+        if(bus.fast_now) [[likely]]
+            level=(bus.fast_irq_on && *bus.fast_now>=bus.fast_irq_visible)?6:0;
+        else
+            level=bus.interrupt_level();
         r.check|=r.pins!=level;
         r.pins=level;
     }
     void clocks(unsigned n) {
+        // When no video, input, reset or worker-offer deadline falls before
+        // now + n*m68k_cycle, advancing s.clock.now inline is unobservable to
+        // every other device and avoids three virtual calls per step.
+        if(bus.fast_now && n<=256) [[likely]] {
+            const Time next=*bus.fast_now+Time(n)*m68k_cycle;
+            if(next<bus.fast_limit) [[likely]] {
+                *bus.fast_now=next;
+                const std::uint8_t level=(bus.fast_irq_on && next>=bus.fast_irq_visible)?6:0;
+                r.check|=r.pins!=level;
+                r.pins=level;
+                return;
+            }
+        }
         bus.advance(later(bus.time(),n*m68k_cycle));
         lines();
     }
     W strobe(U address,bool write=false,W value=0,bool byte=false,bool poll=false) {
         if(!byte && (address&1)) throw std::logic_error("Unaligned routine transfer");
         if(poll) r.sampled=r.pins;
-        auto result=bus.access({address&0xffffff,value,B(byte?1:2),r.fc,write});
+        const U a=address&0xffffffu;
+        // Before the relevant refresh deadline (cart_due for ROM reads, or
+        // min(cart_due, work_due) for Work RAM), transfers cannot wait or
+        // trigger any side effect beyond s.open (with no observer/victory watch).
+        if(bus.fast_now) [[likely]] {
+            const Time now=*bus.fast_now;
+            if(!write && a<bus.fast_rom_size && now<bus.fast_cart_refresh_at) [[likely]] {
+                if(!byte) {
+                    if(a+1u<bus.fast_rom_size) [[likely]] {
+                        const W result=W((unsigned(bus.fast_rom[a])<<8)|bus.fast_rom[a+1u]);
+                        *bus.fast_open=result;
+                        lines();
+                        return result;
+                    }
+                } else {
+                    const W result=bus.fast_rom[a];
+                    *bus.fast_open=(a&1)?W((*bus.fast_open&0xff00u)|result)
+                                        :W((*bus.fast_open&0xffu)|(result<<8));
+                    lines();
+                    return result;
+                }
+            } else if(a>=0xe00000u && now<bus.fast_work_refresh_at && (!write || !bus.fast_victory)) [[likely]] {
+                const unsigned off=a&65535u;
+                if(!write) {
+                    W result;
+                    if(!byte) {
+                        result=W((unsigned(bus.fast_ram[off])<<8)|bus.fast_ram[(off+1u)&65535u]);
+                        *bus.fast_open=result;
+                    } else {
+                        result=bus.fast_ram[off];
+                        *bus.fast_open=(a&1)?W((*bus.fast_open&0xff00u)|result)
+                                            :W((*bus.fast_open&0xffu)|(result<<8));
+                    }
+                    lines();
+                    return result;
+                } else if(!byte || value<=0xffu) {
+                    if(!byte) {
+                        bus.fast_ram[off]=B(value>>8);
+                        bus.fast_ram[(off+1u)&65535u]=B(value);
+                        *bus.fast_open=value;
+                    } else {
+                        bus.fast_ram[off]=B(value);
+                        *bus.fast_open=(a&1)?W((*bus.fast_open&0xff00u)|value)
+                                            :W((*bus.fast_open&0xffu)|(value<<8));
+                    }
+                    lines();
+                    return value;
+                }
+            }
+        }
+        auto result=bus.access({a,value,B(byte?1:2),r.fc,write});
         lines();
         return result;
     }

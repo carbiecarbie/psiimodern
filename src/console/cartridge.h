@@ -49,6 +49,7 @@ class Cartridge {
 public:
     static Cartridge load(const std::filesystem::path& path);
     std::string_view id() const {return identity;}
+    std::span<const std::uint8_t> raw() const { return bytes; }
     std::uint8_t byte(unsigned a) const { return bytes.at(a); }
     std::uint16_t word(unsigned a) const { return (byte(a)<<8)|byte(a+1); }
     std::uint32_t pointer(unsigned a) const { return (std::uint32_t(word(a))<<16)|word(a+2); }

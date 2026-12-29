@@ -882,6 +882,7 @@ void languages(Machine& machine,Probe& probe,const fs::path& dir,GameText& text)
         if(edition!=text.edition()) {
             text.prepare(edition,edition==Edition::TecToy?next.text_path:next.pack_path);
             text.switch_field(machine,edition);
+            CHECK(machine.fast_now && machine.fast_rom==text.cartridge().raw().data());
         }
         CHECK(write_settings(dir,next));
         probe.display.configure(next);

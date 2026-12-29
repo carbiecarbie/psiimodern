@@ -6,8 +6,9 @@
 namespace psii {
 
 bool Fm::operator==(const Fm& other) const {
-    return held==other.held && pending==other.pending && data==other.data && latch==other.latch &&
-           !std::memcmp(&chip,&other.chip,sizeof chip);
+    const auto& o=other.s;
+    return s.held==o.held && s.pending==o.pending && s.data==o.data && s.latch==o.latch &&
+           !std::memcmp(&s.chip,&o.chip,sizeof s.chip);
 }
 
 Fm::Fm() {
@@ -22,32 +23,36 @@ Fm::Fm() {
 }
 
 void Fm::reset(bool asserted) {
-    held=asserted;
-    if (held) {
-        OPN2_Reset(&chip);
-        pending=-1;
-        latch=0;
-        data=0;
+    s.held=asserted;
+    if (s.held) {
+        OPN2_Reset(&s.chip);
+        s.pending=-1;
+        s.latch=0;
+        s.data=0;
+        forget();
     }
 }
 
 void Fm::write(unsigned port, std::uint8_t value) {
-    if (held) throw std::logic_error("FM write during reset");
-    if (port>3 || pending!=-1) throw std::logic_error("Invalid or overlapping FM strobes");
-    pending=static_cast<int>(port);
-    data=value;
+    if (s.held) throw std::logic_error("FM write during reset");
+    if (port>3 || s.pending!=-1) throw std::logic_error("Invalid or overlapping FM strobes");
+    s.pending=static_cast<int>(port);
+    s.data=value;
 }
 
 std::uint8_t Fm::read(unsigned port) {
-    if (held || port!=0) throw std::logic_error("Unsupported FM read");
+    if (s.held || port!=0) throw std::logic_error("Unsupported FM read");
     // No observer reads. Expose the same latch that the pins see at the
     // end of phi2, before the library copies it on the following tick.
-    chip.busy=chip.write_busy;
-    return OPN2_Read(&chip,port);
+    s.chip.busy=s.chip.write_busy;
+    return OPN2_Read(&s.chip,port);
 }
 
-Stereo Fm::tick() {
+Stereo Fm::tick_reference() {
+    auto& [chip,held,pending,data,latch]=s;
     if (held) return {1,1};
+    // This step may take a write. The fast path must look at everything again.
+    forget();
     const unsigned slot=chip.cycles;
     // The envelope output latch samples the old direction on the
     // same edge that updates the SSG direction for the next scan.
@@ -88,6 +93,13 @@ Stereo Fm::tick() {
     return {output(chip.pan_l[channel]),output(chip.pan_r[channel])};
 }
 
+#ifdef PSII_FM_LIBRARY
+// Another copy of the library may arrange its state differently inside.
+Stereo Fm::tick() {return tick_reference();}
+bool Fm::can_fast_scan() {return false;}
+void Fm::step_scan_fast(Stereo (&)[24]) {throw std::logic_error("No fast FM steps in this build");}
+#endif
+
 void Psg::write(std::uint8_t value) {
     const bool select=value&0x80;
     if (select) latch=(value>>4)&7;
@@ -101,32 +113,6 @@ void Psg::write(std::uint8_t value) {
         noise=value&7;
         shift=0x8000;
     }
-}
-
-std::int16_t Psg::tick() {
-    // Same integer gain and measured attenuation table as the offline
-    // PSG reference. Sample the low bit going out of the shift register.
-    static constexpr int levels[]{2340,1859,1476,1173,931,740,587,469,
-                                  370,294,234,185,147,117,93,0};
-    int mix=0;
-    for (unsigned i=0;i<4;++i) {
-        if (!timer[i] || !--timer[i]) {
-            phase[i]=!phase[i];
-            if (i<3) {
-                timer[i]=period[i];
-            } else {
-                const unsigned rate=noise&3;
-                timer[i]=noise==8 ? 0 : rate==3 ? period[2] : 16u<<rate;
-                if (phase[i]) {
-                    output=shift&1;
-                    const auto bit=output ^ ((noise&4)!=0 && (shift&8)!=0);
-                    shift=(shift>>1)|(bit<<15);
-                }
-            }
-        }
-        if (i==3 ? output : phase[i]) mix+=levels[attenuation[i]];
-    }
-    return static_cast<std::int16_t>(mix);
 }
 
 } // namespace psii

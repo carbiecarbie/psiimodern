@@ -54,7 +54,7 @@ $fm = [IO.Path]::GetFullPath((Join-Path $PWD '..\my-opn2'))
 Copy-Item -LiteralPath "$inputs\Nuked-OPN2" -Destination $fm -Recurse
 ```
 
-Edit `ym3438.c` and, if needed, `ym3438.h` there. Keep the interface compatible with [the sound board](../src/console/sound.h). Configure the [alternate build](../extras/relink/CMakeLists.txt) in a new folder. It compiles and links your modified library with the player.
+Edit `ym3438.c` and, if needed, `ym3438.h` there. Keep the interface compatible with [the sound board](../src/console/sound.h). Configure the [alternate build](../extras/relink/CMakeLists.txt) in a new folder. It compiles and links your modified library with the player. The normal player steps the chip with [a faster arrangement of the same library](../src/console/fm_fast.cpp). This build leaves it out, so your changes are heard, and runs slower.
 
 ```powershell
 cmake -S extras/relink -B build-fm -G Ninja -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DPSII_INPUTS=$inputs" "-DPSII_FM_SOURCE=$fm" "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g0" "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g0"

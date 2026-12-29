@@ -3,6 +3,7 @@
 #include "check.h"
 #include <iostream>
 #include <memory>
+#include <random>
 #include <string_view>
 #include <vector>
 
@@ -201,11 +202,86 @@ void priority() {
     CHECK(v.image[5*320+16]==0x0e && (v.status(0)&32));
     CHECK(!(v.status(0)&32));
 }
+
+// Randomized differential test verifying that finish_span()/paint() and
+// sparse-sprite prepare_line() match per-dot step() bit-for-bit across
+// scroll offsets, window splits, tile flips, priorities, and sprite spans.
+void paint_differential() {
+    std::mt19937 rng(0x71de0f45u);
+    auto a=std::make_unique<System>(), b=std::make_unique<System>();
+    for(unsigned round=0;round<60;++round) {
+        a->v=Video{}; a->trace.clear();
+        a->start(0x100+round);
+        auto& v=a->v;
+        v.control(0x8230); // Plane A at 0xc000
+        v.control(0x8328); // Window at 0xa000
+        v.control(0x8407); // Plane B at 0xe000
+        v.control(0x8d3c); // HScroll at 0xf000
+        static constexpr unsigned sizes[]{0x00,0x01,0x10,0x11,0x03,0x30};
+        v.control(0x9000|sizes[rng()%6]);
+        v.control(0x9100|(rng()&0x9f)); // random horizontal window split & side
+        v.control(0x9200|(rng()&0x9f)); // random vertical window split & side
+        v.backdrop=static_cast<Video::Byte>(rng()&63);
+        for(unsigned i=0;i<64;++i) v.palette[i]=static_cast<Video::Word>((rng()&0xeee));
+        v.scroll[0]=static_cast<Video::Word>(rng()&1023);
+        v.scroll[1]=static_cast<Video::Word>(rng()&1023);
+        // Populate pattern tiles 0..127 (leaving ~40% zero rows to test zero-skip)
+        for(unsigned t=0;t<128;++t) {
+            for(unsigned row=0;row<8;++row) {
+                const bool zero=(rng()%5)<2;
+                for(unsigned byte=0;byte<4;++byte)
+                    v.ram[t*32+row*4+byte]=zero?0:static_cast<Video::Byte>(rng());
+            }
+        }
+        // Populate nametables A, B, Window and hscroll
+        for(unsigned addr=0xa000;addr<0x10000;addr+=2) {
+            const unsigned entry=((rng()&1)<<15)|((rng()&3)<<13)|((rng()&3)<<11)|(rng()&127);
+            v.ram[addr]=static_cast<Video::Byte>(entry>>8);
+            v.ram[addr+1]=static_cast<Video::Byte>(entry);
+        }
+        // Random sprites on half the rounds (testing empty-line and active-line spans)
+        const unsigned nspr=(round&1)?(1+rng()%12):0;
+        for(unsigned i=0;i<nspr;++i) {
+            const unsigned base=0xb800+i*8;
+            const unsigned sy=128+(v.line-(rng()%8));
+            const unsigned sx=120+(rng()%340);
+            const unsigned sz=rng()&15;
+            const unsigned link=(i+1<nspr)?(i+1):0;
+            const unsigned pat=((rng()&1)<<15)|((rng()&3)<<13)|((rng()&3)<<11)|(rng()&127);
+            v.write_byte(base+0,Video::Byte(sy>>8));
+            v.write_byte(base+1,Video::Byte(sy));
+            v.write_byte(base+2,Video::Byte(sz));
+            v.write_byte(base+3,Video::Byte(link));
+            v.write_byte(base+4,Video::Byte(pat>>8));
+            v.write_byte(base+5,Video::Byte(pat));
+            v.write_byte(base+6,Video::Byte(sx>>8));
+            v.write_byte(base+7,Video::Byte(sx));
+        }
+        // Advance past enable pipeline delay into steady display
+        a->run(200);
+        b->v=a->v; b->trace=a->trace;
+        // Run 3 scanlines: `a` via single-phase step(), `b` via next_observable/finish_span
+        const Time target=a->v.next+3*ntsc_line;
+        while(a->v.next<target) a->step();
+        while(b->v.next<target) {
+            const Time obs=b->v.next_observable();
+            if(obs>b->v.next) {
+                const Time stop=std::min(obs,target);
+                // Also split spans at random mid-line boundaries to test partial tiles
+                const Time mid=b->v.next+((rng()%64)+1)*4;
+                b->v.finish_span(std::min(stop,mid));
+            } else {
+                b->step();
+            }
+        }
+        CHECK(a->v==b->v && a->trace==b->trace);
+    }
+}
 }
 
 int main(int argc,char** argv) try {
     if(argc==2 && std::string_view(argv[1])=="--chunks") {chunks();return 0;}
-    traffic();frames();priority();
+    traffic();frames();priority();paint_differential();
     for(unsigned mode=0;mode<3;mode++) transfers(mode);
     return 0;
 } catch (const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }

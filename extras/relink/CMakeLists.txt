@@ -19,4 +19,6 @@ set_target_properties(opn2 PROPERTIES
     INCLUDE_DIRECTORIES "${PSII_FM_SOURCE}"
     INTERFACE_INCLUDE_DIRECTORIES "${PSII_FM_SOURCE}"
     INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${PSII_FM_SOURCE}")
+# The faster steps of the player copy the original library. Use yours alone.
+target_compile_definitions(sound PRIVATE PSII_FM_LIBRARY)
 message(STATUS "Custom FM source for this player: ${PSII_FM_SOURCE}")

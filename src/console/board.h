@@ -25,6 +25,7 @@ class SoundWorker {
     std::unique_ptr<Speaker> speaker;
     std::exception_ptr failure;
     Time sent{};
+    Time worker_sent{};
     struct Record {
         enum Kind { Sample, Access, Grant } kind;
         Time at;
@@ -34,7 +35,14 @@ class SoundWorker {
         bool fm_busy{};
         Stereo heard{};
     };
+    struct SampleRecord {
+        Time at;
+        Stereo sample;
+        Stereo heard{};
+    };
+    static constexpr Time offer_chunk=262144;
     std::vector<Record> records;
+    std::vector<SampleRecord> samples;
     std::exception_ptr bus_error;
 #ifdef PSII_REFERENCE_BOARD
     DrumAudit* audit{};
@@ -43,6 +51,8 @@ class SoundWorker {
 
     void run(WorkerConfig);
     void advance(Time end);
+    template<bool HasSpeaker>
+    void synth_impl(Time end);
     void synth(Time end);
     int transfer(Time at, unsigned type, std::uint16_t addr, std::uint8_t data);
     static int callback(void*, Time, unsigned, std::uint16_t, std::uint8_t);
@@ -53,7 +63,10 @@ public:
     ~SoundWorker();
     void offer(Time t) {
         // Posting at each 68000 access costs more than the work itself.
-        if(!sync_mode && t-sent>=24576) submit(t);
+        if(!sync_mode && t-sent>=offer_chunk) submit(t);
+    }
+    Time next_offer() const {
+        return sync_mode ? never : (sent < never - offer_chunk ? sent + offer_chunk : never);
     }
     void flush(Time t, Output&, BoardObserver*);
     // Only after flush, with no more work posted.

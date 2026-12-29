@@ -154,6 +154,7 @@ inline void verify_execution(unsigned pc,Routine owner,bool irq,bool original,Ti
 
 struct Counts {
     std::array<Time,owner_count> steps{},entries{},exits{},abandoned{},cancelled{};
+    // The verification builds fill these two. The player leaves them empty.
     std::map<std::pair<unsigned,unsigned>,Time> edges;
     std::map<unsigned,Time> transfers;
     bool operator==(const Counts&) const = default;
@@ -268,10 +269,10 @@ class Machine final : public MainBus, public VideoHost {
 #else
     NativeMain cpu;
 #endif
+#ifdef PSII_REFERENCE_BOARD
     // A reset can unwind a converted step while the video processor
     // still owns the bus. Its visible registers live until vector reload.
     Working in_flight{};
-#ifdef PSII_REFERENCE_BOARD
     friend struct Original;
     bool original{},directed{};
     std::optional<Entry> work_call;
@@ -294,6 +295,9 @@ class Machine final : public MainBus, public VideoHost {
     void start_root(unsigned entry);
     void accept_interrupt(unsigned sp);
     const Site* converted_step(const Site&,unsigned sp);
+#ifndef PSII_REFERENCE_BOARD
+    void skip_wait();
+#endif
     unsigned pc{};
     bool single_phase{};
     bool stopped{},active{},frame_due{},resetting{};
@@ -302,6 +306,10 @@ class Machine final : public MainBus, public VideoHost {
     BoardObserver* events{};
     WorkerConfig config;
     bool coherent{true};
+    unsigned cached_pc{~0u};
+    const Site* cached_site{};
+    mutable std::array<bool,Progress::capacity> frame_checked{};
+    void refresh_fast_clock();
 #ifdef PSII_REFERENCE_BOARD
     void advance_single_phase(Time end);
 #endif

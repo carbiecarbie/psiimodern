@@ -295,42 +295,50 @@ struct Execution : Timing {
 };
 }
 Step execute_routine(Routine owner,Working& state,MainBus& bus,Options rules,Presentation effect) {
-    Execution step{{state,bus},rules};
-    if(effect!=Presentation::Normal) return battle_presentation(state,bus,effect);
-    if(owner==Routine::Room || owner==Routine::Town)
+    if(effect!=Presentation::Normal) [[unlikely]] return battle_presentation(state,bus,effect);
+    switch(owner) {
+    case Routine::Room:
+    case Routine::Town:
         return Town{{{{state,bus}}}}.update(owner);
-    if((owner>=Routine::Lineup && owner<=Routine::Turns) || (owner==Routine::Money && state.pc>=0xf4be))
+    case Routine::Lineup: case Routine::Cursors: case Routine::Scenery:
+    case Routine::Fighters: case Routine::Cast: case Routine::Ending:
+    case Routine::Combat: case Routine::Living: case Routine::Turns:
         return Battle{{{{{state,bus}}}}}.update(owner);
-    if(owner==Routine::Population) return Exploration{{{state,bus}}}.populate();
-    if(owner==Routine::Terrain) return Exploration{{{state,bus}}}.terrain();
-    if(owner==Routine::Movement) return Exploration{{{state,bus}}}.movement();
-    if(owner==Routine::Actors) return Exploration{{{state,bus}}}.actors();
-    if(owner==Routine::Obstacles) return Exploration{{{state,bus}}}.obstacles();
-    if(owner==Routine::Triggers) return Exploration{{{state,bus}}}.triggers();
-    if(owner==Routine::Boot && state.pc>=0x7c14) return Exploration{{{state,bus}}}.field_loop();
-    if(owner==Routine::PartyGraphics) return Exploration{{{state,bus}}}.party_graphics();
-    if(owner==Routine::Field) return timing::Display{{state,bus}}.field_menu();
-    if(owner==Routine::Layout) return timing::Display{{state,bus}}.layout();
-    if(owner==Routine::Window) return timing::Display{{state,bus}}.window();
-    if(owner==Routine::Text) return timing::Display{{state,bus}}.text();
-    if(owner==Routine::Boot) return timing::Display{{state,bus}}.boot();
-    if(owner==Routine::Objects) return timing::Display{{state,bus}}.objects();
-    if(owner==Routine::TitleObjects) return timing::Display{{state,bus}}.title_objects();
-    if(owner==Routine::Title) return timing::Display{{state,bus}}.title();
-    if(owner==Routine::Introduction) return timing::Display{{state,bus}}.intro();
-    if(owner==Routine::Disk) return timing::Display{{state,bus}}.disk();
-    if(owner==Routine::Naming) return timing::Display{{state,bus}}.naming();
-    if(owner==Routine::Selection) return timing::Display{{state,bus}}.selection();
-    if(owner==Routine::Wait) return step.wait_for_update();
-    if(owner==Routine::Copies) return timing::Display{{state,bus}}.copies();
-    if(owner==Routine::Interrupt) return timing::Display{{state,bus}}.interrupt();
-    if(owner==Routine::Pause) return timing::Display{{state,bus}}.pause();
-    if(owner==Routine::Video) return timing::Display{{state,bus}}.video();
-    if(owner==Routine::MapTiles) return timing::Display{{state,bus}}.map_tiles();
-    if(owner==Routine::Draw) return step.draw();
-    if(owner==Routine::Encounter) return step.encounter();
-    if(owner==Routine::Experience) return step.experience();
-    if(owner==Routine::Money) return step.money();
-    return music_step(owner,state,bus);
+    case Routine::Money:
+        if(state.pc>=0xf4be) return Battle{{{{{state,bus}}}}}.update(owner);
+        return Execution{{state,bus},rules}.money();
+    case Routine::Population: return Exploration{{{state,bus}}}.populate();
+    case Routine::Terrain: return Exploration{{{state,bus}}}.terrain();
+    case Routine::Movement: return Exploration{{{state,bus}}}.movement();
+    case Routine::Actors: return Exploration{{{state,bus}}}.actors();
+    case Routine::Obstacles: return Exploration{{{state,bus}}}.obstacles();
+    case Routine::Triggers: return Exploration{{{state,bus}}}.triggers();
+    case Routine::Boot:
+        if(state.pc>=0x7c14) return Exploration{{{state,bus}}}.field_loop();
+        return timing::Display{{state,bus}}.boot();
+    case Routine::PartyGraphics: return Exploration{{{state,bus}}}.party_graphics();
+    case Routine::Field: return timing::Display{{state,bus}}.field_menu();
+    case Routine::Layout: return timing::Display{{state,bus}}.layout();
+    case Routine::Window: return timing::Display{{state,bus}}.window();
+    case Routine::Text: return timing::Display{{state,bus}}.text();
+    case Routine::Objects: return timing::Display{{state,bus}}.objects();
+    case Routine::TitleObjects: return timing::Display{{state,bus}}.title_objects();
+    case Routine::Title: return timing::Display{{state,bus}}.title();
+    case Routine::Introduction: return timing::Display{{state,bus}}.intro();
+    case Routine::Disk: return timing::Display{{state,bus}}.disk();
+    case Routine::Naming: return timing::Display{{state,bus}}.naming();
+    case Routine::Selection: return timing::Display{{state,bus}}.selection();
+    case Routine::Wait: return Execution{{state,bus},rules}.wait_for_update();
+    case Routine::Copies: return timing::Display{{state,bus}}.copies();
+    case Routine::Interrupt: return timing::Display{{state,bus}}.interrupt();
+    case Routine::Pause: return timing::Display{{state,bus}}.pause();
+    case Routine::Video: return timing::Display{{state,bus}}.video();
+    case Routine::MapTiles: return timing::Display{{state,bus}}.map_tiles();
+    case Routine::Draw: return Execution{{state,bus},rules}.draw();
+    case Routine::Encounter: return Execution{{state,bus},rules}.encounter();
+    case Routine::Experience: return Execution{{state,bus},rules}.experience();
+    default:
+        return music_step(owner,state,bus);
+    }
 }
 } // namespace psii

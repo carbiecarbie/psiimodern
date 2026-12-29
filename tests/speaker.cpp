@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numbers>
 #include <numeric>
+#include <random>
 #include <vector>
 
 namespace psii {
@@ -143,6 +144,24 @@ struct SpeakerProof {
                          (stamp%Mixer::frequency)*Mixer::rate/Mixer::frequency;
         CHECK(late.phase==(count%scan)*period%scan);
     }
+    // Randomized bit-exact differential test: SIMD Speaker::sample() vs scalar.
+    static void simd_differential() {
+        std::mt19937 rng(0x5ea8e201u);
+        Speaker a({},{}), b({},{});
+        for(unsigned n=0;n<4000;++n) {
+            // Mix silence bursts (testing zero_run fast path) and random stereo signals.
+            const bool quiet=(n>=500 && n<700) || (n>=2000 && n<2200);
+            const unsigned appends=(rng()%3);
+            for(unsigned k=0;k<appends;++k) {
+                const Speaker::Pair v=quiet ? Speaker::Pair{0.0,0.0}
+                    : Speaker::Pair{double(int(rng()%65536)-32768), double(int(rng()%65536)-32768)};
+                a.append(v);
+                b.append(v);
+            }
+            CHECK(a.sample()==b.sample_scalar());
+            CHECK(a.phase==b.phase && a.dc.left==b.dc.left && a.dc.right==b.dc.right);
+        }
+    }
 };
 void speaker_cases() {
     SpeakerProof::table();
@@ -151,5 +170,6 @@ void speaker_cases() {
     SpeakerProof::edges();
     SpeakerProof::split(645120+9);
     SpeakerProof::split(645120);
+    SpeakerProof::simd_differential();
 }
 } // namespace psii

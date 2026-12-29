@@ -11,13 +11,14 @@ target_link_libraries(player_console PUBLIC Threads::Threads)
 set(PSII_TUNING "" CACHE STRING "Extra compiler options under trial")
 separate_arguments(tuning UNIX_COMMAND "${PSII_TUNING}")
 if(ANDROID)
-    # Optimize the libraries as one program when linking. The battle recording
-    # ran 14% faster on a Galaxy A54, with the same results.
-    list(APPEND tuning -O3 -flto)
+    # Optimize the libraries as one program when linking. Hiding internal
+    # symbols removes ELF PLT indirection and lets LTO inline across libraries.
+    list(APPEND tuning -O3 -flto -fvisibility=hidden)
 endif()
 foreach(core opn2 drums sound video routines player_console player_storage)
     # Fused operations would round the speaker filter differently from Windows.
-    target_compile_options(${core} PRIVATE -O3 -ffp-contract=off ${tuning})
+    target_compile_options(${core} PRIVATE -O3 -ffp-contract=off ${tuning}
+        $<$<AND:$<BOOL:${ANDROID}>,$<COMPILE_LANGUAGE:CXX>>:-fvisibility-inlines-hidden>)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         target_compile_options(${core} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fconstexpr-steps=200000000>)
     endif()

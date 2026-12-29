@@ -48,6 +48,7 @@ struct Video {
     std::array<Byte,320> sprite_cache{};
     std::array<Word,width*height> image{};
     std::array<Pixel,width> sprites{};
+    Word sprite_min{width},sprite_max{};
     std::array<Word,2> hscroll{};
     std::array<Item,4> fifo{};
     Item pending{};
@@ -330,10 +331,39 @@ struct Video {
         next=later(next,4*count);
         return true;
     }
-    Time next_observable() const;
+    // A compact table of the last 26 H40 slots. Nonuniform subperiods in slots
+    // 230..246 use exactly the reference arithmetic, down to half ticks.
+    static constexpr auto sync_times=[]{
+        std::array<unsigned,26*8+1> a{};
+        for(unsigned i=0;i<26*8;i++){
+            const unsigned sl=230+i/8, sb=i%8;
+            unsigned extra=sl>246?0:(sl==230||sl==246?6:((sl-230)%4==0?4:8));
+            a[i+1]=a[i]+4+((sb+1)*extra/8)-(sb*extra/8);
+        }
+        return a;
+    }();
+    [[gnu::always_inline]] Time next_observable() const {
+        if(!wide() || (available & claim)!=never ||
+           (used | writing | reading | granted | fill | request | receiving | release | armed | half_read))
+            return next;
+        if((changes[0].when & changes[1].when & changes[2].when & changes[3].when)!=never) return next;
+        const unsigned r16=reg[16], pw=r16&3u, ph=(r16>>4)&3u;
+        if(pw==2u || ph==2u || pw+ph>3u) return next;
+        unsigned distance;
+        if(slot>=6 && slot<165) distance=165-slot;
+        else if(slot>=166 && slot<178) distance=178-slot;
+        else if(slot>=1 && slot<5) distance=5-slot;
+        else if(slot>=179 && slot<=182) distance=184-slot;
+        else if(slot==229) distance=1;
+        else if(slot>=230 && slot<=255)
+            return later(next,sync_times.back()-sync_times[8*(slot-230)+sub]);
+        else return next;
+        return later(next,4*(distance*8-sub));
+    }
     void finish_span(Time);
     void skip_idle(Time through);
     void prepare_line(VideoHost&);
+    void measure_sprites();
     void write_byte(unsigned addr,Byte data);
     Word word(unsigned addr) const { return (ram[addr&65535]<<8)|ram[(addr+1)&65535]; }
 

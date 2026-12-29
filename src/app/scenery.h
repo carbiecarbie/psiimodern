@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "console/video.h"
+#include <array>
 
 namespace psii::app::scenery {
-inline std::uint32_t color(unsigned raw) {
-    // Nominal display levels for the discrete model. Preserve the native
-    // palette words in the console and map them only for presentation.
+// Nominal display levels for the discrete model, precomputed for the 11-bit
+// CRAM slice (bits 1..11) so presentation maps each pixel with one table lookup.
+inline constexpr std::array<std::uint32_t,2048> color_table=[] {
     constexpr unsigned level[]{0,49,87,119,146,174,206,255};
-    return 0xff000000u|(level[(raw>>1)&7]<<16)|(level[(raw>>5)&7]<<8)|level[(raw>>9)&7];
+    std::array<std::uint32_t,2048> table{};
+    for(unsigned i=0;i<table.size();++i)
+        table[i]=0xff000000u|(level[i&7]<<16)|(level[(i>>4)&7]<<8)|level[(i>>8)&7];
+    return table;
+}();
+
+inline std::uint32_t color(unsigned raw) {
+    return color_table[(raw>>1)&0x7ffu];
 }
 
 // Read only a stable, wide field. Scroll entries and pattern names belong

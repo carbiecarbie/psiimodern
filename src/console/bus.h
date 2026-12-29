@@ -22,7 +22,8 @@ struct Refresh {
             if (address<0x800000 && age<=17) cart=age==17 ? 1 : 2;
         }
         if (address<0xe00000 || vclk<work_due) return cart;
-        auto age=(vclk-work_due)%133;
+        const Time diff=vclk-work_due;
+        const Time age=diff<133 ? diff : diff%133;
         if (age<15) {
             // Demand refresh overlaps this access. The next early
             // window follows the actual strobe, not the previous deadline.

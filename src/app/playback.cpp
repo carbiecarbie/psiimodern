@@ -34,6 +34,7 @@ void Playback::start(Machine& game) {
     branch->config.speaker=game.config.speaker;
     branch->board=std::make_unique<SoundWorker>(b.sound,b.clock,false,branch->config);
     if(branch->config.speaker) branch->board->copy_speaker(*game.board);
+    branch->refresh_fast_clock();
     clock={game.time(),game.time(),0,requested};
     next=game.time();
     last=b.sound.mixer.last;
@@ -45,8 +46,12 @@ void Playback::start(Machine& game) {
 void Playback::run(Working w,unsigned stop,const Event* command) {
     auto execution_limit=later(copy->time(),steady_frame);
     const auto sp=w.ssp;
+    unsigned prev_pc=~0u;
+    const Site* prev_site=nullptr;
     do {
-        const auto* site=region(w.pc);
+        const auto* site=region_near(prev_pc,prev_site,w.pc);
+        prev_pc=w.pc;
+        prev_site=site;
         if(!site || copy->time()>=execution_limit ||
            (site->owner!=Routine::Driver && site->owner!=Routine::Sequence &&
             site->owner!=Routine::Command))

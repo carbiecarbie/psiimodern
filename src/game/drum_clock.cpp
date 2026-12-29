@@ -198,7 +198,8 @@ void Drums::drive() {
 
 bool Drums::step_block(std::uint64_t first,std::uint64_t spacing,unsigned n,
                        bool request,bool reset,bool grant,
-                       void* user,int(*cb)(void*,std::uint64_t,unsigned,Word,Byte)) {
+                       void* user,int(*cb)(void*,std::uint64_t,unsigned,Word,Byte),
+                       Byte* direct_ram) {
     std::uint64_t at=first;
     unsigned i=0;
     auto single_step=[&]() -> bool {
@@ -285,13 +286,77 @@ bool Drums::step_block(std::uint64_t first,std::uint64_t spacing,unsigned n,
                 bool stepped=false;
                 while(i<n) {
                     const unsigned left=n-i;
+                    // When direct_ram is supplied (not tracing or auditing and bus
+                    // owned by Z80), the 68000 cannot modify sound RAM during this
+                    // block. Batch the two hot wait loops in O(1):
+                    // 1) Idle command poll loop 0x68->0x6b->0x6d->0x96->0x68 (82 half-T)
+                    // 2) DJNZ rate delay loop at 0xf9 (26 half-T per taken iteration)
+                    if(direct_ram && cycle==Cycle::Fetch && pending==Result::None &&
+                       !second && !lowAt && !highAt) {
+                        if(site==0x68 && pc==0x68 && left>=82) {
+                            const Word dest=Word(direct_ram[0x69]|(direct_ram[0x6a]<<8));
+                            const Word j1=Word(direct_ram[0x6e]|(direct_ram[0x6f]<<8));
+                            const Word j2=Word(direct_ram[0x97]|(direct_ram[0x98]<<8));
+                            if(dest<0x4000 && !(direct_ram[dest&8191]&0x80) && j1==0x96 && j2==0x68) {
+                                const unsigned iters=left/82u;
+                                const Byte cmd=direct_ram[dest&8191];
+                                const Byte nf=Byte((flags&1)|16|(cmd&40)|68);
+                                const Byte pf=Byte(((iters==1 ? flags : nf)&129)|80|(cmd&40)|4);
+                                a=cmd;
+                                flags=nf;
+                                nextFlags=nf;
+                                partialFlags=pf;
+                                q=0;
+                                pointer=0x68;
+                                pendingPointer=Word(dest+1);
+                                low=direct_ram[0x97];
+                                sampled=direct_ram[0x98];
+                                instruction=direct_ram[0x96];
+                                refresh=Byte((refresh+5u*iters)&127u);
+                                completed+=4u*iters;
+                                const unsigned cost=82u*iters;
+                                elapsed+=cost;
+                                i+=cost;
+                                at+=std::uint64_t(cost)*spacing;
+                                address=0x68;
+                                out=0;
+                                stepped=true;
+                                continue;
+                            }
+                        } else if(site==0xf9 && pc==0xf9 && left>=26 && direct_ram[0xfa]==0xfe) {
+                            const unsigned avail=delay ? unsigned(delay-1u) : 255u;
+                            if(avail) {
+                                const unsigned iters=std::min(avail,left/26u);
+                                delay=Byte(delay-iters);
+                                refresh=Byte((refresh+iters)&127u);
+                                completed+=iters;
+                                q=0;
+                                pointer=0xf9;
+                                pendingPointer=0xf9;
+                                instruction=direct_ram[0xf9];
+                                sampled=0xfe;
+                                const unsigned cost=26u*iters;
+                                elapsed+=cost;
+                                i+=cost;
+                                at+=std::uint64_t(cost)*spacing;
+                                address=0xf9;
+                                out=0;
+                                stepped=true;
+                                continue;
+                            }
+                        }
+                    }
                     if(cycle==Cycle::Fetch) {
                         if(left<8) break;
-                        int v=cb(user,at,0,address,0);
-                        if(v<0) {
-                            elapsed+=1; falling=true;
-                            drive();
-                            return grant;
+                        int v;
+                        if(direct_ram && address<0x4000) v=direct_ram[address&8191];
+                        else {
+                            v=cb(user,at,0,address,0);
+                            if(v<0) {
+                                elapsed+=1; falling=true;
+                                drive();
+                                return grant;
+                            }
                         }
                         if(pending==Result::Swap) commit(false);
                         if(pending!=Result::None) { tick=2; commit(false); }
@@ -301,11 +366,15 @@ bool Drums::step_block(std::uint64_t first,std::uint64_t spacing,unsigned n,
                         stepped=true;
                     } else if(cycle==Cycle::Read) {
                         if(left<6) break;
-                        int v=cb(user,at,0,address,0);
-                        if(v<0) {
-                            elapsed+=1; falling=true;
-                            drive();
-                            return grant;
+                        int v;
+                        if(direct_ram && address<0x4000) v=direct_ram[address&8191];
+                        else {
+                            v=cb(user,at,0,address,0);
+                            if(v<0) {
+                                elapsed+=1; falling=true;
+                                drive();
+                                return grant;
+                            }
                         }
                         if(site==0xf9 && part==3) --delay;
                         sampled=Byte(v);
@@ -313,7 +382,9 @@ bool Drums::step_block(std::uint64_t first,std::uint64_t spacing,unsigned n,
                         stepped=true;
                     } else if(cycle==Cycle::Write) {
                         if(left<6) break;
-                        if(cb(user,at+2*spacing,1,address,out)<0) {
+                        if(direct_ram && address<0x4000 && (address&8191)>=280) {
+                            direct_ram[address&8191]=out;
+                        } else if(cb(user,at+2*spacing,1,address,out)<0) {
                             elapsed+=3; tick=2; falling=true;
                             drive();
                             return grant;

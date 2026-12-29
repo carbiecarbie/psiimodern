@@ -17,10 +17,11 @@ class Speaker {
     static_assert(Mixer::rate%scale==0 && Mixer::frequency%scale==0 &&
                   period>scan && period<2*scan && scan%phases==0);
 
-    struct Pair { double left{},right{}; };
+    struct alignas(16) Pair { double left{},right{}; };
     using Row=std::array<double,taps>;
-    struct Filter {
+    struct alignas(16) Filter {
         std::array<Row,phases+1> rows;
+        std::array<Row,phases> diff;
         double decay;
         Filter();
     };
@@ -29,7 +30,8 @@ class Speaker {
     // Mirrored ring, newest complete scan first. A speed cut copies the
     // ring, fractional clock, held areas and DC estimate as a single value.
     std::array<Pair,2*taps> history{};
-    unsigned head{},slot{};
+    const Filter* bank{};
+    unsigned head{},slot{},zero_run{};
     Time phase{},psg_start{};
     std::int64_t left{},right{},area{};
     Pair dc{};
@@ -57,7 +59,29 @@ public:
         slot=0;
         left=right=area=0;
     }
+    unsigned current_slot() const { return slot; }
+    // Batched equivalent of consecutive fm_edge() calls completing the current
+    // 24-slot scan at at_wrap (adding exact integer FM sums before append).
+    void fm_scan_finish(Time at_wrap,std::int64_t add_l,std::int64_t add_r,std::int16_t psg) {
+        left+=add_l;
+        right+=add_r;
+        psg_edge(at_wrap,psg);
+        if(!partial) {
+            constexpr double gain=320.0/slots;
+            const double mono=double(area)/scan_ticks;
+            append({left*gain+mono,right*gain+mono});
+        }
+        partial=false;
+        slot=0;
+        left=right=area=0;
+    }
+    void fm_scan_post(std::int64_t post_l,std::int64_t post_r,unsigned end_slot) {
+        left=post_l;
+        right=post_r;
+        slot=end_slot;
+    }
     Stereo sample();
+    Stereo sample_scalar();
 };
 
 } // namespace psii

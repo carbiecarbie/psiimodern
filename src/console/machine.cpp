@@ -47,15 +47,52 @@ Machine::Machine(const Cartridge& cart,const Image& save,Output& output,Observer
 }
 
 Machine::~Machine()=default;
+void Machine::refresh_fast_clock() {
+    if(!board || watch || (config.synchronous && events) || s.clock.now>=never-4096) {
+        fast_now=nullptr;
+        fast_limit=0;
+        fast_irq_on=false;
+        fast_irq_visible=never;
+        fast_cart_refresh_at=0;
+        fast_work_refresh_at=0;
+        fast_rom=nullptr;
+        fast_rom_size=0;
+        fast_ram=nullptr;
+        fast_open=nullptr;
+        fast_victory=false;
+        return;
+    }
+    fast_now=&s.clock.now;
+    Time lim=std::min(std::min(s.clock.video,s.clock.input),s.reset_at);
+    lim=std::min(lim,board->next_offer());
+    if(lim>never-4096) lim=never-4096;
+    fast_limit=lim;
+    fast_irq_on=s.video.irq_enabled();
+    fast_irq_visible=s.vertical.visible;
+    const auto rom=cartridge.raw();
+    fast_rom=rom.data();
+    fast_rom_size=static_cast<std::uint32_t>(std::min<std::size_t>(rom.size(),0xc0000u));
+    fast_ram=s.ram.data();
+    fast_open=&s.open;
+    fast_victory=bool(progress.victory);
+    const Time rcart=s.refresh.cart_due;
+    const Time rwork=std::min(rcart,s.refresh.work_due);
+    fast_cart_refresh_at=(rcart<never/m68k_cycle) ? (rcart*m68k_cycle) : (never-4096);
+    fast_work_refresh_at=(rwork<never/m68k_cycle) ? (rwork*m68k_cycle) : (never-4096);
+}
 void Machine::pipeline(BoardObserver* observer, WorkerConfig options) {
     if(board || active || time() || single_phase || bool(watch)!=bool(observer))
         throw std::logic_error("Invalid board launch");
     events=observer;
     config=options;
     board=std::make_unique<SoundWorker>(s.sound,s.clock,events!=nullptr,config);
+    refresh_fast_clock();
 }
 void Machine::sync_board(Time at) {
-    if(board) board->flush(at,out,events);
+    if(board) {
+        board->flush(at,out,events);
+        refresh_fast_clock();
+    }
 }
 void Machine::synchronize() {
     sync_beam();
@@ -110,10 +147,14 @@ void Machine::restore(const Snapshot& snapshot) {
          !std::equal(snapshot.capturedSoundStack.begin(),snapshot.capturedSoundStack.end(),sound.ram.begin()+0x1fec));
     restored=true;
     s=snapshot.state;
+    s.video.measure_sprites();
     cpu.restore(snapshot.cpu);
     pc=cpu.getPC();
+    cached_site=nullptr;
+    frame_checked.fill(false);
     coherent=true;
     if(threaded) board=std::make_unique<SoundWorker>(s.sound,s.clock,events!=nullptr,config);
+    refresh_fast_clock();
 }
 
 namespace {
@@ -127,6 +168,7 @@ void Machine::reset() {
     // press must not repeatedly reset the CPU. Phase zero is controlled.
     constexpr Time period=65536*m68k_cycle;
     s.reset_at=later(time(),period-time()%period);
+    refresh_fast_clock();
 }
 // CPU, pins and VDP stay together. All reads and writes shared with the
 // sound board flush the board at the precise edge, including the input
@@ -154,6 +196,7 @@ void Machine::advance_group(Time end) {
         sync_board(end);
     else
         board->offer(end);
+    refresh_fast_clock();
 }
 
 void Machine::z80_event(Time) {
@@ -372,11 +415,14 @@ void Machine::cancel_calls() {
         if(progress.stack[i].owner!=Routine::None)
             ++counts.cancelled[unsigned(progress.stack[i].owner)];
     progress=Progress{progress.selected};
+    fast_victory=false;
+    frame_checked.fill(false);
     nested.clear();
 }
 void Machine::reset_pulse() {
     resetting=true;
     cancel_calls();
+    cached_site=nullptr;
     reset_entry=true;
     ++s.resets;
     out.slot_event(SlotEvent::Reset,0,s.image);
@@ -401,6 +447,7 @@ void Machine::reset_pulse() {
     cpu.reload_vectors();
     pc=cpu.getPC();
     resetting=false;
+    refresh_fast_clock();
 }
 void Machine::sync_mix() {
     if(board) return board->finish_mix(time(),out);
@@ -461,6 +508,7 @@ void Machine::acknowledge(std::uint8_t level) {
     if(watch) watch->interrupt(*this,level,true);
     s.video.acknowledge();
     s.vertical.clear();
+    refresh_fast_clock();
 }
 void Machine::exception(Word vector) {
     exception_vector=vector;
@@ -485,6 +533,7 @@ void Machine::sync_beam(){
     if(board && s.clock.video!=s.video.next){
         s.video.finish_span(later(time(),1));
         s.clock.video=s.video.next;
+        refresh_fast_clock();
     }
 }
 Word Machine::port(MainCycle op) {
@@ -539,8 +588,10 @@ Word Machine::devices(MainCycle op) {
         if(pair) s.ram[a&65535]=val>>8;
         s.ram[(a+pair)&65535]=val;
         if(progress.victory && (s.byte(0xf600)!=20 ||
-           ((a&0xfffe)==0xde58 && pc!=0xf154 && pc!=0xf302 && pc!=0xf320)))
+           ((a&0xfffe)==0xde58 && pc!=0xf154 && pc!=0xf302 && pc!=0xf320))) {
             progress.victory.reset();
+            fast_victory=false;
+        }
         return val;
     }
     if(a>=0x200000 && a<0x204000) {
@@ -603,6 +654,7 @@ Word Machine::access(MainCycle op) {
         else if(op.address&1) s.open=(s.open&0xff00)|op.value;
         else s.open=(s.open&255)|(op.value<<8);
         if(watch) watch->access(*this,op);
+        if(board) refresh_fast_clock();
         return result;
     } catch(const std::exception& e) {
         std::ostringstream what;
@@ -617,6 +669,7 @@ Word Machine::access(MainCycle op) {
 // before the interrupt return. A deeper call can move the live SP again,
 // so locate the saved registers relative to the hardware frame.
 void Machine::check_selection(unsigned dest,bool full,const Site* known_dest,const Continuation* irq) const {
+    if(!full && (dest-0x99eau)>(0xf5dcu-0x99eau)) [[likely]] return;
     const bool in_town=dest>=0xaf1a && dest<=0xe998;
     const bool in_field=dest>=0x99ea && dest<=0xaac2;
     const bool in_layout=dest>=0xf5ac && dest<=0xf5dc;
@@ -770,6 +823,38 @@ void Machine::check_destination(bool full,const Site* known_dest) const {
         const auto body=(frame.pc==dest && known_dest) ? known_dest : region(frame.pc);
         const bool irq=frame.kind==FrameKind::Interrupt;
         const auto base=frame.sp-(irq?2:0);
+        // When !full and frame_checked[i] is set, the frame's static metadata
+        // (depth, rules, sp, entry, tail, caller, parent link) was already
+        // validated when pushed/transferred/restored and cannot change until
+        // pop, transfer, or restore. Still verify live stack RAM, next_sp,
+        // owner and desk invariants on every step.
+        if(!full && frame_checked[i]) [[likely]] {
+            if((frame.next_sp&1) || frame.next_sp>base)
+                throw std::logic_error("Broken routine continuation");
+            if(frame.kind==FrameKind::Root) {
+                if(frame.sp!=frame.next_sp || !body || body->owner!=frame.owner || field_exit.in_mode(frame.pc))
+                    throw std::logic_error("Invalid startup continuation");
+                continue;
+            }
+            if(s.longword(frame.sp)!=frame.target) throw std::logic_error("Changed stacked return");
+            if(irq) {
+                if(!body || body->owner!=frame.owner || frame.status!=s.word(base))
+                    throw std::logic_error("Invalid interrupt continuation");
+            } else if(frame.kind==FrameKind::Converted) {
+                if(!body || frame.owner!=body->owner)
+                    throw std::logic_error("Invalid continuation owner");
+                if(frame.owner==Routine::Town && desk_step(frame.pc) &&
+                   (!frame.at_desk(frame.next_sp) || (i+1<progress.depth ? frame.pc!=0xb654 :
+                    !desk_state(frame.pc,cpu.getSR(),cpu.getA(0),cpu.getUSP()))))
+                    throw std::logic_error("Invalid service restart state");
+            } else {
+                if(body || frame.owner!=Routine::None || frame.kind!=FrameKind::Helper)
+                    throw std::logic_error("Invalid suspended transfer");
+                if(frame.tail==0xdda6 && (!party_scan_step(frame.pc) || frame.next_sp!=frame.sp))
+                    throw std::logic_error("Invalid inherited party search");
+            }
+            continue;
+        }
         if(frame.depth!=i+1 || !frame.rules.valid() || (frame.sp|frame.next_sp)&1 ||
            (frame.sp&0xffffff)<0xe00000 || frame.next_sp>base ||
            (i && progress.stack[i-1].sp<=frame.sp))
@@ -855,6 +940,7 @@ void Machine::check_destination(bool full,const Site* known_dest) const {
                       work_call->destination!=frame.entry || work_call->expected_return!=frame.target)
                 throw std::logic_error("Unregistered caller");
         }
+        frame_checked[i]=true;
     }
     const auto& running=progress.stack[progress.depth-1];
     if(running.pc!=dest || running.next_sp!=sp) throw std::logic_error("Incorrect resume address");
@@ -867,13 +953,17 @@ void Machine::start_root(unsigned entry) {
         throw std::logic_error("Invalid startup vector");
     reset_entry=false;
     progress.push({FrameKind::Root,Routine::Boot,{},0,entry,entry,0,sp,0,sp});
+    frame_checked[0]=false;
     ++counts.entries[unsigned(Routine::Boot)];
 }
 
 // Normally the victory latched the settings already. Otherwise the first
 // award entry latches them, and the second one reuses them.
 Options Machine::award_rules() {
-    if(!progress.victory) progress.victory=progress.selected;
+    if(!progress.victory) {
+        progress.victory=progress.selected;
+        fast_victory=true;
+    }
     return *progress.victory;
 }
 
@@ -886,10 +976,12 @@ void Machine::start_frame(unsigned caller,unsigned dest,unsigned slot,unsigned t
     Routine owner=body ? body->owner : Routine::None;
     const Options rules=award_entry(dest) ? award_rules() : Options{};
     progress.push({kind,owner,rules,caller,dest,dest,0,slot,target,cpu.getISP()});
+    frame_checked[progress.depth-1]=false;
     if(converted) ++counts.entries[unsigned(owner)];
 }
 
 void Machine::accept_interrupt(unsigned sp) {
+    if(board) coherent=false;
     const auto saved=cpu.getSR();
     cpu.service_interrupt();
     const auto after=cpu.getISP();
@@ -897,7 +989,10 @@ void Machine::accept_interrupt(unsigned sp) {
         throw std::logic_error("Unexpected interrupt transfer");
     start_frame(pc,vertical_entry,after+2,pc,FrameKind::Interrupt);
     progress.top().status=saved;
+    cached_site=nullptr;
+#ifdef PSII_REFERENCE_BOARD
     ++counts.transfers[vertical_entry];
+#endif
 }
 
 #ifdef PSII_REFERENCE_BOARD
@@ -973,16 +1068,25 @@ const Site* Machine::converted_step(const Site& site,unsigned sp) {
         throw std::logic_error(region(site.target) ? "Invalid inherited exit origin" :
                                                      "Invalid conditional helper origin");
     const auto index=unsigned(site.owner);
+    if(board) coherent=false;
+#ifdef PSII_REFERENCE_BOARD
     auto& state=in_flight;
     cpu.begin(state);
-    if(pc==0x11716) frame.rules.encounters=progress.selected.encounters;
-    if(site.owner==Routine::Actors && pc<0x3bba)
+#else
+    auto& state=cpu.begin_inplace();
+#endif
+    if(pc==0x11716) [[unlikely]] frame.rules.encounters=progress.selected.encounters;
+    if(site.owner==Routine::Actors && pc<0x3bba) [[unlikely]]
         progress.walking.apply(pc,state.a[0]&65535,s,progress.selected);
     auto effect=Presentation::Normal;
-    if(progress.pace.active(progress.selected))
+    if(progress.pace.active(progress.selected)) [[unlikely]]
         effect=progress.pace.prepare(pc,state,s,cartridge,progress.selected);
     auto result=execute_routine(site.owner,state,*this,frame.rules,effect);
+#ifdef PSII_REFERENCE_BOARD
     cpu.end(state);
+#else
+    cpu.end_inplace();
+#endif
     ++counts.steps[index];
     const unsigned dest=state.pc,after=state.ssp;
     if(result.kind!=Exit::Exception && site.flow!=Flow::Return &&
@@ -998,22 +1102,22 @@ const Site* Machine::converted_step(const Site& site,unsigned sp) {
     }
     switch(kind) {
     case Exit::Next:
-        dest_body=region(dest);
+        dest_body=region_near(pc,&site,dest);
         if((site.flow!=Flow::Next && site.flow!=Flow::Branch &&
             site.flow!=Flow::ConditionalTail && site.flow!=Flow::Jump) ||
            after!=sp+site.stack_change || !dest_body || dest_body->owner!=site.owner)
             throw std::logic_error("Undeclared routine transfer");
         frame.pc=dest;
         frame.next_sp=after;
-        if(pc==payout_end) progress.victory.reset();
+        if(pc==payout_end) [[unlikely]] { progress.victory.reset(); fast_victory=false; }
         return dest_body;
     case Exit::Call: {
-        const auto resume_body=region(result.resume);
+        const auto resume_body=region_near(pc,&site,result.resume);
         if(site.flow!=Flow::Call || result.resume!=pc+site.size || !resume_body ||
            resume_body->owner!=site.owner || after+4!=sp)
             throw std::logic_error("Undeclared routine call");
         frame.pc=result.resume;
-        dest_body=region(dest);
+        dest_body=region_near(pc,&site,dest);
         start_frame(pc,dest,after,result.resume,dest_body?FrameKind::Converted:FrameKind::Helper);
         break;
     }
@@ -1023,16 +1127,18 @@ const Site* Machine::converted_step(const Site& site,unsigned sp) {
            dest!=frame.target || state.sr!=frame.status)
             throw std::logic_error("Unexpected interrupt return");
         ++counts.exits[index];
+        frame_checked[progress.depth-1]=false;
         progress.pop();
-        dest_body=region(dest);
+        dest_body=region_near(pc,&site,dest);
         break;
     case Exit::Return:
         if(site.flow!=Flow::Return || frame.kind!=FrameKind::Converted ||
            dest!=frame.target || sp!=frame.sp || after!=sp+4)
             throw std::logic_error("Unexpected routine return");
         ++counts.exits[index];
+        frame_checked[progress.depth-1]=false;
         progress.pop();
-        dest_body=region(dest);
+        dest_body=region_near(pc,&site,dest);
         break;
     case Exit::Tail:
         if(!site.leaves(dest) || !frame.can_tail(sp,after))
@@ -1040,9 +1146,10 @@ const Site* Machine::converted_step(const Site& site,unsigned sp) {
         if(const auto edge=window_transfer(pc);edge && (!directed || frame.caller) &&
            !edge->allows(dest,sp,after,frame.target))
             throw std::logic_error("Wrong inherited return");
-        if(pc==payout_end) progress.victory.reset();
+        if(pc==payout_end) [[unlikely]] { progress.victory.reset(); fast_victory=false; }
         ++counts.exits[index];
-        dest_body=region(dest);
+        dest_body=region_near(pc,&site,dest);
+        frame_checked[progress.depth-1]=false;
         if(dest_body) {
             frame.transfer(pc,dest,dest_body->owner);
             if(award_entry(dest)) frame.rules=award_rules();
@@ -1083,6 +1190,7 @@ const Site* Machine::converted_step(const Site& site,unsigned sp) {
            frame.target!=state.d[0] || sp!=frame.sp || after!=sp+4)
             throw std::logic_error("Invalid command discard");
         ++counts.abandoned[index];
+        frame_checked[progress.depth-1]=false;
         progress.pop();
         auto& outer=progress.top();
         if(outer.owner!=Routine::Sequence || outer.pc!=0xb9eee || outer.next_sp!=after)
@@ -1093,8 +1201,10 @@ const Site* Machine::converted_step(const Site& site,unsigned sp) {
     }
     default: throw std::logic_error("Undeclared stack change");
     }
+#ifdef PSII_REFERENCE_BOARD
     ++counts.edges[{pc,dest}];
     if(!dest_body) ++counts.transfers[dest];
+#endif
     return dest_body;
 }
 
@@ -1104,7 +1214,8 @@ void Machine::dispatch() {
 #ifdef PSII_REFERENCE_BOARD
     const Time before=cpu.interpreted;
 #endif
-    const auto body=original ? nullptr : region(pc);
+    const auto body=original ? nullptr :
+        (cached_site && cached_pc==pc ? cached_site : region(pc));
 #ifndef PSII_REFERENCE_BOARD
     if(!body) throw std::logic_error("Unregistered player instruction");
 #endif
@@ -1113,7 +1224,10 @@ void Machine::dispatch() {
     exception_vector=0;
     restored=false;
     // Victory latches both settings together, even before the initial wait.
-    if(!original && !irq && pc==0xf154) progress.victory=progress.selected;
+    if(!original && !irq && pc==0xf154) {
+        progress.victory=progress.selected;
+        fast_victory=true;
+    }
     const unsigned sp=cpu.getISP();
     Routine executed=Routine::None;
     const Site* dest_body=nullptr;
@@ -1123,11 +1237,14 @@ void Machine::dispatch() {
     } else if(!body) {
         const auto opcode=cpu.getIRD();
         cpu.execute();
+        cached_site=nullptr;
         if(!original) original_step(sp,opcode);
 #endif
     } else {
         executed=body->owner;
         dest_body=converted_step(*body,sp);
+        cached_pc=cpu.getPC();
+        cached_site=dest_body;
     }
 #ifdef PSII_REFERENCE_BOARD
     if(!original && (progress.depth || body || pending || (!dest_body && blocked(cpu.getPC()))))
@@ -1160,11 +1277,66 @@ void Machine::dispatch() {
     if(watch) watch->completed(*this,pc,executed,irq);
 }
 
+#ifndef PSII_REFERENCE_BOARD
+// Most of the instructions the game runs are its wait for the next picture:
+// a test of the request at $6B90 and a branch back while it is set. Only the
+// vertical interrupt clears it. Once a turn has left the registers as it found
+// them, further turns change nothing but the clock, the refresh deadlines and
+// the step count, so take them together up to the last one that ends before
+// any device, the interrupt or the sound board could notice. The refresh is
+// still asked at each of the five transfers of a turn.
+void Machine::skip_wait() {
+    const auto& r=cpu.boundary();
+    if(!fast_now || restored || reset_entry || pending || frame_due || s.saving ||
+       !progress.depth || !cached_site || cached_pc!=pc) return;
+    const auto& frame=progress.top();
+    const unsigned at=unsigned(std::int32_t(std::int16_t(r.prefetch)))&0xffffff;
+    if(frame.owner!=Routine::Wait || frame.pc!=pc || frame.next_sp!=r.ssp || at<0xe00000) return;
+    const unsigned request=s.ram[at&65535];
+    if(!request || (r.sr&~0x10)!=(0x2500u|(request&0x80?8u:0u)) || r.pins || r.sampled || r.check ||
+       r.fc!=6 || r.opcode!=cartridge.word(pc) || r.prefetch!=cartridge.word(pc+2) ||
+       r.input!=r.prefetch || s.open!=r.prefetch) return;
+    const Time limit=fast_irq_on ? std::min(fast_limit,fast_irq_visible) : fast_limit;
+    if(!limit) return;
+    const Time last=(limit-1)/m68k_cycle;
+    Time clock=s.clock.now/m68k_cycle;
+    Refresh due=s.refresh;
+    std::uint64_t turns=0;
+    for(;;) {
+        // Clocks before each transfer, then two more after the last one.
+        Time t=clock;
+        Refresh next=due;
+        if(t+20<std::min(due.cart_due,due.work_due)) t+=22;
+        else {
+            t+=2; t+=next.wait(t,pc+4);
+            t+=4; t+=next.wait(t,at);
+            t+=4; t+=next.wait(t,pc+6);
+            t+=6; t+=next.wait(t,pc);
+            t+=4; t+=next.wait(t,pc+2);
+            t+=2;
+        }
+        if(t>last) break;
+        clock=t;
+        due=next;
+        ++turns;
+    }
+    if(!turns) return;
+    s.clock.now=clock*m68k_cycle;
+    s.refresh=due;
+    cpu.waited(s.clock.now);
+    counts.steps[unsigned(Routine::Wait)]+=2*turns;
+    refresh_fast_clock();
+}
+#endif
+
 void Machine::step() {
     if(stopped) throw std::logic_error("Console already stopped");
     try {
         active=true;
         pc=cpu.getPC();
+#ifndef PSII_REFERENCE_BOARD
+        if(pc==0x6b90) skip_wait();
+#endif
         if(watch) watch->dispatch(*this,pc);
         try {
             try {

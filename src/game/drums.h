@@ -50,7 +50,8 @@ struct Drums {
     }
     bool step_block(std::uint64_t first,std::uint64_t spacing,unsigned n,
                     bool request,bool reset,bool grant,
-                    void* user,int(*cb)(void*,std::uint64_t,unsigned,Word,Byte));
+                    void* user,int(*cb)(void*,std::uint64_t,unsigned,Word,Byte),
+                    Byte* direct_ram=nullptr);
 private:
     void clock(bool request,bool reset);
     void rise(bool request,bool reset);

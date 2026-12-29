@@ -33,8 +33,10 @@ set_property(SOURCE src/app/artwork.cpp APPEND PROPERTY OBJECT_DEPENDS "${art_te
 
 add_library(main SHARED ${player_ui_files} src/app/main.cpp src/app/entry_android.cpp src/app/host_android.cpp)
 target_compile_definitions(main PRIVATE "PSII_VERSION=\"${PSII_VERSION}\"")
+target_compile_options(main PRIVATE -O3 -ffp-contract=off ${tuning}
+    $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>)
 target_link_libraries(main PRIVATE player_storage SDL2::SDL2 log)
-target_link_options(main PRIVATE ${tuning})
+target_link_options(main PRIVATE ${tuning} -Wl,-Bsymbolic)
 if(PSII_TRIAL)
     target_sources(main PRIVATE tests/trial_android.cpp)
     target_compile_definitions(main PRIVATE PSII_TRIAL)

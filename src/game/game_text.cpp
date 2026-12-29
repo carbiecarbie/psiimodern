@@ -120,7 +120,11 @@ void GameText::switch_field(Machine& machine,Edition edition) {
     if(&machine.cartridge!=&active)
         throw std::logic_error("No matching game text session");
     if(selected==edition) return;
-    if(selected!=Edition::TecToy && edition!=Edition::TecToy) return start(edition);
+    if(selected!=Edition::TecToy && edition!=Edition::TecToy) {
+        start(edition);
+        machine.refresh_fast_clock();
+        return;
+    }
     const auto& alternate=prepared(edition);
     // Called between steps while the field menu holds playback. Never
     // replace the whole work area. It also contains numbers and names.
@@ -132,5 +136,7 @@ void GameText::switch_field(Machine& machine,Edition edition) {
     const auto& tile=edition==Edition::TecToy?portuguese:english;
     std::copy(tile.begin(),tile.end(),s.video.ram.begin()+0xada0);
     start(edition);
+    // The machine reads the program where it lies, and that just moved.
+    machine.refresh_fast_clock();
 }
 } // namespace psii

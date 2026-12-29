@@ -8,6 +8,7 @@
 #endif
 #include <iostream>
 #include <numeric>
+#include <utility>
 using namespace psii;
 
 namespace {
@@ -117,6 +118,14 @@ int main(int argc,char** argv) try {
         CHECK(!m.failed() && m.time()==at && m.main().boundary()==saved->cpu.state);
     }
     saved->state.clock.now=at;
+    // The limits of the drawn sprites are worked out again, never believed.
+    auto& video=saved->state.video;
+    const auto first=std::exchange(video.sprite_min,std::uint16_t{}),last=std::exchange(video.sprite_max,std::uint16_t(Video::width+1));
+    m.restore(*saved);
+    CHECK(m.state().video.sprite_min==first && m.state().video.sprite_max==last);
+    video.sprite_min=first;
+    video.sprite_max=last;
+    CHECK(m.state().video==video);
     m.step();
     CHECK(m.time()>at);
 

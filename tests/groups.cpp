@@ -5,6 +5,7 @@
 #include "check.h"
 #include "original.h"
 #include <iostream>
+#include <random>
 #include <tuple>
 #include <vector>
 
@@ -502,6 +503,232 @@ void failure() {
     catch(const std::runtime_error& e) { CHECK(std::string_view(e.what())=="worker start"); return; }
     throw std::logic_error("Missing worker failure");
 }
+
+// Exhaustively verify region_near() against region() across all registered
+// instructions and same-page, cross-page, odd, and out-of-range targets.
+void region_near_differential() {
+    std::mt19937 rng(0x5265674eu);
+    unsigned checked=0;
+    for(const auto& r:registry) {
+        if(r.processor!=Processor::Main || r.space!=Space::Cartridge) continue;
+        for(unsigned pc=r.entry;pc<r.end;pc+=2) {
+            const Site* s=region(pc);
+            if(!s) continue;
+            // Sequential next instruction, same-page neighbors, page edges, odd and far targets.
+            const unsigned targets[]{
+                pc+s->size, pc&~255u, (pc&~255u)+254u, pc+1u, pc+256u,
+                pc>=256u ? pc-256u : 0u, (pc&~255u)+((rng()&127u)*2u), rng()%0xd0000u
+            };
+            for(unsigned dest:targets) {
+                CHECK(region_near(pc,s,dest)==region(dest));
+                ++checked;
+            }
+        }
+    }
+    CHECK(checked>50000);
+}
+
+// Randomized differential test verifying SoundWorker::synth_impl's coalesced
+// 24-cycle scan path against single-tick scalar Fm/Psg/Mixer/Speaker stepping
+// across all 24 initial Speaker slot alignments, speaker on/off, and trace on/off.
+void synth_coalesce_differential() {
+    struct Rec {
+        Time at;
+        Stereo raw;
+        Stereo heard;
+        bool operator==(const Rec&) const = default;
+    };
+    struct Sink final : Output {
+        std::vector<Rec> out;
+        void sample_at(Time at,Stereo raw) override { out.push_back({at,raw,{}}); }
+        void speaker_sample(Time at,Stereo raw,Stereo heard) override { out.push_back({at,raw,heard}); }
+    };
+    struct NullBoard final : BoardObserver {
+        void sound_at(Time,const SoundAccess&) override {}
+        void grant_at(Time,bool) override {}
+    } null_obs;
+
+    std::mt19937 rng(0x53796e74u);
+    for(unsigned round=0;round<56;++round) {
+        const unsigned align=round%24;
+        const bool use_speaker=round<48;
+        const bool use_trace=(round/24)%2!=0;
+        SoundBus ref_bus{}, fast_bus{};
+        Timeline ref_t{}, fast_t{};
+        // Hold Z80 in reset so only FM + PSG + Mixer + Speaker advance across
+        // arbitrary spans; release FM reset after `align` ticks to cover every
+        // Speaker::slot alignment 0..23 relative to Fm::chip.cycles == 0.
+        ref_bus.control(0xa11200,false);
+        fast_bus.control(0xa11200,false);
+        const Time pre=Time(align)*fm_step+rng()%fm_step;
+        ref_t.z80=fast_t.z80=never;
+
+        Sink ref_sink, fast_sink;
+        std::unique_ptr<Speaker> ref_sp;
+        if(use_speaker) ref_sp=std::make_unique<Speaker>(ref_bus.mixer,ref_t);
+
+        auto step_ref=[&](Time end) {
+            auto emit=[&](Time at) {
+                ref_bus.mixer.advance(at,[&](Stereo raw) {
+                    if(use_speaker) ref_sink.speaker_sample(at,raw,ref_sp->sample_scalar());
+                    else ref_sink.sample_at(at,raw);
+                });
+            };
+            while(ref_t.fm<=end || ref_t.psg<=end) {
+                if(ref_t.fm<=ref_t.psg) {
+                    const Time at=ref_t.fm;
+                    emit(at);
+                    if(use_speaker) ref_sp->fm_edge(at,ref_bus.mixer);
+                    ref_bus.mixer.fm=ref_bus.fm.tick_reference();
+                    ref_t.fm=later(at,fm_step);
+                } else {
+                    const Time at=ref_t.psg;
+                    emit(at);
+                    if(use_speaker) ref_sp->psg_edge(at,ref_bus.mixer.psg);
+                    ref_bus.mixer.psg=ref_bus.psg.tick();
+                    ref_t.psg=later(at,psg_step);
+                }
+            }
+        };
+
+        WorkerConfig cfg{};
+        cfg.synchronous=true;
+        cfg.speaker=use_speaker;
+        SoundWorker worker(fast_bus,fast_t,use_trace,cfg);
+
+        // Advance `pre` ticks under reset so Speaker::slot reaches `align`.
+        step_ref(pre);
+        worker.flush(pre,fast_sink,use_trace ? &null_obs : nullptr);
+        CHECK(ref_sink.out==fast_sink.out);
+        CHECK(ref_bus.fm==fast_bus.fm && ref_bus.psg==fast_bus.psg && ref_bus.mixer==fast_bus.mixer);
+
+        // Release FM reset (keep Z80 held by leaving z80 == never).
+        ref_bus.fm.reset(false);
+        fast_bus.fm.reset(false);
+        Time now=pre;
+
+        auto write_fm=[&](unsigned port,std::uint8_t val) {
+            ref_bus.fm.write(port,val);
+            fast_bus.fm.write(port,val);
+        };
+        auto write_psg=[&](std::uint8_t val) {
+            ref_bus.psg.write(val);
+            fast_bus.psg.write(val);
+        };
+
+        // Configure 2 active FM voices + PSG channels, then run randomized
+        // multi-scan bursts interleaved with FM/PSG register writes.
+        const std::pair<std::uint8_t,std::uint8_t> init_fm[]{
+            {0x22,0x09},{0xb0,0x34},{0xb4,0xc0},{0x30,0x11},{0x40,0x18},{0x50,0x1f},
+            {0x60,0x08},{0x70,0x04},{0x80,0x27},{0x38,0x02},{0x48,0x0c},{0x58,0x1f},
+            {0x88,0x15},{0xa4,0x22},{0xa0,0x90},{0x28,0xf0},{0x2b,0x80},{0x2a,0x98},
+        };
+        for(auto [reg,val]:init_fm) {
+            write_fm(0,reg); now+=2*fm_step; step_ref(now); worker.flush(now,fast_sink,use_trace ? &null_obs : nullptr);
+            write_fm(1,val); now+=36*fm_step; step_ref(now); worker.flush(now,fast_sink,use_trace ? &null_obs : nullptr);
+        }
+
+        for(unsigned step=0;step<40;++step) {
+            const unsigned action=rng()%10;
+            if(action<3) {
+                // Random PSG tone/attenuation/noise change
+                const std::uint8_t ch=std::uint8_t(rng()&3u);
+                const std::uint8_t cmd=std::uint8_t(0x80u|(ch<<5)|((rng()&1u)<<4)|(rng()&15u));
+                write_psg(cmd);
+                if(!(cmd&0x10u) && ch<3) write_psg(std::uint8_t(rng()&0x3fu));
+            } else if(action==3) {
+                // Silence all PSG channels to exercise silent-PSG skipping
+                for(unsigned ch=0;ch<4;++ch) write_psg(std::uint8_t(0x9fu|(ch<<5)));
+            } else if(action==4) {
+                // FM DAC sample write
+                write_fm(0,0x2a); now+=2*fm_step; step_ref(now); worker.flush(now,fast_sink,use_trace ? &null_obs : nullptr);
+                write_fm(1,std::uint8_t(rng()));
+            } else if(action==5) {
+                // Toggle key-on / channel panning
+                write_fm(0,0x28); now+=2*fm_step; step_ref(now); worker.flush(now,fast_sink,use_trace ? &null_obs : nullptr);
+                write_fm(1,std::uint8_t(((rng()&15u)<<4)|(rng()%3u)));
+            }
+            // Advance 1..8 full FM scans plus sub-scan remainder.
+            const Time delta=Time(24*(1+(rng()%8))+(rng()%24))*fm_step+(rng()%fm_step);
+            now+=delta;
+            step_ref(now);
+            worker.flush(now,fast_sink,use_trace ? &null_obs : nullptr);
+            CHECK(ref_sink.out==fast_sink.out);
+            CHECK(ref_bus.fm==fast_bus.fm);
+            CHECK(ref_bus.psg==fast_bus.psg);
+            CHECK(ref_bus.mixer==fast_bus.mixer);
+            ref_sink.out.clear();
+            fast_sink.out.clear();
+        }
+    }
+
+    // Async SoundWorker test: interleave large offer() chunks (run on worker
+    // thread) with bursts of short flush() syncs (run inline while worker idle),
+    // and require the same outputs and state.
+    {
+        SoundBus ref_bus{}, fast_bus{};
+        Timeline ref_t{}, fast_t{};
+        ref_bus.control(0xa11200,false);
+        fast_bus.control(0xa11200,false);
+        ref_t.z80=fast_t.z80=never;
+        ref_bus.fm.reset(false);
+        fast_bus.fm.reset(false);
+        Sink ref_sink, fast_sink;
+        Speaker ref_sp(ref_bus.mixer,ref_t);
+        auto step_ref=[&](Time end) {
+            auto emit=[&](Time at) {
+                ref_bus.mixer.advance(at,[&](Stereo raw) {
+                    ref_sink.speaker_sample(at,raw,ref_sp.sample_scalar());
+                });
+            };
+            while(ref_t.fm<=end || ref_t.psg<=end) {
+                if(ref_t.fm<=ref_t.psg) {
+                    const Time at=ref_t.fm;
+                    emit(at);
+                    ref_sp.fm_edge(at,ref_bus.mixer);
+                    ref_bus.mixer.fm=ref_bus.fm.tick_reference();
+                    ref_t.fm=later(at,fm_step);
+                } else {
+                    const Time at=ref_t.psg;
+                    emit(at);
+                    ref_sp.psg_edge(at,ref_bus.mixer.psg);
+                    ref_bus.mixer.psg=ref_bus.psg.tick();
+                    ref_t.psg=later(at,psg_step);
+                }
+            }
+        };
+        WorkerConfig cfg{};
+        cfg.synchronous=false;
+        cfg.speaker=true;
+        SoundWorker worker(fast_bus,fast_t,false,cfg);
+        Time now=0;
+        for(unsigned round=0;round<25;++round) {
+            // Submit 1..3 background offer() chunks to the worker thread.
+            const unsigned chunks=1+(rng()%3);
+            for(unsigned c=0;c<chunks;++c) {
+                now+=262144+(rng()%20000);
+                worker.offer(now);
+            }
+            // Followed by a burst of 8 short flushes with FM/PSG writes.
+            for(unsigned b=0;b<8;++b) {
+                now+=100+(rng()%2000);
+                step_ref(now);
+                worker.flush(now,fast_sink,nullptr);
+                CHECK(ref_sink.out==fast_sink.out);
+                CHECK(ref_bus.fm==fast_bus.fm && ref_bus.psg==fast_bus.psg && ref_bus.mixer==fast_bus.mixer);
+                ref_sink.out.clear();
+                fast_sink.out.clear();
+                if(b%2==0) {
+                    const std::uint8_t reg=b==0 ? 0x2b : 0x2a;
+                    ref_bus.fm.write(0,reg); fast_bus.fm.write(0,reg);
+                } else {
+                    const std::uint8_t val=b==1 ? 0x80 : std::uint8_t(rng());
+                    ref_bus.fm.write(1,val); fast_bus.fm.write(1,val);
+                }
+            }
+        }
+    }
+}
 }
 
 int main() try {
@@ -517,6 +744,8 @@ int main() try {
     video_modes();
     drum_bailout();
     failure();
+    region_near_differential();
+    synth_coalesce_differential();
     std::cout<<"Grouped clock and video checks passed\n";
     return 0;
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
