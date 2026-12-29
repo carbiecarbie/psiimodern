@@ -190,6 +190,7 @@ static bool safe(const fs::path& path) {
 static Settings fresh() {
     Settings value;
     value.size=first_size;
+    value.battle_light=first_light;
     return value;
 }
 Settings read_settings(const fs::path& directory) {
@@ -244,6 +245,7 @@ Settings read_settings(const fs::path& directory) {
     value.battle_3d=take("battle-3d\n");
     value.battle_light=take("battle-light\n");
     value.field_3d=take("field-3d\n");
+    value.adjust=!take("adjust off\n");
     if(take("size fit\n")) value.size=PictureSize::Fit;
     else if(take("size tv\n")) value.size=PictureSize::Television;
     if(take("crt monitor\n")) value.tube=Tube::Monitor;
@@ -321,6 +323,7 @@ bool write_settings(const fs::path& directory,const Settings& value) {
     if(value.battle_3d) text+="battle-3d\n";
     if(value.battle_light) text+="battle-light\n";
     if(value.field_3d) text+="field-3d\n";
+    if(!value.adjust) text+="adjust off\n";
     if(value.size!=PictureSize::Exact) text+=value.size==PictureSize::Fit?"size fit\n":"size tv\n";
     if(value.tube!=Tube::Off) text+=value.tube==Tube::Monitor?"crt monitor\n":"crt tv\n";
     if(value.volume!=100) text+="volume "+std::to_string(value.volume)+"\n";

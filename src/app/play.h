@@ -12,6 +12,10 @@ int play(std::span<const std::filesystem::path> arguments);
 struct Watch {
     bool enhanced{};
     unsigned rate=1;
+    // 0 flat, 1 Light, 2 High. Frames before `from` pass unseen at full speed.
+    // The recording may end early, at `to`.
+    unsigned depth{},from{},to{};
+    bool adjust{};
 };
 inline Watch watch{};
 #endif

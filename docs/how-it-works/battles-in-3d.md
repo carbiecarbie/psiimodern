@@ -80,6 +80,26 @@ At 2× and 4× speed the player shows only some of the pictures. The reader stil
 looks at every one of them, so a short blow is never missed. The camera makes
 smaller moves instead of faster ones.
 
+## On a phone
+
+A phone draws the same scene with fewer dots. The 3D picture is at most 672 lines
+high there and is then enlarged. The game's own windows are drawn later, at
+the full sharpness of the screen. Held sideways, the battle fills the screen
+behind the buttons. Upright, it stays in the place of the original picture.
+
+Some phones still can't draw it in time, and a late picture makes the sound break
+up. So the player compares how long each picture took with how long its
+sound lasts, and watches how much sound is still waiting. When pictures keep
+taking all of their time and half of that sound is gone, it goes from High to Light,
+and from Light to the original picture. A third of a second is enough for that. It does the same after
+two seconds that left almost no time to spare. A single slow picture doesn't count.
+
+It never goes back up by itself, or the picture would keep changing during
+play. It remembers what worked at each speed, for battles and exploration
+apart, until the app closes or the player makes a new choice in the options. The game knows nothing
+about any of this. A battle ends in the same state whether the view was
+reduced or not.
+
 ## When something looks unfamiliar
 
 The view checks that the screen is arranged like a battle before it reads

@@ -608,6 +608,24 @@ void setup(const fs::path& dir) {
                     }
                 }
             }
+            if(std::getenv("PSII_UI_SHOTS")) {
+                // The 3D rows of a phone: the new row, then each view reduced.
+                for(auto language:{Language::Portuguese,Language::English}) for(int state=0;state<3;++state) {
+                    Menu page;
+                    page.language=language;
+                    page.phone=true;
+                    page.battle_3d=page.field_3d=true;
+                    if(state==1) page.battle_now=page.field_now=Level::Light;
+                    if(state==2) page.battle_now=Level::Flat;
+                    page.open(Page::Categories);
+                    page.press(Key::Down);page.press(Key::Down);page.press(Key::Confirm);
+                    for(int i=0;i<(state==2?1:4-state);++i) page.press(Key::Down);
+                    page.advance(1);
+                    art.draw(renderer,page);
+                    SDL_RenderPresent(renderer);
+                    CHECK(!SDL_SaveBMP(surface,("phone"+std::to_string(width)+(language==Language::English?"en":"pt")+std::to_string(state)+".bmp").c_str()));
+                }
+            }
             auto state=std::make_unique<ConsoleState>();
             Discoveries trip;
             for(unsigned i=0;i<20;++i) trip.trail.push_back({{37,8+i,10},i?Arrival::Walk:Arrival::Entry});

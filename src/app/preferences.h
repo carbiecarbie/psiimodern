@@ -35,8 +35,10 @@ enum class PictureSize { Exact, Fit, Television };
 // A profile that chose nothing yet. A file without a size keeps meaning Exact.
 #ifdef __ANDROID__
 inline constexpr PictureSize first_size=PictureSize::Fit;
+inline constexpr bool first_light=true;
 #else
 inline constexpr PictureSize first_size=PictureSize::Exact;
+inline constexpr bool first_light=false;
 #endif
 enum class Tube { Off, Monitor, Television };
 struct Settings {
@@ -49,6 +51,7 @@ struct Settings {
     bool reduce_flashes{},mapping{},enhanced{};
     bool battle_3d{},field_3d{};
     bool battle_light{};                // the lighter quality, for both
+    bool adjust=true;                   // lower the 3D to keep the pace. Phones only
     PictureSize size=PictureSize::Exact;
     Tube tube=Tube::Off;
     unsigned volume=100;                // 0 to 100 in steps of ten

@@ -4,6 +4,7 @@
 #include "app/graphics.h"
 #include "app/battle_stage.h"
 #include "app/field_scene.h"
+#include "app/adjust.h"
 #include "app/r4.h"
 #include "app/windows.h"
 #include "app/dungeon.h"
@@ -71,6 +72,7 @@ class Display {
         app::Director director;
         app::WindowList panes;
         bool windowed{},staged{};   // staged: the picture on screen is this one
+        bool high{};                // kept while the view goes away
         float depth{};              // 0 the original picture, 1 the 3D one
         unsigned frames{},rate=1;
     };
@@ -80,7 +82,7 @@ class Display {
         app::FieldReader reader;
         app::FieldPicture picture;
         app::WindowList panes;
-        bool windowed{},staged{};
+        bool windowed{},staged{},high{};
         float depth{};
         unsigned frames{},rate=1;
     };
@@ -91,6 +93,12 @@ class Display {
     SDL_Point grown_by{};
     SDL_Texture* sharp(SDL_Texture* from,const SDL_Rect& dest);
     bool enlarge(SDL_Texture* from,const SDL_Rect& dest);
+    // Phones only: lower the 3D when it would slow the game down.
+    bool adjusts=!host::windowed;
+    app::Adjuster adjuster;
+    unsigned play_rate=1;           // of the frames that arrive now
+    app::Level level(app::View) const;      // what the player sees of a view
+    void adjust(double took,double holds,double left);
     bool picture(const SDL_Rect& dest,const app::WindowList* panes);
     std::uint64_t staged_frames{},field_frames{};
     void stage_battle(const app::WindowList* panes,bool translated);
@@ -98,8 +106,14 @@ class Display {
     void stage_field(const app::WindowList* panes,bool translated);
     bool draw_field(const SDL_Rect& dest);
     bool choose_3d();
+    void refused();
+    bool told{};                    // that a saved choice cannot be drawn
+    static bool needs_shaders(bool battle,bool field,app::Tube tube) {
+        return battle || field || (host::tube && tube!=app::Tube::Off);
+    }
     std::string refusal;            // why OpenGL could not be used
     void prepare_video(app::Menu&);
+    void lowered(app::Menu&) const;
     SDL_BlendMode blend=SDL_BLENDMODE_NONE;
     unsigned recoveries{};
     std::uint64_t recovered_at{};
@@ -107,9 +121,10 @@ class Display {
     bool replace(app::Backend,bool art);
     std::optional<SDL_Rect> viewport() const {return viewport(settings.size);}
     std::optional<SDL_Rect> viewport(app::PictureSize) const;
+    std::optional<SDL_Rect> room(const SDL_Rect& dest) const;
     void teardown();
     bool rebuild(bool with_shaders);
-    bool recover();
+    bool recover(bool same=false);
     bool no_display();
     void show();
     bool renderer_event(const SDL_Event&);
@@ -186,6 +201,7 @@ class Display {
     std::array<Mark,32> recent{};
     std::array<Activity,detail_limit> activity{};
     std::uint64_t produced{},since_hold{},sound_ns{};
+    Clock::time_point released{};   // the end of the last wait for the sound
     app::Pace pace;                 // written down on a phone only
     void observe_delivery(unsigned rate,Clock::time_point now);
     void report_delivery() const;
@@ -207,8 +223,10 @@ class Display {
     friend struct DeliveryProof;
     unsigned device_frames{},skip_upload{};
     void upload(const Video&,bool settled=true);
+    bool sync_texture();
     bool draw(const Video&,bool settled,const app::WindowList* panes);
     std::array<std::uint32_t,320*224> pixels{};
+    bool texture_old=true;          // the flat picture is not on the card yet
     std::uint64_t presented{};
     void open_controller();
     static void SDLCALL callback(void*,Uint8*,int);

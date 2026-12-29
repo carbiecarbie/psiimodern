@@ -49,11 +49,13 @@ private:
     // the light that pools and lamps spill, and the pipes ready to round.
     enum Art { Drawn,Floor,Plane,People,Inks,Spill,Round,Relief,Arts };
     std::array<GLuint,Arts> art{};
+    std::array<std::array<int,2>,Arts> art_size{};
     std::array<Surface,5> shadow{};
     std::vector<Surface> glow;
     GLuint samples{},depths{},many{};
     int width{},height{},sampling=-1;
-    std::uint64_t shape{},cover{},cover_look{};
+    std::uint64_t shape{},cover{},cover_look{},palette_hash{},people_hash{},shadow_key{};
+    bool shadow_valid{};
     std::array<std::uint8_t,512*256> people{};
     std::array<std::array<int,2>,80> where{};
 

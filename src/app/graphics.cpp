@@ -3,6 +3,8 @@
 #include "app/field_view.h"
 #include "app/gl.h"
 #include "app/tube.h"
+#include <algorithm>
+#include <cmath>
 #include <string_view>
 
 namespace psii::app {
@@ -15,6 +17,27 @@ int gl_version() {
         get(GL_MINOR_VERSION,&minor);
     }
     return major*10+minor;
+}
+SDL_Renderer* create_es(SDL_Window* window) {
+    // SDL keeps a version 3 request only for a window that already has OpenGL.
+    // Its first try gives one that has, with version 2.
+    for(int i=0;i<2;++i) {
+        SDL_GL_ResetAttributes();
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
+        for(auto part:{SDL_GL_RED_SIZE,SDL_GL_GREEN_SIZE,SDL_GL_BLUE_SIZE}) SDL_GL_SetAttribute(part,8);
+        SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER,"opengles2",SDL_HINT_OVERRIDE);
+        auto* made=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
+        SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
+        SDL_GL_ResetAttributes();
+        SDL_RendererInfo info{};
+        if(!made) return nullptr;
+        if(!SDL_GetRendererInfo(made,&info) && std::string_view(info.name)=="opengles2" && gl_version()>=30) return made;
+        SDL_DestroyRenderer(made);
+    }
+    SDL_SetError("OpenGL ES 3 is not available");
+    return nullptr;
 }
 SDL_Renderer* create_opengl(SDL_Window* window,bool watched) {
     SDL_GL_ResetAttributes();
@@ -42,6 +65,7 @@ SDL_Renderer* create_opengl(SDL_Window* window,bool watched) {
 // in its request, and a driver may refuse it or give exactly that. A plain
 // request names no version and gets the newest one.
 SDL_Renderer* create_opengl(SDL_Window* window) {
+    if(mobile) return create_es(window);
     if(auto* made=create_opengl(window,true)) {
         if(gl_version()>=33) return made;
         SDL_DestroyRenderer(made);
@@ -93,21 +117,26 @@ struct ShaderPass::Pass:Gl {
     GLint dest{},height_at{};
     int width{},height{},sampling{};
     bool watched{};                 // the driver tells when it resets
+    bool fine=true;                 // four samples of floating point color work
     std::unique_ptr<BattleView> battle;
     std::unique_ptr<FieldView> field;
     std::unique_ptr<TubeView> glass;
 
     // Four samples of floating point color, then one of the same format,
     // since OpenGL 3.3 only merges samples between equal formats. The last
-    // copy converts to the window. Both follow the output size.
-    void surfaces(int w,int h,int count=4) {
+    // copy converts to the window. Both follow the output size. Without
+    // samples (a count of 0) everything is drawn into the second one.
+    void surfaces(int w,int h,int count) {
         if(w==width && h==height && count==sampling) return;
         width=height=0;
-        glBindFramebuffer(GL_FRAMEBUFFER,many);
-        glBindRenderbuffer(GL_RENDERBUFFER,samples);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER,count,GL_RGBA16F,w,h);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_RENDERBUFFER,samples);
-        const bool first=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+        bool first=true;
+        if(count) {
+            glBindFramebuffer(GL_FRAMEBUFFER,many);
+            glBindRenderbuffer(GL_RENDERBUFFER,samples);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER,count,GL_RGBA16F,w,h);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_RENDERBUFFER,samples);
+            first=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+        }
         glBindFramebuffer(GL_FRAMEBUFFER,one);
         glBindTexture(GL_TEXTURE_2D,resolved);
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,w,h,0,GL_RGBA,GL_HALF_FLOAT,nullptr);
@@ -117,6 +146,27 @@ struct ShaderPass::Pass:Gl {
         width=w;
         height=h;
         sampling=count;
+    }
+    // High also needs depth with the samples and a smaller format for the glow.
+    bool extras() {
+        GLuint depth{},glow{};
+        glGenRenderbuffers(1,&depth);
+        glBindRenderbuffer(GL_RENDERBUFFER,depth);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER,4,GL_DEPTH_COMPONENT24,width,height);
+        glBindFramebuffer(GL_FRAMEBUFFER,many);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,depth);
+        bool good=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,0);
+        glDeleteRenderbuffers(1,&depth);
+        glGenTextures(1,&glow);
+        glBindTexture(GL_TEXTURE_2D,glow);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_R11F_G11F_B10F,width,height,0,GL_RGB,GL_HALF_FLOAT,nullptr);
+        glBindFramebuffer(GL_FRAMEBUFFER,one);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,glow,0);
+        good&=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,resolved,0);
+        glDeleteTextures(1,&glow);
+        return good;
     }
     void release() {
         if(!SDL_GL_MakeCurrent(window,context)) {
@@ -137,7 +187,7 @@ struct ShaderPass::Pass:Gl {
         GLint notice{};
         clean();
         const int version=context?gl_version():0;
-        if(version<33) throw std::runtime_error("OpenGL 3.3 is not available. The driver offers "+
+        if(version<(es?30:33)) throw std::runtime_error(std::string(es?"OpenGL ES 3":"OpenGL 3.3")+" is not available. The driver offers "+
             (version?std::to_string(version/10)+'.'+std::to_string(version%10):std::string("an older version")));
         clean();
         glGetIntegerv(GL_RESET_NOTIFICATION_STRATEGY_ARB,&notice);
@@ -168,10 +218,22 @@ struct ShaderPass::Pass:Gl {
                     glTexParameteri(GL_TEXTURE_2D,key,id==&picture?GL_NEAREST:GL_LINEAR);
                 for(auto key:{GL_TEXTURE_WRAP_S,GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D,key,GL_CLAMP_TO_EDGE);
             }
-            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,320,224,0,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,nullptr);
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,320,224,0,argb(),words(),nullptr);
+            swapped();
             int w{},h{};
             if(SDL_GetRendererOutputSize(renderer,&w,&h)) throw std::runtime_error(SDL_GetError());
-            surfaces(w,h);
+            // A whole window of samples is a lot of memory on a phone, where
+            // the scenes are smaller. Only ask whether it can have them.
+            if(!es) surfaces(w,h,4);
+            else try {
+                surfaces(16,16,4);
+                const bool good=extras();
+                fine=clean() && good;
+            } catch(const std::runtime_error&) {fine=false;}
+            if(!fine) {
+                clean();
+                surfaces(16,16,0);
+            }
             if(!clean()) throw std::runtime_error("OpenGL setup failed");
         } catch(...) {release();throw;}
     }
@@ -191,8 +253,8 @@ struct ShaderPass::Pass:Gl {
         try {
             Borrow state(*this);
             glPixelStorei(GL_UNPACK_ALIGNMENT,4);
-            for(auto key:{GL_UNPACK_ROW_LENGTH,GL_UNPACK_SKIP_ROWS,GL_UNPACK_SKIP_PIXELS,GL_UNPACK_SWAP_BYTES})
-                glPixelStorei(key,0);
+            for(auto key:{GL_UNPACK_ROW_LENGTH,GL_UNPACK_SKIP_ROWS,GL_UNPACK_SKIP_PIXELS}) glPixelStorei(key,0);
+            if(!es) glPixelStorei(GL_UNPACK_SWAP_BYTES,0);
             glViewport(0,0,w,h);
             glBindVertexArray(vertices);
             work(w,h,GLuint(state.drawn));
@@ -204,16 +266,37 @@ struct ShaderPass::Pass:Gl {
         SDL_SetError("OpenGL pass failed");
         return false;
     }
+    // A phone may still refuse the full size of what it accepted in small.
+    // Light needs less, so draw that instead of losing the 3D.
+    template<class Draw>
+    bool lighter(bool high,Draw draw) {
+        high&=fine;
+        if(draw(high)) return true;
+        if(!es || !high || lost()) return false;
+        fine=false;
+        return draw(false);
+    }
     void merge(int w,int h) {
         glBindFramebuffer(GL_READ_FRAMEBUFFER,many);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER,one);
         glBlitFramebuffer(0,0,w,h,0,0,w,h,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+        forget(GL_READ_FRAMEBUFFER,{GL_COLOR_ATTACHMENT0});
     }
 };
 
 ShaderPass::ShaderPass(SDL_Renderer* renderer):gl(std::make_unique<Pass>(renderer)) {}
 ShaderPass::~ShaderPass()=default;
 
+bool ShaderPass::fine() const {
+    return gl->fine;
+}
+std::string ShaderPass::driver() const {
+    const auto text=[&](GLenum key) {
+        const auto* s=reinterpret_cast<const char*>(gl->glGetString(key));
+        return std::string(s?s:"unknown");
+    };
+    return text(GL_RENDERER)+", "+text(GL_VERSION);
+}
 bool ShaderPass::lost() {
     return gl->lost();
 }
@@ -221,41 +304,49 @@ bool ShaderPass::lost() {
 bool ShaderPass::draw(std::span<const std::uint32_t,320*224> pixels,SDL_Rect dest) {
     auto& g=*gl;
     return g.run([&](int w,int h,GLuint screen) {
-        g.surfaces(w,h);
+        g.surfaces(w,h,g.es?0:4);
         g.glBindTexture(GL_TEXTURE_2D,g.picture);
-        g.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,320,224,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,pixels.data());
-        g.glBindFramebuffer(GL_FRAMEBUFFER,g.many);
+        g.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,320,224,g.argb(),g.words(),pixels.data());
+        g.glBindFramebuffer(GL_FRAMEBUFFER,g.sampling?g.many:g.one);
         g.glUseProgram(g.program);
         g.glUniform4i(g.dest,dest.x,dest.y,dest.w,dest.h);
         g.glUniform1i(g.height_at,h);
         g.glDrawArrays(GL_TRIANGLES,0,3);
         // Two steps: merge the samples, then convert for the window.
-        g.merge(w,h);
+        if(g.sampling) g.merge(w,h);
         g.glBindFramebuffer(GL_READ_FRAMEBUFFER,g.one);
         g.glBindFramebuffer(GL_DRAW_FRAMEBUFFER,screen);
         g.glBlitFramebuffer(0,0,w,h,0,0,w,h,GL_COLOR_BUFFER_BIT,GL_NEAREST);
     });
 }
 
-bool ShaderPass::draw(const Stage& stage,SDL_Rect dest,float depth,bool high) {
+bool ShaderPass::draw(const Stage& stage,SDL_Rect dest,float depth,bool high,std::optional<SDL_Rect> room) {
     auto& g=*gl;
-    return g.run([&](int w,int h,GLuint screen) {
+    return g.lighter(high,[&](bool best) {return g.run([&](int w,int h,GLuint screen) {
         if(!g.battle) g.battle=std::make_unique<BattleView>(g);
-        g.surfaces(w,h,high?4:0);
-        const BattleView::Frame frame{w,h,dest,depth,high};
-        g.glBindFramebuffer(GL_FRAMEBUFFER,g.many);
+        const auto all=room.value_or(SDL_Rect{0,0,w,h});
+        const double s=scene_limit?std::min(1.,double(scene_limit)/dest.h):1;
+        auto place=[&](int v) {return int(std::lround(v*s));};
+        auto size=[&](int v) {return std::max(1,place(v));};
+        const BattleView::Frame frame{size(all.w),size(all.h),
+            {place(dest.x-all.x),place(dest.y-all.y),size(dest.w),size(dest.h)},depth,best,
+            {all.x,h-all.y-all.h,all.w,all.h}};
+        g.surfaces(frame.width,frame.height,best?4:0);
+        g.glBindFramebuffer(GL_FRAMEBUFFER,best?g.many:g.one);
+        g.forget(GL_FRAMEBUFFER,{GL_COLOR_ATTACHMENT0});
+        g.glViewport(0,0,frame.width,frame.height);
         g.battle->scene(stage,frame);
-        g.merge(w,h);
+        if(best) g.merge(frame.width,frame.height);
         g.battle->finish(stage,frame,g.resolved,screen);
-    });
+    });});
 }
 
 bool ShaderPass::draw(const FieldPicture& picture,SDL_Rect dest,float depth,bool high) {
     auto& g=*gl;
-    return g.run([&](int w,int h,GLuint screen) {
+    return g.lighter(high,[&](bool best) {return g.run([&](int w,int h,GLuint screen) {
         if(!g.field) g.field=std::make_unique<FieldView>(g);
-        g.field->draw(picture,{w,h,dest,depth,high},screen);
-    });
+        g.field->draw(picture,{w,h,dest,depth,best},screen);
+    });});
 }
 
 bool ShaderPass::tube(std::span<const std::uint32_t,320*224> pixels,SDL_Rect dest,bool television) {
@@ -263,7 +354,7 @@ bool ShaderPass::tube(std::span<const std::uint32_t,320*224> pixels,SDL_Rect des
     return g.run([&](int w,int h,GLuint screen) {
         if(!g.glass) g.glass=std::make_unique<TubeView>(g);
         g.glBindTexture(GL_TEXTURE_2D,g.picture);
-        g.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,320,224,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,pixels.data());
+        g.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,320,224,g.argb(),g.words(),pixels.data());
         g.glass->flat(g.picture,{w,h,dest,television,false},screen);
     });
 }

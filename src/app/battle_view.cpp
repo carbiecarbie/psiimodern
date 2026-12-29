@@ -17,7 +17,7 @@ vec4 project(vec3 P) {
     return vec4(v.z*lens.x+lens.z*v.x,v.z*lens.y+lens.w*v.y,v.z*lens2.x+lens2.y,v.z);
 }
 )"
-#define LIGHTS "uniform vec4 light_at[4];uniform vec3 light_color[4];\n"
+#define LIGHTS "uniform vec4 light_at[4];uniform vec3 light_color[4];uniform int light_count;\n"
 // Four repeatable random numbers for a pixel or a spark.
 #define CHANCE R"(
 vec4 chance(uint n) {
@@ -75,7 +75,8 @@ void main() {
 constexpr const char* floor_source=HEAD LIGHTS R"(
 in vec3 P;out vec4 o;
 uniform vec3 eye,back,grid;uniform float k,time,level,strength;
-uniform vec4 wave[6];uniform vec3 wave_color[6];uniform vec4 shadow[8];
+uniform vec4 wave[6];uniform vec3 wave_color[6];uniform int wave_count;
+uniform vec4 shadow[8];uniform int shadow_count;
 float line(float v,float w) {
     float f=fwidth(v),d=abs(fract(v-.5)-.5),a=max(w,f*.6);
     return (1.-smoothstep(a-f*.6,a+f*.6,d))*min(1.,w/a+.25);
@@ -91,25 +92,30 @@ void main() {
     vec3 blue=mix(grid,vec3(.10,.26,1.25)*level,k);
     float edge=mix(1.-step(4.5,P.z),1.,k);
     float shade=1.;
-    for(int i=0;i<8;i++) {
+    for(int i=0;i<shadow_count;i++) {
         vec2 q=(P.xz-shadow[i].xy)*vec2(shadow[i].w,1.9);
         shade*=1.-.8*shadow[i].z*k*exp(-dot(q,q)*22.);
     }
     vec3 c=mix(back,vec3(.004,.007,.045)*strength,k);
     c=mix(c,blue*mix(1.,.85,k),l*edge*mix(1.,fog*shade,k));
     c+=k*blue*halo*.055*fog*shade;
-    c+=k*blue*l*pow(.5+.5*sin(P.z*1.4-time*1.6),24.)*.9*fog;
-    for(int i=0;i<6;i++) {
+    float pulse=.5+.5*sin(P.z*1.4-time*1.6);
+    pulse*=pulse;pulse*=pulse;pulse*=pulse;pulse=pulse*pulse*pulse;
+    c+=k*blue*l*pulse*.9*fog;
+    for(int i=0;i<wave_count;i++) {
         float r=length(P.xz-wave[i].xy),a=wave[i].z;
-        float b=exp(-pow((r-a*3.6)*3.4,2.))*exp(-a*2.2)*wave[i].w;
+        float u=(r-a*3.6)*3.4;
+        float b=exp(-u*u)*exp(-a*2.2)*wave[i].w;
         c+=k*wave_color[i]*b*(l*3.+halo*.3+.10);
     }
-    vec3 V=normalize(eye-P),R=reflect(-V,vec3(0,1,0));
-    for(int i=0;i<4;i++) {
-        vec3 L=light_at[i].xyz-P;
-        float r2=dot(L,L),a=light_at[i].w/(1.+r2*7.);
-        c+=k*light_color[i]*a*(.10+l*1.5+halo*.16)*shade;
-        c+=k*light_color[i]*light_at[i].w*pow(max(dot(R,normalize(L)),0.),60.)*.5;
+    if(light_count>0) {
+        vec3 V=normalize(eye-P),R=reflect(-V,vec3(0,1,0));
+        for(int i=0;i<light_count;i++) {
+            vec3 L=light_at[i].xyz-P;
+            float r2=dot(L,L),a=light_at[i].w/(1.+r2*7.);
+            c+=k*light_color[i]*a*(.10+l*1.5+halo*.16)*shade;
+            c+=k*light_color[i]*light_at[i].w*pow(max(dot(R,normalize(L)),0.),60.)*.5;
+        }
     }
     o=vec4(c,1);
 }
@@ -133,37 +139,44 @@ constexpr const char* figure_source=HEAD LIGHTS R"(
 in vec2 uv;in vec3 P;in float s;out vec4 o;
 uniform sampler2D art,relief;uniform vec2 size;
 uniform float k,mirror,alpha,glowing,sheer;uniform vec4 flash,fade;
-void main() {
-    vec2 whole=size+2.;
-    vec4 c;
+float edge_fade() {
     vec2 e=vec2(1);
     if(fade.x>0.) e.x*=smoothstep(0.,fade.x,uv.x);
     if(fade.z>0.) e.x*=smoothstep(0.,fade.z,size.x-uv.x);
     if(fade.y>0.) e.y*=smoothstep(0.,fade.y,uv.y);
     if(fade.w>0.) e.y*=smoothstep(0.,fade.w,size.y-uv.y);
-    float soft=mix(1.,e.x*e.y,k);
+    return mix(1.,e.x*e.y,k);
+}
+void main() {
+    vec2 whole=size+2.;
+    vec4 c;
     if(mirror>0.) {
+        float soft=edge_fade();
         float b=.6+6.*abs(P.y);
         c=vec4(0);
         for(int i=-2;i<=2;i++) for(int j=-1;j<=1;j++) {
             vec2 v=clamp(uv+vec2(float(j)*b*.45,float(i)*b*.4),vec2(-.5),size+.5);
-            c+=texture(art,(v+1.)/whole);
+            c+=textureLod(art,(v+1.)/whole,0.);
         }
         o=c/15.*mirror*exp(-abs(P.y)*3.2)*soft*alpha;
         return;
     }
     // Sharp pixels at any size, with edges one screen pixel soft.
+    // Reject transparent padding before reading the relief texture; textures
+    // have no mipmaps, so textureLod(..., 0.) is identical to texture(...).
     vec2 f=max(fwidth(uv),vec2(1e-4)),i=floor(uv-.5)+.5;
     vec2 u=(clamp(i+clamp((uv-i-.5)/f+.5,0.,1.),vec2(-.5),size+.5)+1.)/whole;
-    c=texture(art,u);
-    vec4 h=texture(relief,u);
-    if((s>0. && h.b<s-.02) || c.a<.01) discard;
+    c=textureLod(art,u,0.);
+    if(c.a<.01) discard;
+    vec4 h=textureLod(relief,u,0.);
+    if(s>0. && h.b<s-.02) discard;
+    float soft=edge_fade();
     vec3 color=c.rgb/c.a;
     if(sheer>0.) soft*=mix(1.,smoothstep(0.,.12,max(color.r,max(color.g,color.b))),k);
     if(glowing>0.) color*=1.+.45*k;
     else {
         vec3 N=normalize(vec3((h.rg*2.-1.)*vec2(1.5,-1.5),-1.)),sum=vec3(0);
-        for(int n=0;n<4;n++) {
+        for(int n=0;n<light_count;n++) {
             vec3 L=light_at[n].xyz-P;
             float r2=dot(L,L);
             L/=sqrt(r2);
@@ -222,7 +235,7 @@ in vec3 c,P;in float a;out vec4 o;
 uniform vec3 glow;uniform float alpha;
 void main() {
     vec3 sum=vec3(0);
-    for(int i=0;i<4;i++) {vec3 L=light_at[i].xyz-P;sum+=light_color[i]*light_at[i].w/(.35+dot(L,L)*3.);}
+    for(int i=0;i<light_count;i++) {vec3 L=light_at[i].xyz-P;sum+=light_color[i]*light_at[i].w/(.35+dot(L,L)*3.);}
     o=vec4(c*(1.+sum*.8)+glow,1.)*a*alpha;
 }
 )";
@@ -413,10 +426,12 @@ void BattleView::use(Kind kind,bool lit,float strength) {
     set("lens",lens[0],lens[1],lens[2],lens[3]);
     set("lens2",lens2[0],lens2[1]);
     if(!lit) return;
+    set("light_count",light_count);
+    if(!light_count) return;
     float scaled[16];
-    for(int i=0;i<16;++i) scaled[i]=light_at[i]*(i%4==3?strength:1);
-    gl.glUniform4fv(at("light_at"),4,scaled);
-    gl.glUniform3fv(at("light_color"),4,light_color);
+    for(int i=0;i<light_count*4;++i) scaled[i]=light_at[i]*(i%4==3?strength:1);
+    gl.glUniform4fv(at("light_at"),light_count,scaled);
+    gl.glUniform3fv(at("light_color"),light_count,light_color);
 }
 
 // Bind a figure's colors and its relief, sending them only when new. The
@@ -513,11 +528,16 @@ void BattleView::scene(const Stage& s,const Frame& f) {
     lens2[0]=(far_+near_)/(far_-near_);
     lens2[1]=-2*far_*near_/(far_-near_);
     horizon=1-middle/f.height;
+    light_count=0;
     for(int i=0;i<4;++i) {
         const auto& l=s.lights[i];
-        const float at_[]{l.at.x,l.at.y,l.at.z,l.power*k*s.level},color[]{l.color.x,l.color.y,l.color.z};
-        std::copy_n(at_,4,light_at+4*i);
-        std::copy_n(color,3,light_color+3*i);
+        const float power=l.power*k*s.level;
+        // A zero-power light contributes 0 to every lit shader.
+        if(power==0.f) continue;
+        const float at_[]{l.at.x,l.at.y,l.at.z,power},color[]{l.color.x,l.color.y,l.color.z};
+        std::copy_n(at_,4,light_at+4*light_count);
+        std::copy_n(color,3,light_color+3*light_count);
+        ++light_count;
     }
 
     use(Sky);
@@ -530,11 +550,6 @@ void BattleView::scene(const Stage& s,const Frame& f) {
     gl.glEnable(GL_BLEND);
     gl.glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
     if(s.scenery) {
-        const auto& art=*s.scenery;
-        // Everything above the first full line of the floor.
-        int ground=0;
-        for(;ground<150;++ground)
-            if(std::count(art.begin()+320*ground,art.begin()+320*(ground+1),0u)<20) break;
         gl.glActiveTexture(GL_TEXTURE0);
         if(!scenery) {
             gl.glGenTextures(1,&scenery);
@@ -542,11 +557,24 @@ void BattleView::scene(const Stage& s,const Frame& f) {
             for(auto key:{GL_TEXTURE_MIN_FILTER,GL_TEXTURE_MAG_FILTER}) gl.glTexParameteri(GL_TEXTURE_2D,key,GL_LINEAR);
             gl.glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
             gl.glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+            gl.glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,320,224,0,gl.argb(),gl.words(),nullptr);
+            gl.swapped();
+        } else {
+            gl.glBindTexture(GL_TEXTURE_2D,scenery);
         }
-        gl.glBindTexture(GL_TEXTURE_2D,scenery);
-        gl.glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,320,224,0,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,art.data());
+        // s.scenery is an immutable shared_ptr; keep a copy so pointer identity
+        // proves the pixels have not changed and skips re-scanning and upload.
+        if(s.scenery!=scenery_seen) {
+            const auto& art=*s.scenery;
+            int ground=0;
+            for(;ground<150;++ground)
+                if(std::count(art.begin()+320*ground,art.begin()+320*(ground+1),0u)<20) break;
+            scenery_ground=ground;
+            scenery_seen=s.scenery;
+            gl.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,320,224,gl.argb(),gl.words(),art.data());
+        }
         use(Scenery);
-        set("ground",float(ground));
+        set("ground",float(scenery_ground));
         set("level",s.level);
         gl.glDrawArrays(GL_TRIANGLE_STRIP,0,4);
     }
@@ -559,20 +587,31 @@ void BattleView::scene(const Stage& s,const Frame& f) {
     set("back",s.back*s.level);
     set("grid",Vec3{0,0,.573f*s.level});
     float a[24],b[18],c[32];
-    for(int i=0;i<6;++i) {
-        const auto& w=s.waves[i];
-        const float v[]{w.x,w.z,w.age,w.power},color[]{w.color.x,w.color.y,w.color.z};
-        std::copy_n(v,4,a+4*i);
-        std::copy_n(color,3,b+3*i);
+    int wave_count=0,shadow_count=0;
+    if(k!=0.f) {
+        for(int i=0;i<6;++i) {
+            const auto& w=s.waves[i];
+            if(w.power==0.f) continue;
+            const float v[]{w.x,w.z,w.age,w.power},color[]{w.color.x,w.color.y,w.color.z};
+            std::copy_n(v,4,a+4*wave_count);
+            std::copy_n(color,3,b+3*wave_count);
+            ++wave_count;
+        }
+        for(int i=0;i<8;++i) {
+            const auto& q=s.shadows[i];
+            if(q.strength==0.f) continue;
+            const float v[]{q.x,q.z,q.strength,q.width};
+            std::copy_n(v,4,c+4*shadow_count);
+            ++shadow_count;
+        }
     }
-    for(int i=0;i<8;++i) {
-        const auto& q=s.shadows[i];
-        const float v[]{q.x,q.z,q.strength,q.width};
-        std::copy_n(v,4,c+4*i);
+    set("wave_count",wave_count);
+    set("shadow_count",shadow_count);
+    if(wave_count) {
+        gl.glUniform4fv(at("wave"),wave_count,a);
+        gl.glUniform3fv(at("wave_color"),wave_count,b);
     }
-    gl.glUniform4fv(at("wave"),6,a);
-    gl.glUniform3fv(at("wave_color"),6,b);
-    gl.glUniform4fv(at("shadow"),8,c);
+    if(shadow_count) gl.glUniform4fv(at("shadow"),shadow_count,c);
     gl.glDrawArrays(GL_TRIANGLE_STRIP,0,4);
     gl.glEnable(GL_BLEND);
 
@@ -676,6 +715,7 @@ void BattleView::finish(const Stage& s,const Frame& f,GLuint scene,GLuint screen
         for(std::size_t i=0;i<levels.size();++i) {
             const auto& l=levels[i];
             gl.glBindFramebuffer(GL_FRAMEBUFFER,l.target);
+            gl.forget(GL_FRAMEBUFFER,{GL_COLOR_ATTACHMENT0});
             gl.glViewport(0,0,l.width,l.height);
             gl.glBindTexture(GL_TEXTURE_2D,from);
             set("pixel",1.f/w,1.f/h);
@@ -701,7 +741,7 @@ void BattleView::finish(const Stage& s,const Frame& f,GLuint scene,GLuint screen
         gl.glActiveTexture(GL_TEXTURE0);
     }
     gl.glBindFramebuffer(GL_FRAMEBUFFER,screen);
-    gl.glViewport(0,0,f.width,f.height);
+    gl.glViewport(f.screen.x,f.screen.y,f.screen.w,f.screen.h);
     gl.glBindTexture(GL_TEXTURE_2D,scene);
     use(Final);
     set("k",f.depth);

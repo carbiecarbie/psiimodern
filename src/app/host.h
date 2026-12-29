@@ -14,11 +14,11 @@ struct SDL_Window;
 namespace psii::host {
 namespace fs=std::filesystem;
 #ifdef __ANDROID__
-// The 3D views and the CRT are written for desktop OpenGL. The system owns
-// the size of the window and what lies around it.
-inline constexpr bool shaders=false,windowed=false;
+// The system owns the size of the window and what lies around it. The CRT was
+// left for later there.
+inline constexpr bool tube=false,windowed=false;
 #else
-inline constexpr bool shaders=true,windowed=true;
+inline constexpr bool tube=true,windowed=true;
 #endif
 // The physical side of a screen in the hand.
 struct Screen {

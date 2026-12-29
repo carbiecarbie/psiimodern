@@ -1,6 +1,6 @@
 # Como jogar PSIIModern no Android (beta)
 
-[Início](../README.pt-BR.md) · [English](android.md) · [Instalar](#instalar) · [Controles](#controles) · [Partidas salvas](#partidas-salvas) · [Limites](#limites-da-beta)
+[Início](../README.pt-BR.md) · [English](android.md) · [Instalar](#instalar) · [Controles](#controles) · [3D](#visão-em-3d) · [Partidas salvas](#partidas-salvas) · [Limites](#limites-da-beta)
 
 A versão de Android roda o mesmo jogo da [versão de Windows](play.pt-BR.md), com botões na tela. Esta página trata do que muda no celular.
 
@@ -39,7 +39,7 @@ Em 2027, o Google pretende [exigir mais um passo](https://developer.android.com/
 | Bolsas | Mostra as bolsas do grupo, na [interface nova](play.pt-BR.md#interface-do-jogo) |
 | Mapa | Abre o [mapa da dungeon](play.pt-BR.md#como-usar-o-mapa), depois que você o ativa em Opções |
 
-Nos menus do aplicativo, no mapa e nas bolsas, os mesmos botões mostram o que fazem ali. Segure o celular em pé ou deitado. Os botões se ajeitam e nunca cobrem a imagem.
+Nos menus do aplicativo, no mapa e nas bolsas, os mesmos botões mostram o que fazem ali. Segure o celular em pé ou deitado. Os botões se ajeitam e nunca cobrem a imagem original.
 
 - **O Voltar do Android** volta nos menus, no mapa e nas bolsas. Enquanto você anda, ele abre as Opções. Ele nunca fecha o jogo.
 - **Se deslizar da borda não voltar nem sair**, deslize de novo. A primeira vez só mostra as barras do Android, para que um polegar perto da borda não interrompa uma batalha.
@@ -51,6 +51,17 @@ Nos menus do aplicativo, no mapa e nas bolsas, os mesmos botões mostram o que f
 O aplicativo segue o idioma do celular, e o jogo começa em inglês. Troque qualquer um dos dois em **Opções → Idioma**. No primeiro menu, **A** também troca o do aplicativo.
 
 Para ler a história em português, baixe no celular a [tradução feita do japonês](https://github.com/carbiecarbie/psiimodern/raw/main/translations/PSIIModern-pt-BR-2.psiitext). Depois abra **Opções → Idioma**, desça até **Texto do jogo**, escolha **Português · Do japonês** e selecione esse arquivo. A sua ROM brasileira da TecToy também serve. [Mais sobre as edições](play.pt-BR.md#idiomas)
+
+## Visão em 3D
+
+> A beta que está para baixar hoje, a 1.2.0-beta.1, ainda não tem o 3D. Ele chega na próxima versão.
+
+As [batalhas](play.pt-BR.md#batalhas-em-3d) e a [exploração](play.pt-BR.md#exploração-em-3d) podem ser vistas em 3D, como no Windows. Ordens, sorte, ritmo e som continuam iguais. As duas começam desligadas. Ligue em **Opções → Interface e 3D**, em **Visão das batalhas** e **Visão da exploração**.
+
+- **Com o celular deitado**, a batalha em 3D ocupa a tela toda, atrás dos botões. **Em pé**, ela fica acima deles.
+- **A Qualidade do 3D** começa em **Leve**. Nos nossos testes, ela acompanhou o jogo em 1× e 2× no S24 Ultra e no A54. **Alta** acrescenta reflexos, brilho e bordas suaves, e foi demais para o A54.
+- **O Ajuste automático** começa ligado. Se o celular não conseguir manter o jogo na velocidade certa, o aplicativo passa de Alta para Leve e depois para a imagem original. A sua escolha continua guardada, e as Opções avisam quando o 3D está reduzido. Uma velocidade menor traz o 3D de volta, se ele couber nela. Para tentar de novo na mesma velocidade, escolha a visão outra vez ou reabra o aplicativo.
+- **Requisitos.** O 3D precisa do OpenGL ES 3. Sem ele, o aplicativo diz o motivo e mantém a imagem original.
 
 ## Sair e voltar
 
@@ -75,7 +86,7 @@ Deixe `launcher.txt` onde está. Ele guarda os ajustes e os caminhos de cada apa
 
 ## Limites da beta
 
-- **Sem 3D e sem efeito CRT.** Os dois precisam de recursos que a versão de Windows recebe do OpenGL 3.3.
+- **Sem efeito CRT.** Por enquanto ele só existe no Windows.
 - **4× é demais para muitos celulares.** No A54 o som falha. Em 1× e 2× ele acompanha. O S24 Ultra também aguenta 4×, mas, depois de alguns minutos seguidos, o som dele pode falhar. Se o 2× engasgar, desligue a economia de energia do celular.
 - **Sem pausa que fica guardada.** O jogo não grava o ponto exato em que você parou. Salve no balcão de gravação.
 

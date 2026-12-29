@@ -51,6 +51,23 @@ std::function<const char*(const char* hint,Uint32 flags)> refuse; // "" passes, 
 std::string missing_function;
 GLenum reset_code=GL_NO_ERROR;
 bool faking{},has_reset_status{},substitute{};
+bool no_samples{};                  // a phone without four samples of floating point color
+int no_glow{};                      // one that refuses the format of the glow from this width
+GLenum last_samples{};
+PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC real_samples{};
+PFNGLCHECKFRAMEBUFFERSTATUSPROC real_status{};
+decltype(&::glTexImage2D) real_image{};
+void APIENTRY few_samples(GLenum target,GLsizei count,GLenum format,GLsizei w,GLsizei h) {
+    real_samples(target,count,format,w,h);
+    last_samples=count && format==GL_RGBA16F;
+}
+void APIENTRY few_formats(GLenum target,GLint level,GLint inside,GLsizei w,GLsizei h,GLint border,GLenum format,GLenum type,const void* data) {
+    real_image(target,level,inside,w,h,border,format,type,data);
+    last_samples=inside==GL_R11F_G11F_B10F && w>=no_glow;
+}
+GLenum APIENTRY refusing_status(GLenum target) {
+    return std::exchange(last_samples,0)?GL_FRAMEBUFFER_UNSUPPORTED:real_status(target);
+}
 std::vector<std::string> notices;
 GLenum APIENTRY report_reset() {return reset_code;}
 // A driver that keeps to the letter, as AMD's may on Windows. It never tells
@@ -120,6 +137,18 @@ void* __wrap_SDL_GL_GetProcAddress(const char* name) {
     if(faking && found && !std::strncmp(name,"glGetGraphicsResetStatus",24)) {
         has_reset_status=true;
         return reinterpret_cast<void*>(report_reset);
+    }
+    if(no_samples && found && !std::strcmp(name,"glRenderbufferStorageMultisample")) {
+        real_samples=reinterpret_cast<decltype(real_samples)>(found);
+        return reinterpret_cast<void*>(few_samples);
+    }
+    if(no_glow && found && !std::strcmp(name,"glTexImage2D")) {
+        real_image=reinterpret_cast<decltype(real_image)>(found);
+        return reinterpret_cast<void*>(few_formats);
+    }
+    if((no_samples || no_glow) && found && !std::strcmp(name,"glCheckFramebufferStatus")) {
+        real_status=reinterpret_cast<decltype(real_status)>(found);
+        return reinterpret_cast<void*>(refusing_status);
     }
     if(driver_kind!=Driver::Real && found) {
         const std::string_view wanted=name;
@@ -880,8 +909,19 @@ void DeliveryProof::faults(char** a) {
         spoil();
         push(SDL_RENDER_TARGETS_RESET);pump();
         CHECK(staged() && !d.recoveries);
+        // A phone takes the drawing away with the app still open. The same
+        // view comes back, however often that happens.
+        d.phone=true;
+        for(int i=0;i<4;++i) {
+            push(SDL_RENDER_DEVICE_RESET);pump();
+            CHECK(d.held && wanted && notices.empty());
+            d.resume();
+            play(50);
+            CHECK(staged() && !d.recoveries);
+        }
+        d.phone=false;
         wanted=false;
-        pass((name+", lost contents").c_str());
+        pass((name+", lost contents and a phone that comes back").c_str());
         for(auto lost:{Device,Context,Everything}) {
             choose(true);
             if(lost==Device) {push(SDL_RENDER_DEVICE_RESET);pump();}
@@ -955,13 +995,13 @@ void DeliveryProof::scenes(char** a,bool field) {
         Time time{};
         std::unique_ptr<Snapshot> state=std::make_unique<Snapshot>();
     } first;
-    enum View {Flat,Staged,Light,Calm,Switched};
-    const char* names[]{"original","3D high","3D light","3D reduced flashes","switched"};
+    enum View {Flat,Staged,Light,Calm,Switched,Slow,Fixed};
+    const char* names[]{"original","3D high","3D light","3D reduced flashes","switched","slowed down","slowed down, no adjustment"};
     // Play that starts long before its battle can hurry until it is near.
     unsigned from=0;
     if(auto n=std::getenv("PSII_GRAPHICS_FROM")) from=std::stoi(n);
     const char* only=std::getenv("PSII_GRAPHICS_VIEWS");
-    for(auto view:{Flat,Staged,Light,Calm,Switched}) for(bool enhanced:{false,true}) {
+    for(auto view:{Flat,Staged,Light,Calm,Switched,Slow,Fixed}) for(bool enhanced:{false,true}) {
         if(only && !std::strchr(only,'0'+view)) continue;
         // A translation changes how long the opening takes. Pick it later,
         // as a player would, or the recorded buttons no longer fit.
@@ -982,6 +1022,15 @@ void DeliveryProof::scenes(char** a,bool field) {
         settings.reduce_flashes=view==Calm;
         dress(settings);
         d.test=false;
+        // The buttons on the glass and the automatic adjustment of a phone.
+        // Every picture of 3D then takes far too long for it.
+        d.adjusts=view==Slow || view==Fixed;
+        settings.adjust=view!=Fixed;
+        if(std::getenv("PSII_GRAPHICS_PHONE")) {
+            d.phone=d.touching=d.focused=d.screen_read=true;
+            d.screen.dpi=400;
+            d.screen_at=1u<<30;
+        }
         d.configure(settings);
         if(!d.artwork) d.artwork=std::make_unique<Artwork>(d.renderer);
         d.text=&game.text;
@@ -1042,7 +1091,8 @@ void DeliveryProof::scenes(char** a,bool field) {
             const auto paced=d.paced;
             capture=wanted.contains(n);
             measure();
-            before_present=[&] {if(open) {SDL_RenderFlush(d.renderer);end(GL_TIME_ELAPSED);open=false;}};
+            const bool late_picture=(view==Slow || view==Fixed) && d.level(field?app::View::Field:app::View::Battle)!=Level::Flat;
+            before_present=[&] {if(late_picture) SDL_Delay(30);if(open) {SDL_RenderFlush(d.renderer);end(GL_TIME_ELAPSED);open=false;}};
             const auto start=Display::Clock::now();
             d.present(m.state().video,tee.pending,sound.rate());
             const std::chrono::duration<double,std::milli> took=Display::Clock::now()-start-(d.paced-paced);
@@ -1087,6 +1137,16 @@ void DeliveryProof::scenes(char** a,bool field) {
         now.time=game.machine->time();
         d.end_play();
         CHECK(!d.quit && d.recoveries==0 && (view==Flat)==(drawn==0));
+        if(view==Slow) {
+            // It ended with the original picture, drawn by the same renderer.
+            const auto kind=field?app::View::Field:app::View::Battle;
+            CHECK(!(field?d.field && d.field->staged:d.battle && d.battle->staged));
+            CHECK(d.level(kind)==Level::Flat && d.backend==Backend::Shaders && !d.holds);
+            CHECK(field?d.settings.field_3d:d.settings.battle_3d);
+            CHECK(d.adjuster.limit(field?app::View::Battle:app::View::Field,rate)==Level::High);
+        }
+        if(view==Fixed) CHECK(d.level(field?app::View::Field:app::View::Battle)==Level::High);
+        if(no_samples || no_glow) CHECK(!d.shaders || !d.shaders->fine() || !drawn || view==Light);
         const bool same=now.samples==first.samples && now.sound==first.sound &&
                         now.state->state.ram==first.state->state.ram && now.state->state.image==first.state->state.image &&
                         now.state->state.video.ram==first.state->state.video.ram && now.time==first.time;
@@ -1336,6 +1396,14 @@ void DeliveryProof::desktop(char** a) {
 
 int main(int argc,char** argv) try {
     const std::string_view mode=argc>1?argv[1]:"";
+#ifndef PSII_GRAPHICS_BASE
+    if(const char* limit=std::getenv("PSII_GRAPHICS_ES")) {
+        mobile=true;
+        scene_limit=std::stoi(limit);
+        no_samples=std::getenv("PSII_GRAPHICS_NO_SAMPLES")!=nullptr;
+        if(const char* width=std::getenv("PSII_GRAPHICS_NO_GLOW")) no_glow=std::stoi(width);
+    }
+#endif
     if(mode=="record" && argc==9) record(argv+2);
 #ifndef PSII_GRAPHICS_BASE
     else if(mode=="live" && argc==7) Proof::live(argv+2);
@@ -1355,7 +1423,10 @@ int main(int argc,char** argv) try {
                    "  desktop ...                                     shows a window for seconds\n"
                    "PSII_GRAPHICS_FRAMES limits the recording. PSII_GRAPHICS_SHOTS lists pictures to save.\n"
                    "PSII_GRAPHICS_PICTURE sets the size and the tube, as in \"fit monitor\". \"quiet\" lowers the volume.\n"
-                   "battle and explore hurry to PSII_GRAPHICS_FROM. PSII_GRAPHICS_VIEWS picks the views, 0 to 4.\n";
+                   "battle and explore hurry to PSII_GRAPHICS_FROM. PSII_GRAPHICS_VIEWS picks the views, 0 to 6.\n"
+                   "PSII_GRAPHICS_ES draws them with OpenGL ES 3, as a phone does. Its value limits the height of a scene, 0 for no limit.\n"
+                   "PSII_GRAPHICS_NO_SAMPLES takes away what High needs there, as PSII_GRAPHICS_NO_GLOW\n"
+                   "does for surfaces at least that wide. PSII_GRAPHICS_PHONE shows the buttons of a phone.\n";
         return 2;
     }
     std::cout<<"PASS "<<mode<<std::endl;

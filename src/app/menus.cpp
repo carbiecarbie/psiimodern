@@ -3,6 +3,7 @@
 #include "app/host.h"
 #include <algorithm>
 #include <iostream>
+#include <utility>
 
 namespace psii {
 using namespace app;
@@ -124,7 +125,8 @@ void Display::configure(const Settings& value) {
     if(!fullscreen(settings.fullscreen)) settings.fullscreen=false;
     // Without OpenGL the choices stay in the profile and the picture stays plain.
     change_volume(settings.volume);
-    if(host::shaders && (settings.battle_3d || settings.field_3d || settings.tube!=Tube::Off) && !shaders && !test) rebuild(true);
+    if(needs_shaders(settings.battle_3d,settings.field_3d,settings.tube) && !shaders && !test && !rebuild(true) &&
+       phone && !quit && !std::exchange(told,true)) refused();
 }
 bool Display::from_controller(const SDL_Event& e) const {
     return controller && e.cbutton.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
@@ -208,7 +210,7 @@ bool Display::event(const SDL_Event& e) {
         if(e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) focused=false;
         // Another size, as after turning the phone, moves the buttons away
         // from the fingers. Nothing answers until the next picture.
-        if(e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED) {fingers.drop();touch={};screen_read=false;}
+        if(e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED) {fingers.drop();touch={};screen_read=false;adjuster.pause();}
         if(e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED) {focused=true;block_held();}
     }
     if(e.type==SDL_CONTROLLERDEVICEADDED || e.type==SDL_CONTROLLERDEVICEREMOVED) {
@@ -333,6 +335,7 @@ void Display::draw_menu(Menu& menu,Clock::time_point& last) {
     menu.advance(std::chrono::duration<double>(now-last).count());
     last=now;
     if(!drawable()) return;
+    if(menu.paused && !sync_texture()) {recover();return;}
     if(phone) backdrop();
     place(menu);
     SDL_Texture* game=nullptr;
@@ -444,6 +447,7 @@ void Display::open_bags(const Machine& machine) {
     while(!quit && !reset) {
         flip(navigate());
         if(!drawable()) break;
+        if(!sync_texture()) {recover();continue;}
         const auto dest=viewport().value_or(SDL_Rect{0,0,320,224});
         backdrop();
         const auto& panes=windows.compose(state,*text,page);
@@ -544,6 +548,7 @@ void Display::pause(Options& selection) {
     menu.edition=settings.edition;
     menu.adopt(settings);
     menu.mapping=settings.mapping;
+    lowered(menu);
     menu.open(Page::Categories);
     auto last=Clock::now();
     while(!quit) {
@@ -554,6 +559,7 @@ void Display::pause(Options& selection) {
                 case Intent::ApplyRules:
                     selection=menu.draft;
                     change_speed(menu.draft_speed);
+                    lowered(menu);
                     display_changed|=settings.mapping!=menu.draft_mapping;
                     if(settings.mapping!=menu.draft_mapping) trail={};
                     settings.mapping=menu.draft_mapping;
@@ -579,7 +585,9 @@ void Display::pause(Options& selection) {
                     break;
                 case Intent::ApplyVideo:
                     if(fullscreen(menu.preview)) {
+                        if(menu.view_changes()) adjuster.forget();
                         settings.battle_light=menu.preview_light;
+                        settings.adjust=menu.preview_adjust;
                         prepare_video(menu);
                         settings.battle_3d=menu.preview_battle;
                         settings.field_3d=menu.preview_field;
@@ -591,6 +599,7 @@ void Display::pause(Options& selection) {
                         settings.enhanced=menu.preview_enhanced;
                         settings.reduce_flashes=menu.preview_flashes;
                         settings.fullscreen=menu.preview;
+                        lowered(menu);
                         menu.applied_page();
                     }
                     break;
@@ -648,11 +657,13 @@ std::uint8_t Display::poll(Options& options,const Machine* machine) {
             skip_upload=0;
             continue;
         }
-        if(pressed(ViewKey) && host::shaders && !reset && machine && artwork) {
+        if(pressed(ViewKey) && !reset && machine && artwork) {
             // Change what is on the screen now.
             const bool fight=app::BattleReader::recognizes(machine->state());
             auto& view=fight?settings.battle_3d:settings.field_3d;
-            view=!(view && shaders) && choose_3d();
+            // A view that the adjustment turned off gets another chance.
+            view=level(fight?View::Battle:View::Field)==Level::Flat && choose_3d();
+            adjuster.forget();
             windows_changed=true;
             view_notice=true;
             if(app::free_exploration(*machine))
@@ -809,6 +820,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
                     next.reduce_flashes=menu.preview_flashes;
                     next.enhanced=menu.preview_enhanced;
                     next.battle_light=menu.preview_light;
+                    next.adjust=menu.preview_adjust;
                     prepare_video(menu);
                     next.size=menu.preview_size;
                     next.tube=menu.preview_tube;
@@ -830,6 +842,7 @@ std::optional<Cartridge> Display::launch(const std::filesystem::path& profile) {
             default: break;
             }
         }
+        lowered(menu);
         if(!quit) draw_menu(menu,last);
     }
     return {};

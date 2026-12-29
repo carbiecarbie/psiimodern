@@ -372,6 +372,15 @@ void window_profiles(const std::filesystem::path& root) {
         CHECK((stored().find("field-3d\n")!=std::string::npos)==walk);
         CHECK(stored().find("controls")==std::string::npos);
     }
+    for(bool on:{false,true}) {
+        Settings s;
+        CHECK(s.adjust);
+        s.field_3d=true;
+        s.adjust=on;
+        s.volume=50;
+        CHECK(write_settings(dir,s) && read_settings(dir)==s);
+        CHECK((stored().find("adjust off\n")==std::string::npos)==on);
+    }
     for(auto size:{PictureSize::Exact,PictureSize::Fit,PictureSize::Television})
         for(auto tube:{Tube::Off,Tube::Monitor,Tube::Television}) for(unsigned volume=0;volume<=100;volume+=10) {
             Settings s;

@@ -54,7 +54,9 @@ Its [workflow](../.github/workflows/android.yml) is separate from the Windows on
 
 [Another tool](../tools/compare_phone.py) plays the recordings on phones connected by USB and compares picture, sound and saves with Windows.
 
-The package script can also build a trial app with `--trial`. It installs beside the player with files of its own. It can play a recording in the visible window with sound and run the save tests with the limits of an installed app. A release contains neither entry.
+The package script can also build a trial app with `--trial`. It installs beside the player with files of its own. It can play a recording in the visible window with sound and run the save tests with the limits of an installed app. A release contains neither entry. [TrialActivity](../android/src/trial/java/org/psiimodern/game/TrialActivity.java) lists its choices, such as the 3D quality and the part of the recording to show.
+
+A computer can draw the 3D views with OpenGL ES 3 as a phone does, if its driver offers it. Set `PSII_GRAPHICS_ES` to the height limit, 672 on phones, before running the `battle` or `explore` mode of [graphics_checks](../tests/graphics.cpp). View 5 makes every 3D picture late, to check that the automatic adjustment reaches the original picture and the game ends the same.
 
 ## Final verification
 

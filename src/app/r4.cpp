@@ -109,6 +109,7 @@ void Menu::open(Page next,int direction) {
         preview_battle=battle_3d;
         preview_light=battle_light;
         preview_field=field_3d;
+        preview_adjust=adjust;
         preview_size=size;
         preview_tube=tube;
         preview_volume=volume;
@@ -147,13 +148,15 @@ void Menu::adopt(const Settings& s) {
     battle_3d=s.battle_3d;
     battle_light=s.battle_light;
     field_3d=s.field_3d;
+    adjust=s.adjust;
     size=s.size;
     tube=s.tube;
     volume=s.volume;
 }
 unsigned Menu::video_changes() const {
     return (preview!=fullscreen)+(preview_size!=size)+(preview_tube!=tube)+(preview_volume!=volume)+(preview_flashes!=reduce_flashes)+
-           (preview_enhanced!=enhanced)+(preview_battle!=battle_3d)+(preview_field!=field_3d)+(preview_light!=battle_light);
+           (preview_enhanced!=enhanced)+(preview_battle!=battle_3d)+(preview_field!=field_3d)+(preview_light!=battle_light)+
+           (preview_adjust!=adjust);
 }
 unsigned Menu::differences(Options other) const {
     return (draft.encounters!=other.encounters)+(draft.experience!=other.experience)+(draft.meseta!=other.meseta)+
@@ -174,7 +177,7 @@ void Menu::applied_page() {
     if(page==Page::Video || page==Page::Interface) {
         fullscreen=preview;reduce_flashes=preview_flashes;enhanced=preview_enhanced;
         battle_3d=preview_battle;battle_light=preview_light;
-        field_3d=preview_field;
+        field_3d=preview_field;adjust=preview_adjust;
         size=preview_size;tube=preview_tube;volume=preview_volume;
     }
     if(page==Page::Text) {edition=draft_edition;language=draft_language;}
@@ -274,9 +277,9 @@ Intent Menu::press(Key key) {
         }
         if(confirm) return Intent::ApplyVideo;
     } else if(page==Page::Interface) {
-        row.move(vertical,4);
-        if(horizontal && (!phone || !row.selected())) {
-            bool* const choices[]{&preview_enhanced,&preview_battle,&preview_field,&preview_light};
+        row.move(vertical,phone?5:4);
+        if(horizontal) {
+            bool* const choices[]{&preview_enhanced,&preview_battle,&preview_field,&preview_light,&preview_adjust};
             auto& choice=*choices[row.selected()];
             choice=!choice;
         }

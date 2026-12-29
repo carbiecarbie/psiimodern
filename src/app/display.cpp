@@ -94,9 +94,11 @@ bool Display::build(app::Backend kind,bool art) {
         SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest);
         // Pause, map and bags draw the last picture again without the game.
         check(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)==0);
+        texture_old=false;
         if(art) artwork=std::make_unique<app::Artwork>(renderer);
         if(kind==app::Backend::Shaders) {
             shaders=std::make_unique<app::ShaderPass>(renderer);
+            if(host::records) std::cout<<"3D with "<<shaders->driver()<<(shaders->fine()?"":", light only")<<std::endl;
             layer=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,224);
             check(layer && !SDL_SetTextureBlendMode(layer,SDL_BLENDMODE_BLEND));
             SDL_SetTextureScaleMode(layer,SDL_ScaleModeNearest);
@@ -125,9 +127,9 @@ bool Display::replace(app::Backend kind,bool art) {
     const auto dest=viewport();
     SDL_SetRenderDrawColor(renderer,0,0,0,255);
     if(dest && !SDL_RenderClear(renderer) && (!shaders || (shaders->draw(pixels,*dest) &&
-           shaders->draw(app::rehearsal(),*dest,1,!settings.battle_light) &&
+           shaders->draw(app::rehearsal(),*dest,1,!settings.battle_light,room(*dest)) &&
            shaders->draw(app::field_rehearsal(),*dest,1,!settings.battle_light) &&
-           shaders->tube(pixels,*dest,false) && shaders->tube(*dest,false,true) && !SDL_RenderClear(renderer))) &&
+           (!host::tube || (shaders->tube(pixels,*dest,false) && shaders->tube(*dest,false,true))) && !SDL_RenderClear(renderer))) &&
        !SDL_RenderCopy(renderer,texture,nullptr,&*dest) && !SDL_RenderFlush(renderer)) {
         SDL_RenderPresent(renderer);
         if(!shaders) return true;
@@ -186,13 +188,16 @@ bool Display::no_display() {
 }
 // Step down after a drawing failure. The usual renderer gets two chances
 // to come back. If it fails again soon, SDL's software drawing takes over.
-bool Display::recover() {
+// A phone can take the drawing away while it shows something else. That is
+// not a failure, so it does not count and the same renderer comes back.
+bool Display::recover(bool same) {
     // A terminal or a message box can block for longer than the queue lasts.
     if(running) stop_audio();
     std::cerr<<"Display failure: "<<SDL_GetError()<<'\n';
     if(backend==app::Backend::Software) return no_display();
     if(presented-recovered_at>600) recoveries=0;
     recovered_at=presented;
+    if(same) {rebuild(shaders!=nullptr);return renderer!=nullptr;}
     if(++recoveries<3) {rebuild(false);return renderer!=nullptr;}
     const bool art=artwork!=nullptr;
     teardown();
@@ -250,12 +255,12 @@ bool Display::renderer_event(const SDL_Event& e) {
     if(!renderer) return true;
     if(e.type==SDL_RENDER_DEVICE_RESET) {
         SDL_SetError("Graphics device reset");
-        recover();
+        recover(phone);
     } else if(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)) {
         // The textures survive this one. Send the picture again in case its
         // contents did not, for the screens that reuse it.
         recover();
-    }
+    } else texture_old=false;
     return true;
 }
 Display::~Display() {close();}
@@ -379,8 +384,11 @@ void Display::enqueue(std::span<const Stereo> samples,unsigned rate) {
         playing=true;
     }
     auto before=Clock::now();
-    if(host::records && since_hold)
-        pace.frame(before,rate,double(samples.size())/Mixer::rate,left,underruns.load());
+    if(since_hold) {
+        const double holds=double(samples.size())/Mixer::rate;
+        if(host::records) pace.frame(before,rate,holds,left,underruns.load());
+        if(adjusts && settings.adjust) adjust(std::chrono::duration<double>(before-released).count(),holds,double(left)/Mixer::rate);
+    }
     while(playing && !host::away && written.load()-consumed.load()>3072) {
         if(Clock::now()-before>std::chrono::seconds(2))
             throw std::runtime_error("Audio device stalled");
@@ -389,21 +397,40 @@ void Display::enqueue(std::span<const Stereo> samples,unsigned rate) {
     const auto after=Clock::now();
     paced+=after-before;
     if(host::records) pace.resume(after);
+    released=after;
     observe_delivery(rate,after);
+}
+app::Level Display::level(app::View view) const {
+    const bool on=view==app::View::Battle?settings.battle_3d:settings.field_3d;
+    if(!on || !shaders) return app::Level::Flat;
+    const auto best=settings.battle_light || !shaders->fine()?app::Level::Light:app::Level::High;
+    return adjusts && settings.adjust?std::min(best,adjuster.limit(view,play_rate)):best;
+}
+// The picture on the screen is the one before this frame. Its drawing is part
+// of the time that the frame took.
+void Display::adjust(double took,double holds,double left) {
+    const auto view=!shaders?app::View::None:battle && battle->staged?app::View::Battle:
+                    field && field->staged?app::View::Field:app::View::None;
+    if(!adjuster.frame(view,level(view),play_rate,took,holds,left)) return;
+    // Going away slowly would draw even more. The sound cannot wait for that.
+    if(level(view)==app::Level::Flat) (view==app::View::Battle?battle->depth:field->depth)=0;
+    if(host::records) std::cout<<"Pace too slow at "<<play_rate<<"x, "<<(view==app::View::Battle?"battles":"exploration")
+        <<" now "<<(level(view)==app::Level::Light?"light":"flat")<<std::endl;
 }
 
 void Display::present(const Video& v,std::span<const Stereo> samples,unsigned rate) {
+    play_rate=rate;
     enqueue(samples,rate);
     if(maps && running)
         if(auto* book=maps->active()) trail.sample(*running,*book);
-    if(settings.battle_3d && shaders && running && text && !battle) battle=std::make_unique<Battle>();
+    if(!battle && level(app::View::Battle)!=app::Level::Flat && running && text) battle=std::make_unique<Battle>();
     if(battle) {
         // Every frame, even one that will not be drawn. A blow is short.
         battle->reader.observe(running->state());
         ++battle->frames;
         battle->rate=rate;
     }
-    if(settings.field_3d && shaders && running && text && !field) field=std::make_unique<Field>();
+    if(!field && level(app::View::Field)!=app::Level::Flat && running && text) field=std::make_unique<Field>();
     if(field) {
         ++field->frames;
         field->rate=rate;
@@ -423,6 +450,7 @@ void Display::upload(const Video& v,bool settled) {
         else for(unsigned x=0;x<320;++x) to[x]=color(from[x*cols/320]);
     }
     std::fill(pixels.begin()+320*rows,pixels.end(),0xff000000u);
+    texture_old=true;
     // The defeat caption has no backing window. Draw its new rendition
     // once, directly from the reader, so it can clear with the scenery.
     const bool enhanced=settled && running && text && artwork && settings.enhanced &&
@@ -442,7 +470,9 @@ void Display::upload(const Video& v,bool settled) {
 void Display::stage_battle(const app::WindowList* panes,bool translated) {
     auto& b=*battle;
     const auto& s=running->state();
-    const bool wanted=settings.battle_3d && shaders;
+    const auto best=level(app::View::Battle);
+    const bool wanted=best!=app::Level::Flat;
+    if(wanted) b.high=best==app::Level::High;
     const auto frames=std::max(1u,std::exchange(b.frames,0u));
     b.staged=false;
     if(!b.reader.read(s,text->cartridge(),b.picture)) {
@@ -473,10 +503,12 @@ bool Display::draw_battle(const SDL_Rect& dest) {
     auto& b=*battle;
     const float k=b.depth*b.depth*(3-2*b.depth);
     auto rest=[&](float end) {const float t=std::min(1.f,k/end);return Uint8(255*(1-t*t*(3-2*t))+.5f);};
-    if(!shaders->draw(b.director.stage(),dest,k,!settings.battle_light)) return false;
+    const auto inside=room(dest);
+    if(!shaders->draw(b.director.stage(),dest,k,b.high,inside)) return false;
     ++staged_frames;
     // Start from the original picture and its black borders.
     if(const auto a=rest(.12f)) {
+        if(!sync_texture()) return false;
         auto* from=sharp(texture,dest);
         SDL_SetTextureBlendMode(from,SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaMod(from,a);
@@ -485,7 +517,7 @@ bool Display::draw_battle(const SDL_Rect& dest) {
         SDL_SetTextureBlendMode(from,SDL_BLENDMODE_NONE);
         if(!copied) return false;
     }
-    if(const auto a=rest(.5f)) {
+    if(const auto a=rest(.5f);a && !inside) {
         int w{},h{};
         if(SDL_GetRendererOutputSize(renderer,&w,&h)) return false;
         SDL_BlendMode old{};
@@ -504,7 +536,9 @@ bool Display::draw_battle(const SDL_Rect& dest) {
 void Display::stage_field(const app::WindowList* panes,bool translated) {
     auto& f=*field;
     const auto& s=running->state();
-    const bool wanted=settings.field_3d && shaders;
+    const auto best=level(app::View::Field);
+    const bool wanted=best!=app::Level::Flat;
+    if(wanted) f.high=best==app::Level::High;
     const auto frames=std::max(1u,std::exchange(f.frames,0u));
     f.staged=false;
     if(!f.reader.read(s,f.picture)) {
@@ -527,7 +561,7 @@ void Display::stage_field(const app::WindowList* panes,bool translated) {
 }
 bool Display::draw_field(const SDL_Rect& dest) {
     const auto& f=*field;
-    if(!shaders->draw(f.picture,dest,f.depth*f.depth*(3-2*f.depth),!settings.battle_light)) return false;
+    if(!shaders->draw(f.picture,dest,f.depth*f.depth*(3-2*f.depth),f.high)) return false;
     ++field_frames;
     return !SDL_UpdateTexture(layer,nullptr,f.picture.interface.data(),320*4) && enlarge(layer,dest);
 }
@@ -535,26 +569,35 @@ bool Display::draw_field(const SDL_Rect& dest) {
 // holds play for a moment. If OpenGL fails the plain picture stays.
 bool Display::choose_3d() {
     if(shaders) return true;
-    if(!host::shaders) {
-        error("As visões 3D e o efeito CRT ainda não funcionam no Android.",
-              "The 3D views and the CRT effect do not work on Android yet.");
-        return false;
-    }
     if(rebuild(true)) return true;
-    if(!quit) error(("Não foi possível ligar o 3D e o efeito CRT, que precisam de OpenGL 3.3. A imagem original continua.\n\nMotivo: "+refusal).c_str(),
-                    ("The 3D views and the CRT effect need OpenGL 3.3 and could not be turned on. The original picture stays.\n\nReason: "+refusal).c_str());
+    if(!quit) refused();
     return false;
+}
+void Display::refused() {
+    if(phone) error(("Não foi possível ligar o 3D, que precisa de OpenGL ES 3. A imagem original continua.\n\nMotivo: "+refusal).c_str(),
+                    ("The 3D views need OpenGL ES 3 and could not be turned on. The original picture stays.\n\nReason: "+refusal).c_str());
+    else error(("Não foi possível ligar o 3D e o efeito CRT, que precisam de OpenGL 3.3. A imagem original continua.\n\nMotivo: "+refusal).c_str(),
+                    ("The 3D views and the CRT effect need OpenGL 3.3 and could not be turned on. The original picture stays.\n\nReason: "+refusal).c_str());
 }
 // What a menu asks for. Without OpenGL a saved choice stays saved, and only
 // what the player just turned on goes back, with a notice.
 void Display::prepare_video(app::Menu& m) {
-    if(shaders || !(m.preview_battle || m.preview_field || m.preview_tube!=app::Tube::Off)) return;
+    if(shaders || !needs_shaders(m.preview_battle,m.preview_field,m.preview_tube)) return;
     const bool views=(m.preview_battle && !m.battle_3d) || (m.preview_field && !m.field_3d);
-    const bool tube=m.preview_tube!=app::Tube::Off && m.preview_tube!=m.tube;
-    if(views || tube?choose_3d():!host::shaders || rebuild(true)) return;
+    const bool tube=host::tube && m.preview_tube!=app::Tube::Off && m.preview_tube!=m.tube;
+    if(views || tube?choose_3d():rebuild(true)) return;
     m.preview_battle&=m.battle_3d;
     m.preview_field&=m.field_3d;
     if(tube) m.preview_tube=m.tube;
+}
+// Tell the menu what the automatic adjustment reduced.
+void Display::lowered(app::Menu& m) const {
+    const auto now=[&](app::View view,bool wanted) {
+        return adjusts && settings.adjust && shaders && wanted?adjuster.limit(view,speed):app::Level::High;
+    };
+    m.battle_now=now(app::View::Battle,settings.battle_3d);
+    m.field_now=now(app::View::Field,settings.field_3d);
+    m.fine=!shaders || shaders->fine();
 }
 // Where the picture goes, centered.
 std::optional<SDL_Rect> Display::viewport(app::PictureSize size) const {
@@ -574,6 +617,13 @@ std::optional<SDL_Rect> Display::viewport(app::PictureSize size) const {
         height=std::min(height,monitor.h);
     }
     return app::picture_area(width,height,size);
+}
+// Upright, the buttons lie below the picture, and a battle stays in the place
+// of the picture. Held sideways, or without buttons, it fills the window.
+std::optional<SDL_Rect> Display::room(const SDL_Rect& dest) const {
+    int w{},h{};
+    if(!touching || SDL_GetRendererOutputSize(renderer,&w,&h) || h<=w) return {};
+    return dest;
 }
 // Uneven pixels shimmer when the scene moves. Enlarge to the next whole
 // multiple with sharp pixels, then reduce that smoothly.
@@ -609,7 +659,7 @@ bool Display::enlarge(SDL_Texture* from,const SDL_Rect& dest) {
 // The game's own picture in the chosen view, with the tube over it. The
 // new panels and the notices come later and stay sharp.
 bool Display::picture(const SDL_Rect& dest,const app::WindowList* panes) {
-    const bool crt=shaders && settings.tube!=app::Tube::Off,television=settings.tube==app::Tube::Television;
+    const bool crt=host::tube && shaders && settings.tube!=app::Tube::Off,television=settings.tube==app::Tube::Television;
     if(shaders && battle && battle->staged) return draw_battle(dest) && (!crt || shaders->tube(dest,television,true));
     if(shaders && field && field->staged) return draw_field(dest) && (!crt || shaders->tube(dest,television,false));
     if(crt) {
@@ -630,12 +680,18 @@ bool Display::picture(const SDL_Rect& dest,const app::WindowList* panes) {
         }
         return shaders->tube(seen,dest,television);
     }
-    if(!shaders || !shaded) return enlarge(texture,dest);
+    if(!shaders || !shaded) return sync_texture() && enlarge(texture,dest);
     ++shaded_frames;
     return shaders->draw(pixels,dest);
 }
-bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
+// A 3D view seldom needs the flat picture. Send it when something does.
+bool Display::sync_texture() {
+    if(!texture_old) return true;
     if(SDL_UpdateTexture(texture,nullptr,pixels.data(),320*4)) return false;
+    texture_old=false;
+    return true;
+}
+bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
     const auto place=viewport();
     if(!place) return false;
     const auto dest=*place;
@@ -643,10 +699,14 @@ bool Display::draw(const Video& v,bool settled,const app::WindowList* panes) {
     if(!picture(dest,panes)) return false;
     if(shaders && battle && battle->staged) panes=battle->windowed?&battle->panes:nullptr;
     else if(shaders && field && field->staged) panes=field->windowed?&field->panes:nullptr;
-    if(panes) artwork->windows(renderer,sharp(texture,dest),dest,*panes);
+    if(panes) {
+        if(!sync_texture()) return false;
+        artwork->windows(renderer,sharp(texture,dest),dest,*panes);
+    }
     if(running && !held && !test && v.display()) {
         const auto now=Clock::now();
         if(settled && now<window_notice && artwork && app::free_exploration(*running)) {
+            if(!sync_texture()) return false;
             const bool pt=language==app::Language::Portuguese;
             app::WindowDraw note[]{
                 {app::WindowDraw::Panel,4,4,101,18},
@@ -765,6 +825,7 @@ void Display::stop_audio() {
         SDL_PauseAudioDevice(audio,1);
         previous_callback={};
         since_hold=0;
+        adjuster.pause();
         hold_start=Clock::now();
         ++holds;
     }
@@ -846,6 +907,9 @@ void Display::finish(unsigned frames,std::uint64_t samples,double seconds,bool a
     std::cout<<presented<<" frames presented, "<<consumed.load()<<" samples delivered, "
              <<underruns.load()<<" underruns, "<<seconds<<" s elapsed, "<<busy<<" s excluding pacing, "
              <<frames/busy<<" fps excluding pacing"<<std::endl;
+#ifdef PSII_TRIAL
+    std::cout<<"In 3D, battles "<<staged_frames<<", exploration "<<field_frames<<std::endl;
+#endif
     if(accelerated) {
         const double duration=std::chrono::duration<double>(last_audio-first_audio-stopped_audio).count();
         std::cout<<holds<<" holds, "<<std::chrono::duration<double>(stopped_audio).count()<<" s stopped\n";

@@ -150,6 +150,29 @@ void hits() {
     CHECK(m.preview_flashes);
     m.press(Key::Down);
     CHECK(!m.row.selected());
+    // The 3D views are there, and only a phone lowers them by itself.
+    for(bool phone:{true,false}) {
+        m={};
+        m.phone=phone;
+        m.open(Page::Categories);
+        m.press(Key::Down);m.press(Key::Down);m.press(Key::Confirm);
+        CHECK(m.page==Page::Interface && !m.view_changes());
+        for(bool Menu::* choice:{&Menu::preview_enhanced,&Menu::preview_battle,&Menu::preview_field,&Menu::preview_light}) {
+            CHECK(!(m.*choice));
+            m.press(Key::Right);
+            CHECK(m.*choice && m.view_changes()==(choice!=&Menu::preview_enhanced));
+            m.press(Key::Down);
+        }
+        CHECK(m.video_changes()==4 && (m.row.selected()==4)==phone);
+        if(phone) {
+            m.press(Key::Left);
+            CHECK(!m.preview_adjust && m.adjust && m.video_changes()==5);
+            m.press(Key::Down);
+        }
+        CHECK(!m.row.selected() && m.press(Key::Confirm)==Intent::ApplyVideo);
+        m.applied_page();
+        CHECK(m.battle_3d && m.field_3d && m.battle_light && m.adjust==!phone && !m.video_changes());
+    }
 }
 
 void fingers() {

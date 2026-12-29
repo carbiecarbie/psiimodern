@@ -494,8 +494,7 @@ void Canvas::controls() {
         if(row==Menu::ApplyDevice) command=t("Aplicar","Apply");
         if(row==Menu::RestoreDevice) command=t("Restaurar","Restore");
         help=row==WindowsKey?t("Alterna a interface durante o jogo.","Switch game windows during play."):
-             row==ViewKey?m.phone?t("O 3D ainda não funciona no Android.","3D is not available on Android yet."):
-                                  t("Alterna o 3D da cena que está na tela.","Switch the scene on screen to 3D and back."):
+             row==ViewKey?t("Alterna o 3D da cena que está na tela.","Switch the scene on screen to 3D and back."):
              row==BagsKey?t("Na interface nova, consulte as bolsas.","Inspect bags in Enhanced."):
              row==9?t("Um toque alterna entre 1×, 2× e 4×.","Press once to cycle through 1×, 2× and 4×."):
              row==Menu::Movement?t("O analógico esquerdo também move o grupo.","The left stick also moves the party."):
@@ -664,16 +663,32 @@ void Canvas::options() {
              t("Regras, ritmo e som não mudam.","Rules, pace and sound do not change."),views,m.preview_battle,m.battle_3d},
             {t("Visão da exploração","Exploration view"),t("Canos, paredes e máquinas ganham volume.","Pipes, walls and machines gain depth."),
              t("O chão e o grupo ficam no mesmo lugar.","The ground and the party stay in place."),views,m.preview_field,m.field_3d},
-            {t("Qualidade do 3D","3D quality"),t("Leve pede menos da placa de vídeo.","Light asks less of the graphics card."),
-             t("Sem reflexos, brilho e bordas suaves.","No reflections, glow or smooth edges."),{t("Alta","High"),t("Leve","Light")},m.preview_light,m.battle_light}};
-        const auto missing=[&](const Row& q) {return m.phone && (&q==rows+2 || &q>rows+5);};
+            {t("Qualidade do 3D","3D quality"),m.phone?t("Leve pede menos do telefone.","Light asks less of the phone."):
+                                                         t("Leve pede menos da placa de vídeo.","Light asks less of the graphics card."),
+             t("Sem reflexos, brilho e bordas suaves.","No reflections, glow or smooth edges."),{t("Alta","High"),t("Leve","Light")},m.preview_light,m.battle_light},
+            {t("Ajuste automático","Automatic"),t("Reduz o 3D se o jogo começar a ficar lento.","Reduces 3D when the game starts to slow down."),
+             t("O jogo, o som e a sua escolha não mudam.","The game, the sound and your choice stay the same."),{toggles[0],toggles[1]},m.preview_adjust,m.adjust}};
+        // Say what is on the screen when it is less than the player chose.
+        if(!m.view_changes()) {
+            const auto note=[&](Row& q,Text what) {
+                q.help=what;
+                q.detail=t("O ajuste automático está ligado.","Automatic adjustment is on.");
+            };
+            const auto flat=t("Agora na original, para manter a velocidade.","Now the original, to keep the speed.");
+            if(m.battle_now==Level::Flat) note(rows[6],flat);
+            if(m.field_now==Level::Flat) note(rows[7],flat);
+            if(!m.battle_light && (m.battle_now==Level::Light || m.field_now==Level::Light))
+                note(rows[8],t("Agora em Leve, para manter a velocidade.","Now in Light, to keep the speed."));
+        }
+        if(!m.fine && !m.preview_light) rows[8].help=t("Este telefone só consegue desenhar em Leve.","This phone can only draw in Light.");
+        const auto missing=[&](const Row& q) {return m.phone && &q==rows+2;};
         for(auto& q:rows) if(missing(q)) {
             q.help=t("Ainda não funciona no Android.","Not available on Android yet.");
             q.detail="";
             q.list={t("Indisponível","Unavailable")};
             q.choice=q.saved=0;
         }
-        const auto page=scenes?std::span(rows).subspan(5):std::span(rows).subspan(m.phone,5-m.phone);
+        const auto page=scenes?std::span(rows).subspan(5,m.phone?5:4):std::span(rows).subspan(m.phone,5-m.phone);
         const unsigned item=row+(scenes?5:m.phone);
         const int top=small?44:64,step=small?25:31;
         if(!categories) {
@@ -720,9 +735,10 @@ void Canvas::options() {
                 SDL_Rect sky{110,0,640,448};
                 SDL_RenderCopy(r,art,&sky,&preview);
             }
-            const bool battles=!categories && item==6 && !m.phone,depth=!categories && item>5 && !m.phone;
+            const bool battles=!categories && item==6,depth=!categories && item>5;
             text(depth?"3D":t("PRÉVIA","PREVIEW"),412,250,17,cyan,276);
-            text(battles?t("A cena ocupa a janela inteira.","The scene fills the whole window."):
+            text(battles && m.phone?t("Deitado, a cena ocupa a tela inteira.","Sideways, the scene fills the screen."):
+                 battles?t("A cena ocupa a janela inteira.","The scene fills the whole window."):
                  depth?t("Dungeons, com luz e sombra.","Dungeons, with light and shadow."):
                  !categories && item==2 && !m.phone?t("O efeito aparece ao voltar ao jogo.","The effect shows when you return to play."):
                          t("Imagem inteira, sem cortes.","The full picture, nothing cut."),412,275,19,ice,316);

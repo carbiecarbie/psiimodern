@@ -76,6 +76,9 @@ is hidden here too.
 An open menu covers part of the front layer, and the pipes behind it are
 gone from the console's memory. The view remembers them from the moment before.
 
+On a phone the view stays in the place of the original picture, and it steps down
+[in the same way as the battles](battles-in-3d.md#on-a-phone) when the phone can't keep up.
+
 ## When something looks unfamiliar
 
 The view compares the map in memory with the picture on the screen. While a

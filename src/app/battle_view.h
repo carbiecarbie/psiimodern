@@ -2,7 +2,7 @@
 #pragma once
 #include "app/battle_stage.h"
 #include "app/gl.h"
-#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -16,6 +16,7 @@ public:
         SDL_Rect dest;                  // where the flat picture would go
         float depth=1;                  // 0 flat, 1 full
         bool high=true;
+        SDL_Rect screen;                // where the finished scene goes, from the bottom
     };
     explicit BattleView(Gl&);
     ~BattleView();
@@ -27,7 +28,7 @@ private:
     enum Kind { Sky,Scenery,Floor,Figure,Pieces,Spark,Halo,Dust,Down,Up,Final,Count };
     struct Program {
         GLuint id{};
-        std::unordered_map<std::string,GLint> places;
+        std::unordered_map<std::string_view,GLint> places;
     };
     struct Skin {GLuint texture{};std::uint64_t used{};bool steady{};};
     struct Level {GLuint texture{},target{};int width{},height{};};
@@ -36,12 +37,15 @@ private:
     std::unordered_map<std::uint64_t,Skin> colors,reliefs;
     std::vector<Level> levels;
     GLuint scenery{};
+    std::shared_ptr<const std::array<std::uint32_t,320*224>> scenery_seen;
+    int scenery_ground{};
     std::uint64_t drawn{};
     Program* current{};
     // This frame's camera and lights, ready for the shaders.
     Stage::Camera camera;
     float turn[2]{},lens[4]{},lens2[2]{},horizon{};
     float light_at[16]{},light_color[12]{};
+    int light_count{};
 
     GLint at(const char* name);
     void set(const char*,float);

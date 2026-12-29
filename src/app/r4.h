@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "app/adjust.h"
 #include "app/preferences.h"
 #include "console/cartridge.h"
 #ifndef SDL_MAIN_HANDLED
@@ -76,7 +77,7 @@ struct Menu {
     Edition edition=Edition::Original,draft_edition=Edition::Original;
     bool reduce_flashes{},preview_flashes{};
     bool fullscreen{},preview{},paused{},pad{},enhanced{},preview_enhanced{};
-    // On a phone there is no window to size, no 3D and no CRT. The buttons of
+    // On a phone there is no window to size and no CRT. The buttons of
     // a gamepad have a page only while one is connected. `touch` means that
     // the buttons on the glass are showing. They leave this area for the menu.
     bool phone{},touch{};
@@ -85,6 +86,12 @@ struct Menu {
     bool mapping{},draft_mapping{};
     bool battle_3d{},battle_light{},preview_battle{},preview_light{};
     bool field_3d{},preview_field{};
+    bool adjust=true,preview_adjust=true;       // a row of phones
+    Level battle_now=Level::High,field_now=Level::High;     // what the adjustment allows
+    bool fine=true;                     // the phone can draw the High quality
+    bool view_changes() const {
+        return preview_battle!=battle_3d || preview_field!=field_3d || preview_light!=battle_light || preview_adjust!=adjust;
+    }
     PictureSize size{},preview_size{};
     Tube tube{},preview_tube{};
     unsigned volume=100,preview_volume=100;

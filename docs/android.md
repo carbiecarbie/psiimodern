@@ -1,6 +1,6 @@
 # Playing PSIIModern on Android (beta)
 
-[Home](../README.md) · [Português do Brasil](android.pt-BR.md) · [Install](#install) · [Controls](#controls) · [Saves](#saves) · [Limits](#limits-of-the-beta)
+[Home](../README.md) · [Português do Brasil](android.pt-BR.md) · [Install](#install) · [Controls](#controls) · [3D](#3d-views) · [Saves](#saves) · [Limits](#limits-of-the-beta)
 
 The Android version runs the same game as the [Windows version](play.md), with buttons on the glass. This page covers what is different on a phone.
 
@@ -39,7 +39,7 @@ Google plans to [ask for one more step](https://developer.android.com/developer-
 | Bags | Look into the party's bags, in [Enhanced windows](play.md#in-game-windows) |
 | Map | Open the [dungeon map](play.md#finding-your-way-around), once you turn it on in Options |
 
-In the app's menus, the map and the bags, the same buttons show what they do there. Hold the phone upright or on its side. The buttons move to fit and never cover the picture.
+In the app's menus, the map and the bags, the same buttons show what they do there. Hold the phone upright or on its side. The buttons move to fit and never cover the original picture.
 
 - **Android's Back** goes back in menus, the map and the bags. While walking, it opens Options. It never closes the game.
 - **If a swipe from the edge doesn't go back or home**, swipe again. The first one only shows Android's bars, so that a thumb near the edge can't interrupt a battle.
@@ -51,6 +51,17 @@ In the app's menus, the map and the bags, the same buttons show what they do the
 The app follows the language of your phone, and the game itself starts in English. Change either one in **Options → Language**. In the first menu, **A** also switches the app.
 
 To read the story in Brazilian Portuguese, download the [translation from Japanese](https://github.com/carbiecarbie/psiimodern/raw/main/translations/PSIIModern-pt-BR-2.psiitext) to the phone. Then open **Options → Language**, go down to **Game text**, choose **PT-BR · From Japanese** and pick that file. Your own Brazilian TecToy ROM works too. [More about the editions](play.md#languages)
+
+## 3D views
+
+> The beta you can download now, 1.2.0-beta.1, doesn't have these views yet. They come with the next version.
+
+[Battles](play.md#battles-in-3d) and [exploration](play.md#exploration-in-3d) can be seen in 3D, as on Windows. Orders, luck, pace and sound stay the same. Both start off. Turn them on in **Options → Windows and 3D**, under **Battle view** and **Exploration view**.
+
+- **Sideways**, a 3D battle fills the screen behind the buttons. **Upright**, it stays above them.
+- **3D quality** starts at **Light**. In our trials it kept the pace at 1× and 2× on both the S24 Ultra and the A54. **High** adds reflections, glow and smooth edges, and was too much for the A54.
+- **Automatic adjustment** starts on. If the phone can't keep the game at full speed, the app goes from High to Light and then to the original picture. Your choice stays saved, and Options says when the 3D is reduced. A slower speed brings the 3D back if it fits there. To try again at the same speed, choose the view again or restart the app.
+- **Requirements.** 3D needs OpenGL ES 3. Without it, the app says why and keeps the original picture.
 
 ## Leaving and coming back
 
@@ -75,7 +86,7 @@ Leave `launcher.txt` where it is. It holds the settings and file locations of ea
 
 ## Limits of the beta
 
-- **No 3D views and no CRT effect.** They need features that the Windows version gets from OpenGL 3.3.
+- **No CRT effect.** It is only on Windows for now.
 - **4× is too much for many phones.** On the A54 the sound breaks up. At 1× and 2× it keeps pace. The S24 Ultra manages 4× too, but after a few minutes in a row its sound may break up as well. If 2× stutters, turn off the phone's power saving.
 - **No suspend.** The game can't store the exact point where you stopped. Save at a desk.
 

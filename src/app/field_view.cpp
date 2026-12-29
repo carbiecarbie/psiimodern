@@ -151,41 +151,75 @@ void main() {
 )";
 // Overhead pipes are their picture repeated in thin layers. Each layer
 // keeps only what is thick enough to reach it, which rounds them.
+// All layers are composited front-to-back in a single pass, which is
+// algebraically equivalent to back-to-front premultiplied blending while
+// skipping empty regions, occluded lower layers and uniform interiors.
 constexpr const char* cover_vertex=HEAD QUAD R"(
-uniform float lean,layers,thick;uniform vec2 plane;
-out vec2 u;out float s;
+out vec2 base;
 void main() {
-    s=float(gl_InstanceID)/max(layers-1.,1.);
-    vec2 r=(Q[gl_VertexID]-.5)*900.;
-    float w=.5-s*thick/300.;
-    u=2.*r+vec2(160,112)+plane;
-    gl_Position=vec4(r.x/160.,-r.y/112.,-.9*w,w);
+    vec2 ndc=Q[gl_VertexID]*2.-1.;
+    base=vec2(320.*ndc.x,-224.*ndc.y);
+    gl_Position=vec4(ndc,0,1);
 }
 )";
 constexpr const char* cover_source=HEAD R"(
-in vec2 u;in float s;out vec4 o;
-uniform sampler2D pipes,relief;uniform float k,soft,round_;uniform vec3 tint;
-vec2 sharp(vec2 u) {
-    vec2 f=max(fwidth(u),vec2(1e-4)),i=floor(u-.5)+.5;
-    return i+clamp((u-i-.5)/f+.5,0.,1.);
-}
+in vec2 base;out vec4 o;
+uniform sampler2D pipes,relief;uniform float k,soft,round_,layers,thick;uniform vec2 plane;uniform vec3 tint;
+const vec2 POISSON[16]=vec2[16](
+    vec2(0.1767767,0.0000000),vec2(-0.2257721,0.2068259),vec2(0.0345579,-0.3937712),vec2(0.2845715,0.3711726),
+    vec2(-0.5222233,-0.0923734),vec2(0.4946950,-0.3146853),vec2(-0.1654651,0.6155252),vec2(-0.3155624,-0.6075939),
+    vec2(0.6846426,0.2500290),vec2(-0.7122555,0.2940104),vec2(0.3433528,-0.7337294),vec2(0.2537323,0.8089313),
+    vec2(-0.7647471,-0.4431838),vec2(0.8971334,-0.1972351),vec2(-0.5475044,0.7787740),vec2(-0.1264901,-0.9760893));
 void main() {
     vec2 size=vec2(512,256);
-    vec4 c=vec4(0),h=round_>0.?texture(relief,u/size):vec4(.5,.5,0,0);
-    if(soft<.05) c=textureLod(pipes,sharp(u)/size,0.);
-    else {
-        for(int i=0;i<16;i++) {
-            float a=float(i)*2.399963,r=sqrt((float(i)+.5)/16.)*soft;
-            c+=textureLod(pipes,sharp(u+vec2(cos(a),sin(a))*r)/size,0.);
-        }
-        c/=16.;
+    vec2 base_f=fwidth(base);
+    int n=int(layers+.5);
+    // Relief.a == 0 guarantees no pipe pixel lies within 6 texels of layer 0,
+    // which bounds the max parallax (<= 3.73 texels) plus filter footprint.
+    if(round_>0.) {
+        vec2 u0=base*.5+vec2(160,112)+plane;
+        if(texture(relief,u0/size).a<.001) discard;
     }
-    if(s>0.) c*=smoothstep(s-.12,s+.06,h.b);
-    if(c.a<.004) discard;
-    float y=h.g*2.-1.,x=h.r*2.-1.;
-    vec3 v=c.rgb*(1.+round_*(-.38*y-.12*x));
-    v+=round_*c.a*.16*pow(max(0.,1.-abs(y+.45)*1.8),3.)*vec3(.8,.9,1.);
-    o=vec4(v*mix(vec3(1),tint,k),c.a);
+    vec4 acc=vec4(0);
+    float denom=max(layers-1.,1.);
+    vec3 tint_mix=mix(vec3(1),tint,k);
+    for(int l=n-1;l>=0;--l) {
+        float s=float(l)/denom;
+        float w=.5-s*thick/300.;
+        vec2 u=base*w+vec2(160,112)+plane;
+        vec4 h=round_>0.?textureLod(relief,u/size,0.):vec4(.5,.5,0,.5);
+        if(s>0. && h.b<=s-.12) continue;
+        vec4 c;
+        if(soft<.05) {
+            vec2 f=max(base_f*w,vec2(1e-4)),i=floor(u-.5)+.5;
+            c=textureLod(pipes,(i+clamp((u-i-.5)/f+.5,0.,1.))/size,0.);
+        } else if(round_>0. && h.a>.99) {
+            // Relief.a == 1 means every texel in the 3x3 around all bilinear
+            // neighbors has the same color, so all 16 taps return that color.
+            c=textureLod(pipes,u/size,0.);
+        } else {
+            vec2 f=max(base_f*w,vec2(1e-4));
+            c=vec4(0);
+            for(int j=0;j<16;++j) {
+                vec2 v=u+POISSON[j]*soft;
+                vec2 i=floor(v-.5)+.5;
+                c+=textureLod(pipes,(i+clamp((v-i-.5)/f+.5,0.,1.))/size,0.);
+            }
+            c*=.0625;
+        }
+        if(s>0.) c*=smoothstep(s-.12,s+.06,h.b);
+        if(c.a<.004) continue;
+        float y=h.g*2.-1.,x=h.r*2.-1.;
+        vec3 v=c.rgb*(1.+round_*(-.38*y-.12*x));
+        v+=round_*c.a*.16*pow(max(0.,1.-abs(y+.45)*1.8),3.)*vec3(.8,.9,1.);
+        vec4 layer=vec4(v*tint_mix,c.a);
+        float rem=1.-acc.a;
+        acc.rgb+=rem*layer.rgb;
+        acc.a+=rem*layer.a;
+        if(acc.a>.999) break;
+    }
+    if(acc.a<.004) discard;
+    o=acc;
 }
 )";
 // Shadows on the ground, seen from above. The light comes from the north
@@ -224,11 +258,14 @@ void main() {if(texelFetch(art,ivec2(uv),0).r==0.) discard;o=vec4(1,0,0,1);}
 )";
 constexpr const char* blur_source=HEAD R"(
 in vec2 t;out vec4 o;uniform sampler2D art;uniform vec2 pixel;
+const float W[7]=float[7](0.1528427,0.1423061,0.1148578,0.0803628,0.0487425,0.0256282,0.0116812);
 void main() {
-    vec4 c=vec4(0);
-    float n=0.;
-    for(int i=-6;i<=6;i++) {float w=exp(-float(i*i)/14.);c+=w*texture(art,t+pixel*float(i));n+=w;}
-    o=c/n;
+    vec4 c=W[0]*texture(art,t);
+    for(int i=1;i<=6;i++) {
+        vec2 d=pixel*float(i);
+        c+=W[i]*(texture(art,t+d)+texture(art,t-d));
+    }
+    o=c;
 }
 )";
 constexpr const char* down_source=HEAD R"(
@@ -302,6 +339,10 @@ std::vector<std::uint8_t> spilled(const FieldPicture& p) {
     return out;
 }
 // A pipe runs along its longer side. Round it across the shorter one.
+// Alpha encodes empty/uniform classification for Cover's fast paths:
+//   0   = no pipe pixel within 6 texels (skip all parallax layers)
+//   85  = near pipe or color boundary (use full 16-tap filter)
+//   255 = non-empty and identical 3x3 ink neighborhood (1 tap equals 16 taps)
 std::vector<std::uint8_t> rounded(const std::array<std::uint8_t,512*256>& ink) {
     std::vector<std::uint8_t> out(512*256*4);
     // How many points continue in each direction, at most twelve.
@@ -314,7 +355,39 @@ std::vector<std::uint8_t> rounded(const std::array<std::uint8_t,512*256>& ink) {
         return n;
     };
     const auto up=runs(0,-1),down=runs(0,1),west=runs(-1,0),east=runs(1,0);
-    for(int i=0;i<512*256;++i) {
+    // Separable 6-texel Chebyshev dilation of non-zero pipe ink.
+    std::vector<std::uint8_t> horiz(512*256),near_(512*256);
+    for(int y=0;y<256;++y) {
+        const auto* row=&ink[y*512];
+        int sum=0;
+        for(int dx=-6;dx<=6;++dx) sum+=(row[dx&511]&63)!=0;
+        for(int x=0;x<512;++x) {
+            horiz[y*512+x]=sum>0;
+            sum-=((row[(x-6)&511]&63)!=0);
+            sum+=((row[(x+7)&511]&63)!=0);
+        }
+    }
+    for(int x=0;x<512;++x) {
+        int sum=0;
+        for(int dy=-6;dy<=6;++dy) sum+=horiz[((dy)&255)*512+x];
+        for(int y=0;y<256;++y) {
+            near_[y*512+x]=sum>0;
+            sum-=horiz[((y-6)&255)*512+x];
+            sum+=horiz[((y+7)&255)*512+x];
+        }
+    }
+    for(int y=0;y<256;++y) for(int x=0;x<512;++x) {
+        const int i=y*512+x;
+        const auto center=ink[i]&63;
+        bool uniform=center!=0;
+        if(uniform) {
+            for(int dy=-1;dy<=1 && uniform;++dy) {
+                const auto* r=&ink[((y+dy)&255)*512];
+                for(int dx=-1;dx<=1;++dx)
+                    if((r[(x+dx)&511]&63)!=center) {uniform=false;break;}
+            }
+        }
+        out[4*i+3]=!near_[i]?0:uniform?255:85;
         if(!ink[i]) continue;
         const bool across=up[i]+down[i]<west[i]+east[i];
         const int a=across?up[i]:west[i],b=across?down[i]:east[i];
@@ -322,9 +395,12 @@ std::vector<std::uint8_t> rounded(const std::array<std::uint8_t,512*256>& ink) {
         out[4*i]=std::uint8_t(128+(across?0:127*f));
         out[4*i+1]=std::uint8_t(128+(across?127*f:0));
         out[4*i+2]=std::uint8_t(255*std::sqrt(1-f*f)*(.8f+.2f*std::min(1.f,radius/5)));
-        out[4*i+3]=255;
     }
     return out;
+}
+std::uint64_t mix_hash(std::uint64_t h,std::uint64_t v) {
+    h=(h^v)*0xff51afd7ed558ccdu;
+    return h^(h>>32);
 }
 } // namespace
 
@@ -406,7 +482,12 @@ void FieldView::bind(const char* name,int unit,GLuint texture) {
 void FieldView::quad(int copies) {gl.glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,copies);}
 void FieldView::image(Art which,int w,int h,GLint inside,GLenum format,const void* pixels) {
     gl.glBindTexture(GL_TEXTURE_2D,art[which]);
-    gl.glTexImage2D(GL_TEXTURE_2D,0,inside,w,h,0,format,GL_UNSIGNED_BYTE,pixels);
+    if(art_size[which][0]==w && art_size[which][1]==h)
+        gl.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,format,GL_UNSIGNED_BYTE,pixels);
+    else {
+        gl.glTexImage2D(GL_TEXTURE_2D,0,inside,w,h,0,format,GL_UNSIGNED_BYTE,pixels);
+        art_size[which]={w,h};
+    }
 }
 FieldView::Surface FieldView::surface(int w,int h,GLint inside,GLenum type) {
     Surface s{0,0,w,h};
@@ -414,7 +495,7 @@ FieldView::Surface FieldView::surface(int w,int h,GLint inside,GLenum type) {
     gl.glBindTexture(GL_TEXTURE_2D,s.texture);
     for(auto key:{GL_TEXTURE_MIN_FILTER,GL_TEXTURE_MAG_FILTER}) gl.glTexParameteri(GL_TEXTURE_2D,key,GL_LINEAR);
     for(auto key:{GL_TEXTURE_WRAP_S,GL_TEXTURE_WRAP_T}) gl.glTexParameteri(GL_TEXTURE_2D,key,GL_CLAMP_TO_EDGE);
-    gl.glTexImage2D(GL_TEXTURE_2D,0,inside,w,h,0,GL_RGBA,type,nullptr);
+    gl.glTexImage2D(GL_TEXTURE_2D,0,inside,w,h,0,inside==GL_R8?GL_RED:inside==GL_R11F_G11F_B10F?GL_RGB:GL_RGBA,type,nullptr);
     gl.glGenFramebuffers(1,&s.target);
     gl.glBindFramebuffer(GL_FRAMEBUFFER,s.target);
     gl.glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s.texture,0);
@@ -424,6 +505,8 @@ FieldView::Surface FieldView::surface(int w,int h,GLint inside,GLenum type) {
 }
 // The picture before the glow, with depth and several samples, then the
 // merged one and its smaller copies. All follow the size on screen.
+// With no multisampling (Light mode), draw straight into glow[0].texture to
+// avoid a full-screen renderbuffer blit.
 void FieldView::sizes(int w,int h,int count_) {
     if(w==width && h==height && count_==sampling) return;
     width=height=0;
@@ -434,16 +517,20 @@ void FieldView::sizes(int w,int h,int count_) {
         gl.glGenRenderbuffers(1,&samples);
         gl.glGenRenderbuffers(1,&depths);
     }
+    glow.push_back(surface(w,h,GL_RGBA16F,GL_HALF_FLOAT));
     gl.glBindFramebuffer(GL_FRAMEBUFFER,many);
-    gl.glBindRenderbuffer(GL_RENDERBUFFER,samples);
-    gl.glRenderbufferStorageMultisample(GL_RENDERBUFFER,count_,GL_RGBA16F,w,h);
-    gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_RENDERBUFFER,samples);
+    if(count_>0) {
+        gl.glBindRenderbuffer(GL_RENDERBUFFER,samples);
+        gl.glRenderbufferStorageMultisample(GL_RENDERBUFFER,count_,GL_RGBA16F,w,h);
+        gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_RENDERBUFFER,samples);
+    } else {
+        gl.glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,glow[0].texture,0);
+    }
     gl.glBindRenderbuffer(GL_RENDERBUFFER,depths);
     gl.glRenderbufferStorageMultisample(GL_RENDERBUFFER,count_,GL_DEPTH_COMPONENT24,w,h);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,depths);
     if(gl.glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)
         throw std::runtime_error("Incomplete exploration surface");
-    glow.push_back(surface(w,h,GL_RGBA16F,GL_HALF_FLOAT));
     if(count_) for(int i=0,a=w,b=h;i<5;++i) {
         a=std::max(2,a>>1);b=std::max(2,b>>1);
         glow.push_back(surface(a,b,GL_R11F_G11F_B10F,GL_HALF_FLOAT));
@@ -455,7 +542,14 @@ void FieldView::sizes(int w,int h,int count_) {
 void FieldView::send(const FieldPicture& p) {
     gl.glActiveTexture(GL_TEXTURE0);
     gl.glPixelStorei(GL_UNPACK_ALIGNMENT,1);
-    image(Inks,64,1,GL_RGBA8,GL_BGRA,p.palette.data());
+    std::uint64_t ph=14695981039346656037ull;
+    for(auto c:p.palette) ph=mix_hash(ph,c);
+    if(palette_hash!=ph || !art_size[Inks][0]) {
+        const bool fresh=!art_size[Inks][0];
+        image(Inks,64,1,GL_RGBA8,gl.argb(),p.palette.data());
+        if(fresh) gl.swapped();
+        palette_hash=ph;
+    }
     if(shape!=p.shape || !count) {
         shape=p.shape;
         image(Drawn,FieldPicture::width,FieldPicture::height,GL_R8,GL_RED,p.raised.data());
@@ -478,25 +572,42 @@ void FieldView::send(const FieldPicture& p) {
     if(overhead && (plane || cover_look!=look)) {
         std::vector<std::uint32_t> color(512*256);
         for(std::size_t i=0;i<color.size();++i) if(const auto ink=p.cover[i]&63) color[i]=p.palette[ink]|0xff000000u;
-        image(Round,512,256,GL_RGBA8,GL_BGRA,color.data());
+        const bool fresh=!art_size[Round][0];
+        image(Round,512,256,GL_RGBA8,gl.argb(),color.data());
+        if(fresh) gl.swapped();
         glGenerateMipmap(GL_TEXTURE_2D);
         if(plane && p.kind==FieldPicture::Pipes) image(Relief,512,256,GL_RGBA8,GL_RGBA,rounded(p.cover).data());
     }
     cover_look=look;
     // Shelves of figures, with an empty line between them.
-    int x=0,y=0,tall=0;
-    std::size_t n=0;
+    std::uint64_t fh=mix_hash(14695981039346656037ull,p.figures.size());
     for(const auto& f:p.figures) {
-        if(x+f.w>512) {x=0;y+=tall+1;tall=0;}
-        where[n]={0,-1};
-        if(f.w<=512 && y+f.h<=256) {
-            for(int j=0;j<f.h;++j) std::copy_n(&f.ink[j*f.w],f.w,&people[512*(y+j)+x]);
-            where[n]={x,y};
-            x+=f.w;tall=std::max(tall,f.h);
-        }
-        ++n;
+        fh=mix_hash(fh,(std::uint64_t(f.w)<<32)|unsigned(f.h));
+        for(std::size_t i=0;i<f.ink.size();++i) fh=mix_hash(fh,f.ink[i]);
     }
-    image(People,512,256,GL_R8,GL_RED,people.data());
+    if(people_hash!=fh || !art_size[People][0]) {
+        int x=0,y=0,tall=0;
+        std::size_t n=0;
+        for(const auto& f:p.figures) {
+            if(x+f.w>512) {x=0;y+=tall+1;tall=0;}
+            where[n]={0,-1};
+            if(f.w<=512 && y+f.h<=256) {
+                for(int j=0;j<f.h;++j) std::copy_n(&f.ink[j*f.w],f.w,&people[512*(y+j)+x]);
+                where[n]={x,y};
+                x+=f.w;tall=std::max(tall,f.h);
+            }
+            ++n;
+        }
+        const int used_h=std::min(256,std::max(1,y+tall));
+        gl.glBindTexture(GL_TEXTURE_2D,art[People]);
+        if(art_size[People][0]==512 && art_size[People][1]==256)
+            gl.glTexSubImage2D(GL_TEXTURE_2D,0,0,0,512,used_h,GL_RED,GL_UNSIGNED_BYTE,people.data());
+        else {
+            gl.glTexImage2D(GL_TEXTURE_2D,0,GL_R8,512,256,0,GL_RED,GL_UNSIGNED_BYTE,people.data());
+            art_size[People]={512,256};
+        }
+        people_hash=fh;
+    }
 }
 
 void FieldView::draw(const FieldPicture& p,const Frame& f,GLuint screen) {
@@ -511,42 +622,65 @@ void FieldView::draw(const FieldPicture& p,const Frame& f,GLuint screen) {
         {.40f,.40f,.40f,.60f,0.f,.04f,.10f,{1.04f,1.03f,1.f}}};
     const auto& look=looks[p.scale];
     const float k=f.depth,mx=p.x+160.f,my=p.y+112.f;
-    sizes(f.dest.w,f.dest.h,f.high?4:0);
+    const double s=scene_limit?std::min(1.,double(scene_limit)/f.dest.h):1;
+    sizes(std::max(1,int(std::lround(f.dest.w*s))),std::max(1,int(std::lround(f.dest.h*s))),f.high?4:0);
     send(p);
     gl.glBindVertexArray(empty);
     gl.glDisable(GL_BLEND);
     auto place=[&](const Standing& s) {set("place",float(p.x+s.x),float(p.y+s.y),float(s.w),float(s.h));};
-    // Shadows first. They only depend on where the screen is.
+    // Shadows first. They only depend on the map shape, camera position,
+    // figure positions/silhouettes and whether wide blur is enabled.
     if(k>0) {
-        gl.glBindFramebuffer(GL_FRAMEBUFFER,shadow[0].target);
-        gl.glViewport(0,0,shadow[0].width,shadow[0].height);
-        glClearColor(0,0,0,0);
-        glClear(GL_COLOR_BUFFER_BIT);
-        use(Cast);
-        set("middle",mx,my);
-        bind("art",0,art[Drawn]);
-        gl.glBindVertexArray(pieces);
-        quad(count);
-        gl.glBindVertexArray(empty);
-        use(CastFigure);
-        set("middle",mx,my);
-        bind("art",0,art[People]);
+        std::uint64_t sk=mix_hash(p.shape,(std::uint64_t(unsigned(p.x))<<32)|unsigned(p.y));
+        sk=mix_hash(sk,f.high?1u:0u);
+        sk=mix_hash(sk,p.figures.size());
         for(std::size_t i=0;i<p.figures.size();++i) {
-            if(where[i][1]<0) continue;
-            place(p.figures[i]);
-            set("from",float(where[i][0]),float(where[i][1]));
-            quad();
+            const auto& fig=p.figures[i];
+            sk=mix_hash(sk,(std::uint64_t(unsigned(fig.x))<<32)|unsigned(fig.y));
+            sk=mix_hash(sk,(std::uint64_t(unsigned(fig.w))<<32)|unsigned(fig.h));
+            if(where[i][1]>=0) {
+                std::uint64_t bits=0;
+                for(std::size_t j=0;j<fig.ink.size();++j) {
+                    bits=(bits<<1)|std::uint64_t(fig.ink[j]!=0);
+                    if((j&63)==63) {sk=mix_hash(sk,bits);bits=0;}
+                }
+                if(fig.ink.size()&63) sk=mix_hash(sk,bits);
+            }
         }
-        use(Blur);
-        const struct {int from,to;float x,y;} steps[]{{0,1,.55f/560,0},{1,2,0,.55f/464},{2,3,1.5f/140,0},{3,4,0,1.5f/116}};
-        for(const auto& s:steps) {
-            if(!f.high && s.from==2) break;
-            const auto& to=shadow[s.to];
-            gl.glBindFramebuffer(GL_FRAMEBUFFER,to.target);
-            gl.glViewport(0,0,to.width,to.height);
-            bind("art",0,shadow[s.from].texture);
-            set("pixel",s.x,s.y);
-            quad();
+        if(!shadow_valid || sk!=shadow_key) {
+            gl.glBindFramebuffer(GL_FRAMEBUFFER,shadow[0].target);
+            gl.glViewport(0,0,shadow[0].width,shadow[0].height);
+            glClearColor(0,0,0,0);
+            glClear(GL_COLOR_BUFFER_BIT);
+            use(Cast);
+            set("middle",mx,my);
+            bind("art",0,art[Drawn]);
+            gl.glBindVertexArray(pieces);
+            quad(count);
+            gl.glBindVertexArray(empty);
+            use(CastFigure);
+            set("middle",mx,my);
+            bind("art",0,art[People]);
+            for(std::size_t i=0;i<p.figures.size();++i) {
+                if(where[i][1]<0) continue;
+                place(p.figures[i]);
+                set("from",float(where[i][0]),float(where[i][1]));
+                quad();
+            }
+            use(Blur);
+            const struct {int from,to;float x,y;} steps[]{{0,1,.55f/560,0},{1,2,0,.55f/464},{2,3,1.5f/140,0},{3,4,0,1.5f/116}};
+            for(const auto& st:steps) {
+                if(!f.high && st.from==2) break;
+                const auto& to=shadow[st.to];
+                gl.glBindFramebuffer(GL_FRAMEBUFFER,to.target);
+                gl.forget(GL_FRAMEBUFFER,{GL_COLOR_ATTACHMENT0});
+                gl.glViewport(0,0,to.width,to.height);
+                bind("art",0,shadow[st.from].texture);
+                set("pixel",st.x,st.y);
+                quad();
+            }
+            shadow_key=sk;
+            shadow_valid=true;
         }
     }
 
@@ -642,19 +776,25 @@ void FieldView::draw(const FieldPicture& p,const Frame& f,GLuint screen) {
         set("tint",look.tint[0],look.tint[1],look.tint[2]);
         set("soft",pipes && f.high?.35f*k:0.f);
         set("round_",pipes?.55f*k:0.f);
-        quad(layers);
+        quad();
         gl.glDisable(GL_BLEND);
     }
 
-    gl.glBindFramebuffer(GL_READ_FRAMEBUFFER,many);
-    gl.glBindFramebuffer(GL_DRAW_FRAMEBUFFER,glow[0].target);
-    gl.glBlitFramebuffer(0,0,width,height,0,0,width,height,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+    if(sampling>0) {
+        gl.glBindFramebuffer(GL_READ_FRAMEBUFFER,many);
+        gl.glBindFramebuffer(GL_DRAW_FRAMEBUFFER,glow[0].target);
+        gl.glBlitFramebuffer(0,0,width,height,0,0,width,height,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+        gl.forget(GL_READ_FRAMEBUFFER,{GL_COLOR_ATTACHMENT0,GL_DEPTH_ATTACHMENT});
+    } else {
+        gl.forget(GL_FRAMEBUFFER,{GL_DEPTH_ATTACHMENT});
+    }
     const bool shining=f.high && k>0;
     if(shining) {
         use(Down);
         for(std::size_t i=1;i<glow.size();++i) {
             const auto &from=glow[i-1],&to=glow[i];
             gl.glBindFramebuffer(GL_FRAMEBUFFER,to.target);
+            gl.forget(GL_FRAMEBUFFER,{GL_COLOR_ATTACHMENT0});
             gl.glViewport(0,0,to.width,to.height);
             bind("art",0,from.texture);
             set("pixel",1.f/from.width,1.f/from.height);

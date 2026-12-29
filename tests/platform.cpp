@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The parts that replaced system services, against published values and,
 // on Windows, against the services themselves.
+#include "app/adjust.h"
 #include "app/pace.h"
 #include "app/platform.h"
 #include "app/preferences.h"
@@ -194,6 +195,95 @@ void pace() {
     CHECK(text.str()=="Pace 1x: 100 frames, 1.66667 s of sound, work 62%, longest 30 ms, late 2, queue 64, gaps 1\n"
                       "Pace 2x: 1 frames, 0.0166667 s of sound, work 60%, longest 10 ms, late 0, queue 3072, gaps 0\n");
 }
+// A phone lowers the 3D when the pictures take longer than their sound lasts.
+void adjustment() {
+    using namespace app;
+    using enum Level;
+    // Play for some seconds of sound. Every picture takes a part of the time
+    // that it has, and sound waits in a queue of 64 ms as in the player. At 2x
+    // and 4x only the first of its frames is drawn. Every so many pictures, one
+    // stops for a while. Gives the seconds until the level went down, or -1.
+    struct Phone {
+        Adjuster a;
+        Level chosen=High;
+        double left=.064,missing{};     // sound that waits, and sound that came too late
+        int stops{};
+        double stop{};
+        double play(View view,unsigned rate,double part,double seconds) {
+            const double frame=1/59.92/rate;
+            missing=0;
+            for(int n=0;n*frame<seconds;++n) {
+                const auto now=std::min(chosen,a.limit(view,rate));
+                const double work=.2*frame;
+                double took=n%rate?work:part*rate*frame-(rate-1)*work;
+                if(stops && n%(stops*rate)==(stops-1)*rate) took=stop;
+                missing+=std::max(0.,took-left);
+                left=std::max(0.,left-took);
+                const bool lower=a.frame(view,now,rate,took,frame,left);
+                left=std::min(.064,left+frame);
+                if(lower) return n*frame;
+            }
+            return -1;
+        }
+        Level at(View view,unsigned rate) const {return std::min(chosen,a.limit(view,rate));}
+    };
+    for(unsigned rate:{1u,2u,4u}) for(auto view:{View::Battle,View::Field}) {
+        const auto other=view==View::Battle?View::Field:View::Battle;
+        Phone p;
+        // The heaviest play that never lost sound on the phones measured.
+        CHECK(p.play(view,rate,.86,60)<0 && p.at(view,rate)==High);
+        // Just too much is lowered before the sound ends.
+        const double slow=p.play(view,rate,1.1,60);
+        CHECK(slow>=0 && slow<.6 && !p.missing && p.at(view,rate)==Light);
+        // Far too much is heard for an instant, but no longer than this.
+        p.left=.064;
+        const double worse=p.play(view,rate,1.6,60);
+        CHECK(worse>.3 && worse<.4 && p.missing<.18 && p.at(view,rate)==Flat);
+        // The original picture has nothing left to lower, however slow it is.
+        CHECK(p.play(view,rate,3,20)<0);
+        // Nothing comes back by itself, nor after a pause or another scene.
+        p.a.pause();
+        CHECK(p.play(other,rate,.3,60)<0 && p.at(other,rate)==High);
+        CHECK(p.play(View::None,rate,3,20)<0 && p.at(view,rate)==Flat);
+        // Slower speeds keep what they had, and faster ones cannot have more.
+        for(unsigned r:{1u,2u,4u}) CHECK(p.at(view,r)==(r<rate?High:Flat) && p.at(other,r)==High);
+        // A new choice tries everything again.
+        p.a.forget();
+        for(unsigned r:{1u,2u,4u}) CHECK(p.at(view,r)==High);
+        // Light has only one step to go.
+        p.chosen=Light;
+        CHECK(p.play(view,rate,1.6,60)>0 && p.at(view,rate)==Flat);
+        // No time to spare is lowered too, though later.
+        Phone tight;
+        const double late=tight.play(view,rate,.97,60);
+        CHECK(late>2.7 && late<2.9 && !tight.missing && tight.at(view,rate)==Light);
+        // One stop is not a slow phone, even with little time to spare.
+        for(double stop:{.04,.1,1.5}) for(double part:{.6,.94}) {
+            Phone once;
+            once.stops=600;
+            once.stop=stop;
+            CHECK(once.play(view,rate,part,60)<0 && once.at(view,rate)==High);
+        }
+    }
+    // A slower speed learned later never raises what a faster one learned.
+    {
+        Phone p;
+        CHECK(p.play(View::Field,4,1.5,9)>0 && p.play(View::Field,4,1.5,9)>0 && p.at(View::Field,4)==Flat);
+        CHECK(p.play(View::Field,1,1.5,9)>0 && p.at(View::Field,1)==Light && p.at(View::Field,2)==Light && p.at(View::Field,4)==Flat);
+    }
+    // One long stop, or many short plays, are not a slow phone.
+    Adjuster a;
+    for(int n=0;n<6000;++n) CHECK(!a.frame(View::Battle,High,1,n%600==599?1.5:.010,1/60.,0));
+    for(int n=0;n<6000;++n) {
+        if(n%20==0) a.pause();
+        CHECK(!a.frame(View::Battle,High,1,.030,1/60.,0));
+    }
+    // A change of speed or scene starts the count again.
+    for(int n=0;n<6000;++n) CHECK(!a.frame(n/20%2?View::Battle:View::Field,High,1,.030,1/60.,0));
+    a.pause();
+    for(int n=0;n<6000;++n) CHECK(!a.frame(View::Battle,High,1+n/20%2,.030,1/60.,0));
+    CHECK(!a.frame(View::Battle,High,1,.030,0,0) && a.limit(View::Battle,1)==High);
+}
 }
 int main(int argc,char** argv) try {
     const auto root=(argc>1?fs::path(argv[1]):fs::temp_directory_path())/("psii-platform-"+std::to_string(platform::process()));
@@ -203,6 +293,7 @@ int main(int argc,char** argv) try {
     files(root);
     fs::remove_all(root);
     pace();
-    std::cout<<"SHA-1, UTF-8, file operations and pace record matched\n";
+    adjustment();
+    std::cout<<"SHA-1, UTF-8, file operations, pace record and automatic adjustment matched\n";
     return 0;
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

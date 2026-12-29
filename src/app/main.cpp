@@ -24,6 +24,9 @@ struct Session final : Output {
     std::vector<Stereo> pending;
     unsigned frames{},picture{},combat{},messages{},field_after{};
     std::uint64_t delivered{},audible{};
+#ifdef PSII_TRIAL
+    unsigned hidden{};              // the last frame that passes unseen
+#endif
     // In headless mode only, summarize the actual outputs at the
     // presentation boundary. No register tracing or reference input.
     Bytes pictures,audio;
@@ -39,6 +42,15 @@ struct Session final : Output {
             if(s.longword(0xcd00)) ++messages;
         }
         if(combat && s.byte(0xf600)==12 && !s.word(0xc640)) ++field_after;
+#ifdef PSII_TRIAL
+        if(frames<=hidden) {
+            pending.clear();
+            selection=replay->options_at(frames);
+            if(frames==replay->limit) stop=true;
+            return replay->at(frames);
+        }
+        if(hidden && frames==hidden+1) std::cout<<"Trial visible"<<std::endl;
+#endif
         if(display) {
             ++spans[playback.rate()];
             playback.frame(m.time(),pending);
@@ -153,6 +165,11 @@ int psii::app::play(std::span<const std::filesystem::path> argv) try {
             choices.size=PictureSize::Fit;
             choices.enhanced=watch.enhanced;
             choices.speed=watch.rate;
+            choices.battle_3d=choices.field_3d=watch.depth>0;
+            choices.battle_light=watch.depth==1;
+            choices.adjust=watch.adjust;
+            host.hidden=watch.from;
+            if(watch.to) host.replay->limit=std::min(host.replay->limit,watch.to);
             choices.gameplay=host.selection;
             host.display->configure(choices);
         }
@@ -184,7 +201,12 @@ int psii::app::play(std::span<const std::filesystem::path> argv) try {
     if(host.store || watching) host.display->bind(*machine,host.store?&host.store->maps:nullptr);
     host.mixed=mixed;
     if(test) host.display->speed=rate;
-    if(host.display) host.playback.select(0,host.display->speed);
+#ifdef PSII_TRIAL
+    const unsigned first_rate=host.display && !host.hidden?host.display->speed:1;
+#else
+    const unsigned first_rate=host.display?host.display->speed:1;
+#endif
+    if(host.display) host.playback.select(0,first_rate);
     machine->pipeline(nullptr,host.display ? host.display->sound_config() : WorkerConfig{});
     machine->options(host.selection);
     if(host.store) {
