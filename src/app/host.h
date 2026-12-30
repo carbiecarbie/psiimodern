@@ -9,7 +9,7 @@
 struct SDL_Rect;
 struct SDL_Window;
 
-// What differs between Windows and Android around the window. Files of a
+// What differs between Windows, Android and Linux around the window. Files of a
 // profile are in platform.h.
 namespace psii::host {
 namespace fs=std::filesystem;
@@ -42,6 +42,8 @@ std::optional<fs::path> choose(SDL_Window*,Document,bool portuguese);
 // Where an accepted file will be found again. Android lends the document only
 // once, so the player keeps a copy. Windows leaves it where it is.
 std::optional<fs::path> keep(const fs::path&,Document);
+// A file of this kind that came with the player. Only the Linux package has one.
+std::optional<fs::path> shipped(Document);
 
 // Processor time of the current thread, in units of 100 ns.
 std::uint64_t thread_time();
